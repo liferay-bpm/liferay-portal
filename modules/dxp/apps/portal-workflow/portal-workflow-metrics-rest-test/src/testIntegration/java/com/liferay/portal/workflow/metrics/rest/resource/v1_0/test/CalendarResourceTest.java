@@ -6,12 +6,21 @@
 package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.headless.batch.engine.client.dto.v1_0.ExportTask;
+import com.liferay.headless.batch.engine.client.resource.v1_0.ExportTaskResource;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.search.test.rule.SearchTestRule;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LoggerTestUtil;
+import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Calendar;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.CalendarResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
 import com.liferay.portal.workflow.metrics.sla.calendar.WorkflowMetricsSLACalendar;
+
+import java.net.HttpURLConnection;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -85,6 +94,49 @@ public class CalendarResourceTest extends BaseCalendarResourceTestCase {
 			calendars);
 	}
 
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetCalendarsPageExportWithoutPermission() throws Exception {
+		ExportTaskResource userExportTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				ExportTaskResource.class, testCompany);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.batch.engine.internal." +
+					"BatchEngineExportTaskExecutorImpl",
+				LoggerTestUtil.ERROR)) {
+
+			ExportTask exportTask = userExportTaskResource.postExportTask(
+				"com.liferay.portal.workflow.metrics.rest.dto.v1_0.Calendar",
+				"JSON", null, null, null, null, null);
+
+			ExportTask.ExecuteStatus executeStatus = null;
+
+			do {
+				exportTask = userExportTaskResource.getExportTask(
+					exportTask.getId());
+
+				executeStatus = exportTask.getExecuteStatus();
+			}
+			while ((executeStatus == ExportTask.ExecuteStatus.INITIAL) ||
+				   (executeStatus == ExportTask.ExecuteStatus.STARTED));
+
+			Assert.assertEquals(ExportTask.ExecuteStatus.FAILED, executeStatus);
+		}
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetCalendarsPageWithoutPermission() throws Exception {
+		CalendarResource calendarResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				CalendarResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			calendarResource.getCalendarsPageHttpResponse());
+	}
+
 	@Rule
 	public SearchTestRule searchTestRule = new SearchTestRule();
 
@@ -152,5 +204,8 @@ public class CalendarResourceTest extends BaseCalendarResourceTestCase {
 
 	private ServiceRegistration<WorkflowMetricsSLACalendar>
 		_serviceRegistration;
+
+	@Inject
+	private WorkflowMetricsRESTTestHelper _workflowMetricsRESTTestHelper;
 
 }

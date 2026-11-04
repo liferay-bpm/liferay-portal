@@ -7,6 +7,7 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -19,7 +20,10 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.AssigneeBulkSele
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Instance;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.AssigneeResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.Arrays;
 import java.util.List;
@@ -64,6 +68,21 @@ public class AssigneeResourceTest extends BaseAssigneeResourceTestCase {
 			_workflowMetricsRESTTestHelper.deleteInstance(
 				testGroup.getCompanyId(), _instance);
 		}
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPostProcessAssigneesPageWithoutPermission()
+		throws Exception {
+
+		AssigneeResource assigneeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				AssigneeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			assigneeResource.postProcessAssigneesPageHttpResponse(
+				_process.getId(), new AssigneeBulkSelection()));
 	}
 
 	@Override

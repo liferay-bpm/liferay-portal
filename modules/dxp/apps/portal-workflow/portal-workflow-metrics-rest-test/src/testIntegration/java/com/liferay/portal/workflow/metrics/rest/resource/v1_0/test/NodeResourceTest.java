@@ -6,13 +6,17 @@
 package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Node;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.NodeResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.After;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -54,6 +59,25 @@ public class NodeResourceTest extends BaseNodeResourceTestCase {
 		}
 
 		_deleteNodes();
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testDeleteProcessNodeWithoutPermission() throws Exception {
+		Node node = testDeleteProcessNode_addNode();
+
+		NodeResource userNodeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				NodeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userNodeResource.deleteProcessNodeHttpResponse(
+				_process.getId(), node.getId()));
+
+		Page<Node> page = nodeResource.getProcessNodesPage(_process.getId());
+
+		assertContains(node, (List<Node>)page.getItems());
 	}
 
 	@Override
@@ -94,6 +118,18 @@ public class NodeResourceTest extends BaseNodeResourceTestCase {
 			Arrays.asList(node1, node2), (List<Node>)page.getItems());
 	}
 
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessNodesPageWithoutPermission() throws Exception {
+		NodeResource userNodeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				NodeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userNodeResource.getProcessNodesPageHttpResponse(_process.getId()));
+	}
+
 	@Ignore
 	@Override
 	@Test
@@ -113,6 +149,27 @@ public class NodeResourceTest extends BaseNodeResourceTestCase {
 	@Test
 	public void testGraphQLPostProcessNode() throws Exception {
 		super.testGraphQLPostProcessNode();
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPostProcessNodeWithoutPermission() throws Exception {
+		Page<Node> page = nodeResource.getProcessNodesPage(_process.getId());
+
+		long totalCount = page.getTotalCount();
+
+		NodeResource userNodeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				NodeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userNodeResource.postProcessNodeHttpResponse(
+				_process.getId(), randomNode()));
+
+		page = nodeResource.getProcessNodesPage(_process.getId());
+
+		Assert.assertEquals(totalCount, page.getTotalCount());
 	}
 
 	@Rule

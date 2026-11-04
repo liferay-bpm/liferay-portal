@@ -7,6 +7,7 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.function.UnsafeBiConsumer;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -21,7 +22,10 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.ProcessMetric;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.ProcessMetricResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -83,6 +87,24 @@ public class ProcessMetricResourceTest
 			false,
 			(processMetric1, processMetric2) -> assertEquals(
 				processMetric1, processMetric2));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessMetricWithoutPermission() throws Exception {
+		ProcessMetric processMetric =
+			testGetProcessMetricsPage_addProcessMetric(randomProcessMetric());
+
+		Process process = processMetric.getProcess();
+
+		ProcessMetricResource userProcessMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				ProcessMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessMetricResource.getProcessMetricHttpResponse(
+				process.getId(), null, null, null));
 	}
 
 	@Override
@@ -158,6 +180,19 @@ public class ProcessMetricResourceTest
 						"Bbb" + RandomTestUtil.randomString());
 				}
 			});
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessMetricsPageWithoutPermission() throws Exception {
+		ProcessMetricResource userProcessMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				ProcessMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessMetricResource.getProcessMetricsPageHttpResponse(
+				null, Pagination.of(1, 10), null));
 	}
 
 	@Ignore

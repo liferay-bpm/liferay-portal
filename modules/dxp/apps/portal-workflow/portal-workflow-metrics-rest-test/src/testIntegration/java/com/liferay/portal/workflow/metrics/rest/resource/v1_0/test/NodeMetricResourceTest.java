@@ -7,6 +7,7 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -23,7 +24,10 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.NodeMetric;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.NodeMetricResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.Arrays;
 import java.util.Date;
@@ -480,6 +484,22 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 				nodeMetric2.setOnTimeInstanceCount(1L);
 				nodeMetric2.setOverdueInstanceCount(1L);
 			});
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessNodeMetricsPageWithoutPermission()
+		throws Exception {
+
+		NodeMetricResource nodeMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				NodeMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			nodeMetricResource.getProcessNodeMetricsPageHttpResponse(
+				_process.getId(), null, null, null, null, null,
+				Pagination.of(1, 10), null));
 	}
 
 	@Rule

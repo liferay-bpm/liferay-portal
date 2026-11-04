@@ -8,14 +8,18 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.ProcessVersion;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.ProcessVersionResource;
 import com.liferay.portal.workflow.metrics.rest.client.serdes.v1_0.ProcessVersionSerDes;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.Arrays;
 import java.util.List;
@@ -87,6 +91,21 @@ public class ProcessVersionResourceTest
 					}
 				}),
 			(List<ProcessVersion>)processVersionsPage.getItems());
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessProcessVersionsPageWithoutPermission()
+		throws Exception {
+
+		ProcessVersionResource processVersionResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				ProcessVersionResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			processVersionResource.getProcessProcessVersionsPageHttpResponse(
+				_process.getId()));
 	}
 
 	@Test

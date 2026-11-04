@@ -6,6 +6,7 @@
 package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.search.test.rule.SearchTestRule;
@@ -17,7 +18,10 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Task;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.TaskBulkSelection;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.TaskResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -67,6 +71,53 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 		}
 	}
 
+	@Test
+	@TestInfo("LPD-111726")
+	public void testDeleteProcessTaskWithoutPermission() throws Exception {
+		Task task = testDeleteProcessTask_addTask();
+
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userTaskResource.deleteProcessTaskHttpResponse(
+				task.getProcessId(), task.getId()));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_OK,
+			taskResource.getProcessTaskHttpResponse(
+				task.getProcessId(), task.getId()));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessTaskWithoutPermission() throws Exception {
+		Task task = testGetProcessTask_addTask();
+
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userTaskResource.getProcessTaskHttpResponse(
+				task.getProcessId(), task.getId()));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessTasksPageWithoutPermission() throws Exception {
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userTaskResource.getProcessTasksPageHttpResponse(_process.getId()));
+	}
+
 	@Ignore
 	@Override
 	@Test
@@ -79,6 +130,58 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 	@Test
 	public void testGraphQLPostProcessTask() throws Exception {
 		super.testGraphQLPostProcessTask();
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPatchProcessTaskCompleteWithoutPermission()
+		throws Exception {
+
+		Task task = testPatchProcessTaskComplete_addTask();
+
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userTaskResource.patchProcessTaskCompleteHttpResponse(
+				task.getProcessId(), task.getId(), task));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPatchProcessTaskWithoutPermission() throws Exception {
+		Task task = testPatchProcessTask_addTask();
+
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userTaskResource.patchProcessTaskHttpResponse(
+				task.getProcessId(), task.getId(), task));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPostProcessTaskWithoutPermission() throws Exception {
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		Task task = randomTask();
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userTaskResource.postProcessTaskHttpResponse(
+				_process.getId(), task));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			taskResource.getProcessTaskHttpResponse(
+				_process.getId(), task.getId()));
 	}
 
 	@Override
@@ -289,6 +392,24 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 
 		assertEqualsIgnoringOrder(
 			Arrays.asList(task2), (List<Task>)page.getItems());
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPostTasksPageWithoutPermission() throws Exception {
+		TaskResource userTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				TaskResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userTaskResource.postTasksPageHttpResponse(
+				Pagination.of(1, 10),
+				new TaskBulkSelection() {
+					{
+						processId = _process.getId();
+					}
+				}));
 	}
 
 	@Rule

@@ -14,6 +14,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.randomizerbumpers.NumericStringRandomizerBumper;
 import com.liferay.portal.kernel.test.randomizerbumpers.UniqueStringRandomizerBumper;
 import com.liferay.portal.kernel.test.rule.DataGuard;
@@ -37,7 +38,10 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.SLAResult;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.InstanceResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -87,6 +91,26 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 		_deleteInstances();
 	}
 
+	@Test
+	@TestInfo("LPD-111726")
+	public void testDeleteProcessInstanceWithoutPermission() throws Exception {
+		Instance instance = testDeleteProcessInstance_addInstance();
+
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userInstanceResource.deleteProcessInstanceHttpResponse(
+				instance.getProcessId(), instance.getId()));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_OK,
+			instanceResource.getProcessInstanceHttpResponse(
+				instance.getProcessId(), instance.getId()));
+	}
+
 	@Override
 	@Test
 	public void testGetProcessInstance() throws Exception {
@@ -117,6 +141,21 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 
 		assertEquals(instance, getInstance);
 		assertValid(getInstance);
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessInstanceWithoutPermission() throws Exception {
+		Instance instance = testGetProcessInstance_addInstance();
+
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userInstanceResource.getProcessInstanceHttpResponse(
+				instance.getProcessId(), instance.getId()));
 	}
 
 	@Override
@@ -371,6 +410,22 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 			});
 	}
 
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessInstancesPageWithoutPermission()
+		throws Exception {
+
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userInstanceResource.getProcessInstancesPageHttpResponse(
+				_process.getId(), null, null, null, null, null, null, null,
+				Pagination.of(1, 10), null));
+	}
+
 	@Ignore
 	@Override
 	@Test
@@ -390,6 +445,58 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 	@Test
 	public void testGraphQLPostProcessInstance() throws Exception {
 		super.testGraphQLPostProcessInstance();
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPatchProcessInstanceCompleteWithoutPermission()
+		throws Exception {
+
+		Instance instance = testPatchProcessInstanceComplete_addInstance();
+
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userInstanceResource.patchProcessInstanceCompleteHttpResponse(
+				instance.getProcessId(), instance.getId(), instance));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPatchProcessInstanceWithoutPermission() throws Exception {
+		Instance instance = testPatchProcessInstance_addInstance();
+
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userInstanceResource.patchProcessInstanceHttpResponse(
+				instance.getProcessId(), instance.getId(), instance));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testPostProcessInstanceWithoutPermission() throws Exception {
+		InstanceResource userInstanceResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				InstanceResource.class, testCompany);
+
+		Instance instance = randomInstance();
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userInstanceResource.postProcessInstanceHttpResponse(
+				_process.getId(), instance));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			instanceResource.getProcessInstanceHttpResponse(
+				_process.getId(), instance.getId()));
 	}
 
 	@Rule

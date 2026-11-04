@@ -8,12 +8,8 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
-import com.liferay.portal.kernel.test.util.RandomTestUtil;
-import com.liferay.portal.kernel.test.util.UserTestUtil;
-import com.liferay.portal.kernel.util.LocaleUtil;
-import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.rule.Inject;
@@ -27,6 +23,8 @@ import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
 import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.SLAResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
+
+import java.net.HttpURLConnection;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -104,6 +102,33 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 			null,
 			(sla1, sla2, page) -> assertEquals(
 				Arrays.asList(sla2, sla1), (List<SLA>)page.getItems()));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetProcessSLAsPageWithoutPermission() throws Exception {
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				SLAResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userSLAResource.getProcessSLAsPageHttpResponse(
+				_process.getId(), null, Pagination.of(1, 10)));
+	}
+
+	@Test
+	@TestInfo("LPD-111726")
+	public void testGetSLAWithoutPermission() throws Exception {
+		SLA sla = testGetSLA_addSLA();
+
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				SLAResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userSLAResource.getSLAHttpResponse(sla.getId()));
 	}
 
 	@Ignore
@@ -246,28 +271,12 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 		}
 	}
 
-	private SLAResource _getUserWithoutPermissionsSLAResource()
-		throws Exception {
-
-		String password = RandomTestUtil.randomString();
-
-		User user = UserTestUtil.addUser(testCompany, password);
-
-		return SLAResource.builder(
-		).authentication(
-			user.getEmailAddress(), password
-		).endpoint(
-			testCompany.getVirtualHostname(),
-			PortalUtil.getPortalServerPort(false), "http"
-		).locale(
-			LocaleUtil.getDefault()
-		).build();
-	}
-
 	private void _testDeleteSLAWithoutPermission() throws Exception {
 		SLA sla = testGetSLA_addSLA();
 
-		SLAResource userSLAResource = _getUserWithoutPermissionsSLAResource();
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				SLAResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
 			403, userSLAResource.deleteSLAHttpResponse(sla.getId()));
@@ -303,7 +312,9 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 
 		long totalCount = page.getTotalCount();
 
-		SLAResource userSLAResource = _getUserWithoutPermissionsSLAResource();
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				SLAResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
 			403,
@@ -319,7 +330,9 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 	private void _testPutSLAWithoutPermission() throws Exception {
 		SLA sla = testPutSLA_addSLA();
 
-		SLAResource userSLAResource = _getUserWithoutPermissionsSLAResource();
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+				SLAResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
 			403, userSLAResource.putSLAHttpResponse(sla.getId(), randomSLA()));
