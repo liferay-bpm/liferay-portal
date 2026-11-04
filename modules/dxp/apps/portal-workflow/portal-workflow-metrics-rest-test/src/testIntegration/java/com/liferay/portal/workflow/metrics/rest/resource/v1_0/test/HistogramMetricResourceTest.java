@@ -14,6 +14,7 @@ import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.HistogramMetric;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Instance;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.Process;
 import com.liferay.portal.workflow.metrics.rest.client.dto.v1_0.ProcessMetric;
+import com.liferay.portal.workflow.metrics.rest.client.resource.v1_0.HistogramMetricResource;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
 
 import java.time.DayOfWeek;
@@ -59,6 +60,10 @@ public class HistogramMetricResourceTest
 				testGroup.getCompanyId());
 
 		_process = processMetric.getProcess();
+
+		_userHistogramMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				HistogramMetricResource.class, testCompany);
 	}
 
 	@After
@@ -81,28 +86,30 @@ public class HistogramMetricResourceTest
 
 		LocalDateTime nowLocalDateTime = _createLocalDateTime(nowlocalDate);
 
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(6), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(29), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(89), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(179), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(364), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate, LocalTime.MIDNIGHT));
 
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MAX),
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MIDNIGHT));
+
+		_testGetProcessHistogramMetricWithoutPermission();
 	}
 
 	@Ignore
@@ -212,7 +219,7 @@ public class HistogramMetricResourceTest
 		return 1D / timeAmount;
 	}
 
-	private void _testGetProcessMetric(
+	private void _testGetProcessHistogramMetric(
 			LocalDateTime endLocalDateTime, LocalDateTime startLocalDateTime)
 		throws Exception {
 
@@ -321,6 +328,16 @@ public class HistogramMetricResourceTest
 			HistogramMetric.Unit.HOURS.getValue());
 	}
 
+	private void _testGetProcessHistogramMetricWithoutPermission()
+		throws Exception {
+
+		assertHttpResponseStatusCode(
+			404,
+			_userHistogramMetricResource.getProcessHistogramMetricHttpResponse(
+				_process.getId(), null, null,
+				HistogramMetric.Unit.DAYS.getValue()));
+	}
+
 	private Date _toDate(LocalDateTime localDateTime) {
 		ZonedDateTime zonedDateTime = localDateTime.atZone(ZoneId.of("GMT"));
 
@@ -329,6 +346,7 @@ public class HistogramMetricResourceTest
 
 	private final List<Instance> _instances = new ArrayList<>();
 	private Process _process;
+	private HistogramMetricResource _userHistogramMetricResource;
 
 	@Inject
 	private WorkflowMetricsRESTTestHelper _workflowMetricsRESTTestHelper;
