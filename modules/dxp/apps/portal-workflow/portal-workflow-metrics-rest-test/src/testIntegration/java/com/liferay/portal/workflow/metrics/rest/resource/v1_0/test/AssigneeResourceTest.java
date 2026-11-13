@@ -72,7 +72,7 @@ public class AssigneeResourceTest extends BaseAssigneeResourceTestCase {
 
 	@Test
 	@TestInfo("LPD-111726")
-	public void testPostProcessAssigneesPageWithoutPermission()
+	public void testPostProcessAssigneePageWithoutPermission()
 		throws Exception {
 
 		AssigneeResource assigneeResource =
