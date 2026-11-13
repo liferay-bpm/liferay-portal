@@ -49,7 +49,7 @@ public class ReindexStatusResourceTest
 	@TestInfo("LPD-111726")
 	public void testGetReindexStatusesPageWithoutPermission() throws Exception {
 		ReindexStatusResource reindexStatusResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				ReindexStatusResource.class, testCompany);
 
 		assertHttpResponseStatusCode(

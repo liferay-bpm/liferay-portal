@@ -98,7 +98,7 @@ public class ProcessMetricResourceTest
 		Process process = processMetric.getProcess();
 
 		ProcessMetricResource userProcessMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				ProcessMetricResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -186,7 +186,7 @@ public class ProcessMetricResourceTest
 	@TestInfo("LPD-111726")
 	public void testGetProcessMetricsPageWithoutPermission() throws Exception {
 		ProcessMetricResource userProcessMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				ProcessMetricResource.class, testCompany);
 
 		assertHttpResponseStatusCode(

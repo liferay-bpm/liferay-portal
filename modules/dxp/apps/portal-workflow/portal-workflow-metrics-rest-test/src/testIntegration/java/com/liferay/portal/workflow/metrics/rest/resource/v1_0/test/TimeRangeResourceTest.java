@@ -48,7 +48,7 @@ public class TimeRangeResourceTest extends BaseTimeRangeResourceTestCase {
 	@TestInfo("LPD-111726")
 	public void testGetTimeRangesPageWithoutPermission() throws Exception {
 		TimeRangeResource timeRangeResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TimeRangeResource.class, testCompany);
 
 		assertHttpResponseStatusCode(

@@ -77,7 +77,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 		Task task = testDeleteProcessTask_addTask();
 
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -97,7 +97,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 		Task task = testGetProcessTask_addTask();
 
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -110,7 +110,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 	@TestInfo("LPD-111726")
 	public void testGetProcessTasksPageWithoutPermission() throws Exception {
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -140,7 +140,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 		Task task = testPatchProcessTaskComplete_addTask();
 
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -155,7 +155,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 		Task task = testPatchProcessTask_addTask();
 
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
@@ -168,7 +168,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 	@TestInfo("LPD-111726")
 	public void testPostProcessTaskWithoutPermission() throws Exception {
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		Task task = randomTask();
@@ -398,7 +398,7 @@ public class TaskResourceTest extends BaseTaskResourceTestCase {
 	@TestInfo("LPD-111726")
 	public void testPostTasksPageWithoutPermission() throws Exception {
 		TaskResource userTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				TaskResource.class, testCompany);
 
 		assertHttpResponseStatusCode(

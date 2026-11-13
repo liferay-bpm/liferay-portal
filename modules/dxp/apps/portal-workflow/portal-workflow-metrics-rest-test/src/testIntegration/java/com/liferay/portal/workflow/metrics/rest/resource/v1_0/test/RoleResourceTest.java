@@ -76,7 +76,7 @@ public class RoleResourceTest extends BaseRoleResourceTestCase {
 	@TestInfo("LPD-111726")
 	public void testGetProcessRolesPageWithoutPermission() throws Exception {
 		RoleResource roleResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutPermissionsResource(
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
 				RoleResource.class, testCompany);
 
 		assertHttpResponseStatusCode(
