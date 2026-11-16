@@ -33,6 +33,7 @@ import com.liferay.object.system.JaxRsApplicationDescriptor;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.util.comparator.ObjectFieldCreateDateComparator;
+import com.liferay.object.util.comparator.ObjectFieldPriorityComparator;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.petra.function.UnsafeFunction;
@@ -52,6 +53,7 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Localization;
+import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -240,19 +242,34 @@ public class ObjectDefinitionDTOConverter
 								serviceBuilderObjectDefinitionSetting),
 						ObjectDefinitionSetting.class));
 				setObjectFields(
-					() -> TransformUtil.transformToArray(
-						_objectFieldLocalService.getObjectFields(
-							serviceBuilderObjectDefinition.
-								getObjectDefinitionId(),
-							QueryUtil.ALL_POS, QueryUtil.ALL_POS,
-							ObjectFieldCreateDateComparator.getInstance(true)),
-						serviceBuilderObjectField ->
-							_objectFieldDTOConverter.toDTO(
-								new DefaultDTOConverterContext(
-									false, null, null, null, locale, null,
-									null),
-								serviceBuilderObjectField),
-						ObjectField.class));
+					() -> {
+						OrderByComparator<com.liferay.object.model.ObjectField>
+							orderByComparator =
+								ObjectFieldCreateDateComparator.getInstance(
+									true);
+
+						if (FeatureFlagManagerUtil.isEnabled(
+								serviceBuilderObjectDefinition.getCompanyId(),
+								"LPD-110248")) {
+
+							orderByComparator =
+								ObjectFieldPriorityComparator.getInstance(true);
+						}
+
+						return TransformUtil.transformToArray(
+							_objectFieldLocalService.getObjectFields(
+								serviceBuilderObjectDefinition.
+									getObjectDefinitionId(),
+								QueryUtil.ALL_POS, QueryUtil.ALL_POS,
+								orderByComparator),
+							serviceBuilderObjectField ->
+								_objectFieldDTOConverter.toDTO(
+									new DefaultDTOConverterContext(
+										false, null, null, null, locale, null,
+										null),
+									serviceBuilderObjectField),
+							ObjectField.class);
+					});
 				setObjectFolderExternalReferenceCode(
 					serviceBuilderObjectDefinition::
 						getObjectFolderExternalReferenceCode);
