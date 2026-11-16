@@ -60,6 +60,7 @@ import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.service.persistence.ObjectDefinitionUtil;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.TreeTestUtil;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -165,10 +166,12 @@ public class ObjectDefinitionResourceTest
 			RandomTestUtil.randomString());
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testGetObjectDefinition() throws Exception {
 		_testGetObjectDefinition();
+		_testGetObjectDefinitionWithPriority();
 		_testGetObjectDefinitionWithRootObjectDefinitionExternalReferenceCodes();
 		_testGetObjectDefinitionWithUnmodifiableSystemObjectDefinition();
 		_testGetObjectDefinitionWithWorkflowDefinitionLink();
@@ -2509,6 +2512,33 @@ public class ObjectDefinitionResourceTest
 		return relationshipObjectField;
 	}
 
+	private ObjectField _createTextObjectField(String name) {
+		ObjectField textObjectField = new ObjectField();
+
+		textObjectField.setBusinessType(ObjectField.BusinessType.TEXT);
+		textObjectField.setDBType(ObjectField.DBType.STRING);
+		textObjectField.setLabel(
+			Collections.singletonMap("en_US", RandomTestUtil.randomString()));
+		textObjectField.setName(name);
+
+		return textObjectField;
+	}
+
+	private String[] _getCustomObjectFieldNames(
+		ObjectDefinition objectDefinition) {
+
+		return TransformUtil.transform(
+			objectDefinition.getObjectFields(),
+			objectField -> {
+				if (objectField.getSystem()) {
+					return null;
+				}
+
+				return objectField.getName();
+			},
+			String.class);
+	}
+
 	private ObjectDefinitionSetting[] _getObjectDefinitionSettings(
 		String allowStandaloneObjectEntryValue) {
 
@@ -2834,6 +2864,79 @@ public class ObjectDefinitionResourceTest
 
 		objectDefinitionResource.deleteObjectDefinition(
 			objectDefinition.getId());
+	}
+
+	private void _testGetObjectDefinitionWithPriority() throws Exception {
+		ObjectField objectField1 = _createTextObjectField("charlie");
+
+		int priority = RandomTestUtil.randomInt(100000, 200000);
+
+		objectField1.setPriority(priority + 2000);
+
+		ObjectField objectField2 = _createTextObjectField("able");
+
+		objectField2.setPriority(priority);
+
+		ObjectField objectField3 = _createTextObjectField("baker");
+
+		objectField3.setPriority(priority);
+
+		ObjectDefinition randomObjectDefinition = randomObjectDefinition();
+
+		randomObjectDefinition.setObjectFields(
+			new ObjectField[] {objectField1, objectField2, objectField3});
+
+		ObjectDefinition objectDefinition1 =
+			objectDefinitionResource.postObjectDefinition(
+				randomObjectDefinition);
+
+		ObjectDefinition objectDefinition2 =
+			objectDefinitionResource.postObjectDefinition(
+				randomObjectDefinition());
+
+		com.liferay.object.model.ObjectRelationship
+			serviceBuilderObjectRelationship1 =
+				_objectRelationshipLocalService.addObjectRelationship(
+					null, TestPropsValues.getUserId(),
+					objectDefinition1.getId(), objectDefinition2.getId(), 0,
+					ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null,
+					false,
+					LocalizedMapUtil.getLocalizedMap(
+						RandomTestUtil.randomString()),
+					"a" + RandomTestUtil.randomString(), priority + 3000, false,
+					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+		com.liferay.object.model.ObjectRelationship
+			serviceBuilderObjectRelationship2 =
+				_objectRelationshipLocalService.addObjectRelationship(
+					null, TestPropsValues.getUserId(),
+					objectDefinition1.getId(), objectDefinition2.getId(), 0,
+					ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null,
+					false,
+					LocalizedMapUtil.getLocalizedMap(
+						RandomTestUtil.randomString()),
+					"a" + RandomTestUtil.randomString(), priority + 1000, false,
+					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+
+		objectDefinition1 = objectDefinitionResource.getObjectDefinition(
+			objectDefinition1.getId());
+
+		Assert.assertArrayEquals(
+			new String[] {"able", "baker", "charlie"},
+			_getCustomObjectFieldNames(objectDefinition1));
+		Assert.assertArrayEquals(
+			new Long[] {
+				serviceBuilderObjectRelationship2.getObjectRelationshipId(),
+				serviceBuilderObjectRelationship1.getObjectRelationshipId()
+			},
+			TransformUtil.transform(
+				objectDefinition1.getObjectRelationships(),
+				ObjectRelationship::getId, Long.class));
+
+		objectDefinitionResource.deleteObjectDefinition(
+			objectDefinition1.getId());
+
+		objectDefinitionResource.deleteObjectDefinition(
+			objectDefinition2.getId());
 	}
 
 	private void _testGetObjectDefinitionWithRootObjectDefinitionExternalReferenceCodes()
