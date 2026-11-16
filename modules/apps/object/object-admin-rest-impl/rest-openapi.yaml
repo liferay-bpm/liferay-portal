@@ -299,6 +299,9 @@ components:
                     type: array
                 objectRelationshipExternalReferenceCode:
                     type: string
+                priority:
+                    format: int32
+                    type: integer
                 readOnly:
                     enum:
                         -   conditional
@@ -571,6 +574,9 @@ components:
                     type: integer
                 parameterObjectFieldName:
                     type: string
+                priority:
+                    format: int32
+                    type: integer
                 reverse:
                     readOnly: true
                     type: boolean
