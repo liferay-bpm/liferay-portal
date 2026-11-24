@@ -6,6 +6,7 @@
 package com.liferay.object.admin.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.object.admin.rest.client.dto.v1_0.ObjectField;
 import com.liferay.object.admin.rest.client.dto.v1_0.ObjectRelationship;
 import com.liferay.object.admin.rest.client.pagination.Page;
 import com.liferay.object.admin.rest.client.problem.Problem;
@@ -24,6 +25,7 @@ import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 
 import java.util.Collections;
@@ -116,6 +118,18 @@ public class ObjectRelationshipResourceTest
 	public void testGraphQLGetObjectRelationshipNotFound() {
 	}
 
+	@FeatureFlag("LPD-110248")
+	@Override
+	@Test
+	public void testPostObjectDefinitionByExternalReferenceCodeObjectRelationship()
+		throws Exception {
+
+		super.
+			testPostObjectDefinitionByExternalReferenceCodeObjectRelationship();
+
+		_testPostObjectDefinitionByExternalReferenceCodeObjectRelationshipWithPriority();
+	}
+
 	@Override
 	@Test
 	public void testPostObjectDefinitionObjectRelationship() throws Exception {
@@ -182,6 +196,7 @@ public class ObjectRelationshipResourceTest
 			postSystemObjectRelationship.getObjectDefinitionSystem2());
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPutObjectRelationship() throws Exception {
@@ -189,6 +204,7 @@ public class ObjectRelationshipResourceTest
 
 		_testPutObjectRelationshipDescription(Collections.emptyMap());
 		_testPutObjectRelationshipDescription(null);
+		_testPutObjectRelationshipWithPriority();
 	}
 
 	@Override
@@ -424,6 +440,17 @@ public class ObjectRelationshipResourceTest
 			randomObjectRelationship());
 	}
 
+	private ObjectRelationship _addObjectRelationship(int priority)
+		throws Exception {
+
+		ObjectRelationship objectRelationship = randomObjectRelationship();
+
+		objectRelationship.setPriority(priority);
+
+		return testPostObjectDefinitionObjectRelationship_addObjectRelationship(
+			objectRelationship);
+	}
+
 	private void _testGetObjectDefinitionObjectRelationshipsPage(
 			ObjectRelationship expectedObjectRelationship, Locale locale,
 			String search)
@@ -453,6 +480,22 @@ public class ObjectRelationshipResourceTest
 			(List<ObjectRelationship>)page.getItems());
 	}
 
+	private void _testPostObjectDefinitionByExternalReferenceCodeObjectRelationshipWithPriority()
+		throws Exception {
+
+		ObjectRelationship randomObjectRelationship =
+			randomObjectRelationship();
+
+		randomObjectRelationship.setPriority(1000);
+
+		ObjectRelationship postObjectRelationship =
+			testPostObjectDefinitionByExternalReferenceCodeObjectRelationship_addObjectRelationship(
+				randomObjectRelationship);
+
+		Assert.assertEquals(
+			Integer.valueOf(1000), postObjectRelationship.getPriority());
+	}
+
 	private void _testPutObjectRelationshipDescription(
 			Map<String, String> descriptionMap)
 		throws Exception {
@@ -471,6 +514,60 @@ public class ObjectRelationshipResourceTest
 
 		Assert.assertEquals(
 			expectedDescriptionMap, objectRelationship.getDescription());
+	}
+
+	private void _testPutObjectRelationshipWithPriority() throws Exception {
+		ObjectRelationship objectRelationship = _addObjectRelationship(1000);
+
+		Assert.assertEquals(
+			Integer.valueOf(1000), objectRelationship.getPriority());
+
+		ObjectField objectField = objectRelationship.getObjectField();
+
+		objectField.setPriority(3000);
+
+		objectRelationship.setPriority(2000);
+
+		objectRelationship = objectRelationshipResource.putObjectRelationship(
+			objectRelationship.getId(), objectRelationship);
+
+		Assert.assertEquals(
+			Integer.valueOf(2000), objectRelationship.getPriority());
+
+		objectField = objectRelationship.getObjectField();
+
+		Assert.assertEquals(Integer.valueOf(3000), objectField.getPriority());
+
+		_testPutObjectRelationshipWithPriority(
+			3000, 2000, objectRelationship, null);
+		_testPutObjectRelationshipWithPriority(
+			3000, 2000, objectRelationship, 0);
+	}
+
+	private void _testPutObjectRelationshipWithPriority(
+			int expectedObjectFieldPriority,
+			int expectedObjectRelationshipPriority,
+			ObjectRelationship objectRelationship, Integer priority)
+		throws Exception {
+
+		ObjectField objectField = objectRelationship.getObjectField();
+
+		objectField.setPriority(priority);
+
+		objectRelationship.setPriority(priority);
+
+		objectRelationship = objectRelationshipResource.putObjectRelationship(
+			objectRelationship.getId(), objectRelationship);
+
+		Assert.assertEquals(
+			Integer.valueOf(expectedObjectRelationshipPriority),
+			objectRelationship.getPriority());
+
+		objectField = objectRelationship.getObjectField();
+
+		Assert.assertEquals(
+			Integer.valueOf(expectedObjectFieldPriority),
+			objectField.getPriority());
 	}
 
 	@DeleteAfterTestRun

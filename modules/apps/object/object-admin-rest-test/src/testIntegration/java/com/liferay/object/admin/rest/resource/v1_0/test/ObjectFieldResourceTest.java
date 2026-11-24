@@ -20,6 +20,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.MapUtil;
+import com.liferay.portal.test.rule.FeatureFlag;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -342,6 +343,7 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 	public void testGraphQLGetObjectFieldNotFound() {
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPatchObjectField() throws Exception {
@@ -350,8 +352,10 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		_testPatchObjectField(_addObjectField(), true);
 		_testPatchObjectField(_addUniqueObjectField(), true);
 		_testPatchObjectField(_addUniqueObjectField(), false);
+		_testPatchObjectFieldWithPriority();
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPutObjectField() throws Exception {
@@ -359,6 +363,7 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 
 		_testPutObjectFieldDescription(Collections.emptyMap());
 		_testPutObjectFieldDescription(null);
+		_testPutObjectFieldWithPriority();
 	}
 
 	@Override
@@ -496,6 +501,15 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		return _objectField;
 	}
 
+	private ObjectField _addObjectField(int priority) throws Exception {
+		ObjectField objectField = randomObjectField();
+
+		objectField.setPriority(priority);
+
+		return objectFieldResource.postObjectDefinitionObjectField(
+			_objectDefinition.getObjectDefinitionId(), objectField);
+	}
+
 	private ObjectField _addUniqueObjectField() throws Exception {
 		ObjectField objectField = randomObjectField();
 
@@ -532,6 +546,32 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		Assert.assertEquals(unique, patchObjectField.getUnique());
 	}
 
+	private void _testPatchObjectFieldWithPriority() throws Exception {
+		ObjectField objectField = _addObjectField(1000);
+
+		objectField = objectFieldResource.patchObjectField(
+			objectField.getId(),
+			new ObjectField() {
+				{
+					label = Collections.singletonMap(
+						LocaleUtil.US.toString(),
+						RandomTestUtil.randomString());
+				}
+			});
+
+		Assert.assertEquals(Integer.valueOf(1000), objectField.getPriority());
+
+		objectField = objectFieldResource.patchObjectField(
+			objectField.getId(),
+			new ObjectField() {
+				{
+					priority = 2000;
+				}
+			});
+
+		Assert.assertEquals(Integer.valueOf(2000), objectField.getPriority());
+	}
+
 	private void _testPutObjectFieldDescription(
 			Map<String, String> descriptionMap)
 		throws Exception {
@@ -555,6 +595,33 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 			description,
 			MapUtil.getString(
 				objectField.getDescription(), LocaleUtil.US.toString()));
+	}
+
+	private void _testPutObjectFieldWithPriority() throws Exception {
+		ObjectField objectField = _addObjectField(1000);
+
+		Assert.assertEquals(Integer.valueOf(1000), objectField.getPriority());
+
+		objectField.setPriority(2000);
+
+		objectField = objectFieldResource.putObjectField(
+			objectField.getId(), objectField);
+
+		Assert.assertEquals(Integer.valueOf(2000), objectField.getPriority());
+
+		objectField.setPriority((Integer)null);
+
+		objectField = objectFieldResource.putObjectField(
+			objectField.getId(), objectField);
+
+		Assert.assertEquals(Integer.valueOf(2000), objectField.getPriority());
+
+		objectField.setPriority(0);
+
+		objectField = objectFieldResource.putObjectField(
+			objectField.getId(), objectField);
+
+		Assert.assertEquals(Integer.valueOf(2000), objectField.getPriority());
 	}
 
 	@DeleteAfterTestRun
