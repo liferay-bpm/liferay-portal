@@ -9,18 +9,26 @@ import com.liferay.batch.engine.unit.BatchEngineUnitThreadLocal;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectPortletKeys;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectFieldTable;
+import com.liferay.object.model.ObjectRelationshipTable;
 import com.liferay.object.modifiable.system.ModifiableSystemObjectDefinition;
 import com.liferay.object.modifiable.system.ModifiableSystemObjectDefinitionRegistryUtil;
+import com.liferay.object.service.persistence.ObjectFieldPersistence;
+import com.liferay.object.service.persistence.ObjectRelationshipPersistence;
+import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
+import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.kernel.portlet.FriendlyURLResolver;
 import com.liferay.portal.kernel.portlet.FriendlyURLResolverRegistryUtil;
 import com.liferay.portal.kernel.portlet.constants.FriendlyURLResolverConstants;
+import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.PortalRunMode;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.util.PortalInstances;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -60,6 +68,45 @@ public class ObjectDefinitionUtil {
 		}
 
 		return modifiableSystemObjectDefinition.getRESTContextPath();
+	}
+
+	public static int getNextPriority(
+		long objectDefinitionId, ObjectFieldPersistence objectFieldPersistence,
+		ObjectRelationshipPersistence objectRelationshipPersistence) {
+
+		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
+			DSLQueryFactoryUtil.select(
+				DSLFunctionFactoryUtil.max(
+					ObjectFieldTable.INSTANCE.priority
+				).as(
+					"maxPriority"
+				)
+			).from(
+				ObjectFieldTable.INSTANCE
+			).where(
+				ObjectFieldTable.INSTANCE.objectDefinitionId.eq(
+					objectDefinitionId)
+			));
+		List<Integer> objectRelationshipPriorities =
+			objectRelationshipPersistence.dslQuery(
+				DSLQueryFactoryUtil.select(
+					DSLFunctionFactoryUtil.max(
+						ObjectRelationshipTable.INSTANCE.priority
+					).as(
+						"maxPriority"
+					)
+				).from(
+					ObjectRelationshipTable.INSTANCE
+				).where(
+					ObjectRelationshipTable.INSTANCE.objectDefinitionId1.eq(
+						objectDefinitionId)
+				));
+
+		int priority = Math.max(
+			GetterUtil.getInteger(objectFieldPriorities.get(0)),
+			GetterUtil.getInteger(objectRelationshipPriorities.get(0)));
+
+		return priority + 1000;
 	}
 
 	public static String getPortletId(String className) {
