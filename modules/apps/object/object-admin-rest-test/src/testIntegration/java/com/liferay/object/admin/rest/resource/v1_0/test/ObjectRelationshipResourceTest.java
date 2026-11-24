@@ -15,6 +15,7 @@ import com.liferay.object.admin.rest.resource.v1_0.test.util.ObjectDefinitionTes
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.service.ObjectDefinitionLocalService;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.User;
@@ -115,6 +116,8 @@ public class ObjectRelationshipResourceTest
 			objectRelationship, LocaleUtil.US, objectRelationshipLabel2);
 		_testGetObjectDefinitionObjectRelationshipsPage(
 			objectRelationship, LocaleUtil.US, objectRelationship.getName());
+
+		_testGetObjectDefinitionObjectRelationshipsPageWithPriority();
 	}
 
 	@Ignore
@@ -466,6 +469,33 @@ public class ObjectRelationshipResourceTest
 			objectRelationship);
 	}
 
+	private Long[] _getObjectRelationshipIds(
+			ObjectRelationship... objectRelationships)
+		throws Exception {
+
+		List<Long> objectRelationshipIds = TransformUtil.transformToList(
+			objectRelationships, ObjectRelationship::getId);
+
+		Page<ObjectRelationship> page =
+			objectRelationshipResource.
+				getObjectDefinitionObjectRelationshipsPage(
+					_objectDefinition1.getObjectDefinitionId(), null, null,
+					null, null);
+
+		return TransformUtil.transformToArray(
+			page.getItems(),
+			objectRelationship -> {
+				if (!objectRelationshipIds.contains(
+						objectRelationship.getId())) {
+
+					return null;
+				}
+
+				return objectRelationship.getId();
+			},
+			Long.class);
+	}
+
 	private void _testGetObjectDefinitionObjectRelationshipsPage(
 			ObjectRelationship expectedObjectRelationship, Locale locale,
 			String search)
@@ -493,6 +523,31 @@ public class ObjectRelationshipResourceTest
 		assertEquals(
 			Collections.singletonList(expectedObjectRelationship),
 			(List<ObjectRelationship>)page.getItems());
+	}
+
+	private void _testGetObjectDefinitionObjectRelationshipsPageWithPriority()
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			ObjectRelationship objectRelationship1 = _addObjectRelationship(
+				3000);
+			ObjectRelationship objectRelationship2 = _addObjectRelationship(
+				2000);
+			ObjectRelationship objectRelationship3 = _addObjectRelationship(
+				2000);
+
+			Assert.assertArrayEquals(
+				new Long[] {
+					objectRelationship2.getId(), objectRelationship3.getId(),
+					objectRelationship1.getId()
+				},
+				_getObjectRelationshipIds(
+					objectRelationship1, objectRelationship2,
+					objectRelationship3));
+		}
 	}
 
 	private void _testPostObjectDefinitionByExternalReferenceCodeObjectRelationshipPriority()
