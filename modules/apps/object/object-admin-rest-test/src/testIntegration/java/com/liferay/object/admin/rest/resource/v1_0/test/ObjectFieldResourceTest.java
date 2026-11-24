@@ -13,8 +13,10 @@ import com.liferay.object.admin.rest.client.pagination.Pagination;
 import com.liferay.object.admin.rest.resource.v1_0.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ListUtil;
@@ -350,6 +352,7 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		_testPatchObjectField(_addObjectField(), true);
 		_testPatchObjectField(_addUniqueObjectField(), true);
 		_testPatchObjectField(_addUniqueObjectField(), false);
+		_testPatchObjectFieldWithPriority();
 	}
 
 	@Override
@@ -359,6 +362,7 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 
 		_testPutObjectFieldDescription(Collections.emptyMap());
 		_testPutObjectFieldDescription(null);
+		_testPutObjectFieldWithPriority();
 	}
 
 	@Override
@@ -496,6 +500,15 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		return _objectField;
 	}
 
+	private ObjectField _addObjectField(int priority) throws Exception {
+		ObjectField objectField = randomObjectField();
+
+		objectField.setPriority(priority);
+
+		return objectFieldResource.postObjectDefinitionObjectField(
+			_objectDefinition.getObjectDefinitionId(), objectField);
+	}
+
 	private ObjectField _addUniqueObjectField() throws Exception {
 		ObjectField objectField = randomObjectField();
 
@@ -532,6 +545,39 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		Assert.assertEquals(unique, patchObjectField.getUnique());
 	}
 
+	private void _testPatchObjectFieldWithPriority() throws Exception {
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			ObjectField objectField = _addObjectField(1000);
+
+			objectField = objectFieldResource.patchObjectField(
+				objectField.getId(),
+				new ObjectField() {
+					{
+						label = Collections.singletonMap(
+							LocaleUtil.US.toString(),
+							RandomTestUtil.randomString());
+					}
+				});
+
+			Assert.assertEquals(
+				Integer.valueOf(1000), objectField.getPriority());
+
+			objectField = objectFieldResource.patchObjectField(
+				objectField.getId(),
+				new ObjectField() {
+					{
+						priority = 2000;
+					}
+				});
+
+			Assert.assertEquals(
+				Integer.valueOf(2000), objectField.getPriority());
+		}
+	}
+
 	private void _testPutObjectFieldDescription(
 			Map<String, String> descriptionMap)
 		throws Exception {
@@ -555,6 +601,42 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 			description,
 			MapUtil.getString(
 				objectField.getDescription(), LocaleUtil.US.toString()));
+	}
+
+	private void _testPutObjectFieldWithPriority() throws Exception {
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			ObjectField objectField = _addObjectField(1000);
+
+			Assert.assertEquals(
+				Integer.valueOf(1000), objectField.getPriority());
+
+			objectField.setPriority(2000);
+
+			objectField = objectFieldResource.putObjectField(
+				objectField.getId(), objectField);
+
+			Assert.assertEquals(
+				Integer.valueOf(2000), objectField.getPriority());
+
+			objectField.setPriority((Integer)null);
+
+			objectField = objectFieldResource.putObjectField(
+				objectField.getId(), objectField);
+
+			Assert.assertEquals(
+				Integer.valueOf(2000), objectField.getPriority());
+
+			objectField.setPriority(0);
+
+			objectField = objectFieldResource.putObjectField(
+				objectField.getId(), objectField);
+
+			Assert.assertEquals(
+				Integer.valueOf(2000), objectField.getPriority());
+		}
 	}
 
 	@DeleteAfterTestRun
