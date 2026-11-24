@@ -1005,6 +1005,10 @@ public class ObjectFieldLocalServiceImpl
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
 		objectField.setLocalized(localized);
 		objectField.setName(name);
+		objectField.setPriority(
+			ObjectDefinitionUtil.getNextPriority(
+				objectDefinitionId, objectFieldPersistence,
+				_objectRelationshipPersistence));
 		objectField.setReadOnly(
 			_getReadOnly(
 				businessType, objectDefinition.isDefaultStorageType(), name,

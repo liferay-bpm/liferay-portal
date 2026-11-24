@@ -1280,6 +1280,8 @@ public class ObjectRelationshipLocalServiceImpl
 		objectField.setIndexedLanguageId(null);
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
 		objectField.setName(dbColumnName);
+		objectField.setPriority(
+			_getNextPriority(objectDefinition2.getObjectDefinitionId()));
 		objectField.setReadOnly(readOnly);
 		objectField.setReadOnlyConditionExpression(readOnlyConditionExpression);
 		objectField.setRelationshipType(relationshipType);
@@ -1473,6 +1475,9 @@ public class ObjectRelationshipLocalServiceImpl
 				parameterObjectFieldId, deletionType, descriptionMap, false,
 				labelMap, name, true, system, type, objectField);
 
+			objectRelationship.setPriority(
+				_getNextPriority(objectRelationship.getObjectDefinitionId1()));
+
 			return objectRelationshipLocalService.
 				createManyToManyObjectRelationshipTable(
 					user.getUserId(), objectRelationship);
@@ -1488,6 +1493,9 @@ public class ObjectRelationshipLocalServiceImpl
 				_objectDefinitionSettingLocalService, _objectEntryLocalService,
 				objectRelationship, objectRelationshipLocalService);
 		}
+
+		objectRelationship.setPriority(
+			_getNextPriority(objectRelationship.getObjectDefinitionId1()));
 
 		return objectRelationshipLocalService.updateObjectRelationship(
 			objectRelationship);
@@ -1608,6 +1616,12 @@ public class ObjectRelationshipLocalServiceImpl
 		}
 
 		return classPKs.size();
+	}
+
+	private int _getNextPriority(long objectDefinitionId) {
+		return ObjectDefinitionUtil.getNextPriority(
+			objectDefinitionId, _objectFieldPersistence,
+			objectRelationshipPersistence);
 	}
 
 	private long _getObjectEntryGroupId(
