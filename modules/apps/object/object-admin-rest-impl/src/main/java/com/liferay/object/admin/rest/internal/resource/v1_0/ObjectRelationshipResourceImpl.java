@@ -11,6 +11,7 @@ import com.liferay.object.admin.rest.dto.v1_0.ObjectRelationship;
 import com.liferay.object.admin.rest.internal.dto.v1_0.converter.constants.DTOConverterConstants;
 import com.liferay.object.admin.rest.internal.dto.v1_0.util.ObjectFieldUtil;
 import com.liferay.object.admin.rest.internal.odata.entity.v1_0.ObjectRelationshipEntityModel;
+import com.liferay.object.admin.rest.internal.resource.v1_0.util.PrioritySortUtil;
 import com.liferay.object.admin.rest.resource.v1_0.ObjectRelationshipResource;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.model.ObjectField;
@@ -33,6 +34,8 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.odata.entity.EntityModel;
+import com.liferay.portal.search.legacy.searcher.SearchRequestBuilderFactory;
+import com.liferay.portal.search.sort.Sorts;
 import com.liferay.portal.vulcan.dto.converter.DTOConverter;
 import com.liferay.portal.vulcan.dto.converter.DefaultDTOConverterContext;
 import com.liferay.portal.vulcan.fields.NestedField;
@@ -132,6 +135,12 @@ public class ObjectRelationshipResourceImpl
 				searchContext.setCompanyId(contextCompany.getCompanyId());
 				searchContext.setLocale(
 					contextAcceptLanguage.getPreferredLocale());
+
+				if (sorts == null) {
+					PrioritySortUtil.setSorts(
+						contextCompany.getCompanyId(), searchContext,
+						_searchRequestBuilderFactory, _sorts);
+				}
 			},
 			sorts,
 			document -> _toObjectRelationship(
@@ -428,5 +437,11 @@ public class ObjectRelationshipResourceImpl
 
 	@Reference
 	private ObjectRelationshipService _objectRelationshipService;
+
+	@Reference
+	private SearchRequestBuilderFactory _searchRequestBuilderFactory;
+
+	@Reference
+	private Sorts _sorts;
 
 }
