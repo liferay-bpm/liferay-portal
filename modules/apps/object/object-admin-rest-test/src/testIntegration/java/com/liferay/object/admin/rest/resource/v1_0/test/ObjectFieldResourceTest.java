@@ -13,6 +13,7 @@ import com.liferay.object.admin.rest.client.pagination.Pagination;
 import com.liferay.object.admin.rest.resource.v1_0.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
@@ -22,6 +23,7 @@ import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.MapUtil;
+import com.liferay.portal.odata.entity.EntityField;
 
 import java.util.Arrays;
 import java.util.Collection;
@@ -175,6 +177,28 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 
 	@Override
 	@Test
+	public void testGetObjectDefinitionByExternalReferenceCodeObjectFieldsPageWithSortInteger()
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			testGetObjectDefinitionByExternalReferenceCodeObjectFieldsPageWithSort(
+				EntityField.Type.INTEGER,
+				(entityField, objectField1, objectField2) -> {
+					objectField1.setPriority(maxMetadataPriority + 1000);
+					objectField2.setPriority(maxMetadataPriority + 2000);
+				});
+		}
+	}
+
+	@Override
+	@Test
 	public void testGetObjectDefinitionObjectFieldsPage() throws Exception {
 
 		// TODO Fix REST builder
@@ -235,6 +259,8 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		Collection<ObjectField> items = page.getItems();
 
 		Assert.assertEquals(items.size(), page.getTotalCount());
+
+		_testGetObjectDefinitionObjectFieldsPageWithPriority();
 	}
 
 	@Override
@@ -294,6 +320,28 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 		assertContains(objectField1, (List<ObjectField>)page3.getItems());
 		assertContains(objectField2, (List<ObjectField>)page3.getItems());
 		assertContains(objectField3, (List<ObjectField>)page3.getItems());
+	}
+
+	@Override
+	@Test
+	public void testGetObjectDefinitionObjectFieldsPageWithSortInteger()
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			testGetObjectDefinitionObjectFieldsPageWithSort(
+				EntityField.Type.INTEGER,
+				(entityField, objectField1, objectField2) -> {
+					objectField1.setPriority(maxMetadataPriority + 1000);
+					objectField2.setPriority(maxMetadataPriority + 2000);
+				});
+		}
 	}
 
 	@Override
@@ -518,6 +566,24 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 			_objectDefinition.getObjectDefinitionId(), objectField);
 	}
 
+	private Long[] _getCustomObjectFieldIds() throws Exception {
+		Page<ObjectField> page =
+			objectFieldResource.getObjectDefinitionObjectFieldsPage(
+				_objectDefinition.getObjectDefinitionId(), null, null, null,
+				null);
+
+		return TransformUtil.transformToArray(
+			page.getItems(),
+			objectField -> {
+				if (objectField.getSystem()) {
+					return null;
+				}
+
+				return objectField.getId();
+			},
+			Long.class);
+	}
+
 	private void _setUnique(ObjectField objectField, boolean unique) {
 		objectField.setObjectFieldSettings(
 			new ObjectFieldSetting[] {
@@ -528,6 +594,26 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 					}
 				}
 			});
+	}
+
+	private void _testGetObjectDefinitionObjectFieldsPageWithPriority()
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			ObjectField objectField1 = _addObjectField(3000);
+			ObjectField objectField2 = _addObjectField(2000);
+			ObjectField objectField3 = _addObjectField(2000);
+
+			Assert.assertArrayEquals(
+				new Long[] {
+					objectField2.getId(), objectField3.getId(),
+					objectField1.getId()
+				},
+				_getCustomObjectFieldIds());
+		}
 	}
 
 	private void _testPatchObjectField(ObjectField objectField, boolean unique)
