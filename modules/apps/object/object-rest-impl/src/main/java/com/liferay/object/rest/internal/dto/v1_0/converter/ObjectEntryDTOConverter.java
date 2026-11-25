@@ -57,6 +57,8 @@ import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
+import com.liferay.object.util.comparator.ObjectFieldPriorityComparator;
+import com.liferay.object.util.comparator.ObjectRelationshipPriorityComparator;
 import com.liferay.petra.function.UnsafeSupplier;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
@@ -119,12 +121,16 @@ import jakarta.ws.rs.core.UriInfo;
 
 import java.io.Serializable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
@@ -1136,6 +1142,42 @@ public class ObjectEntryDTOConverter
 		return false;
 	}
 
+	private void _putNestedFieldsRelatedProperties(
+		Map<String, UnsafeSupplier<Object, Exception>>
+			nestedFieldsRelatedProperties,
+		Queue<ObjectRelationship> objectRelationships, int priority,
+		Map<String, UnsafeSupplier<Object, Exception>> unsafeSuppliers) {
+
+		ObjectRelationship objectRelationship = objectRelationships.peek();
+
+		while ((objectRelationship != null) &&
+			   (objectRelationship.getPriority() < priority)) {
+
+			_putNestedFieldsRelatedProperty(
+				nestedFieldsRelatedProperties, objectRelationships.poll(),
+				unsafeSuppliers);
+
+			objectRelationship = objectRelationships.peek();
+		}
+	}
+
+	private void _putNestedFieldsRelatedProperty(
+		Map<String, UnsafeSupplier<Object, Exception>>
+			nestedFieldsRelatedProperties,
+		ObjectRelationship objectRelationship,
+		Map<String, UnsafeSupplier<Object, Exception>> unsafeSuppliers) {
+
+		UnsafeSupplier<Object, Exception> unsafeSupplier =
+			nestedFieldsRelatedProperties.get(objectRelationship.getName());
+
+		if (objectRelationship.isSelf() || (unsafeSupplier == null)) {
+			return;
+		}
+
+		unsafeSuppliers.putIfAbsent(
+			objectRelationship.getName(), unsafeSupplier);
+	}
+
 	private AuditEvent[] _toAuditEvents(
 			DTOConverterContext dtoConverterContext,
 			ObjectDefinition objectDefinition,
@@ -1306,17 +1348,51 @@ public class ObjectEntryDTOConverter
 			com.liferay.object.model.ObjectEntry objectEntry)
 		throws Exception {
 
-		Map<String, UnsafeSupplier<Object, Exception>> unsafeSuppliers =
-			new HashMap<>();
-
-		Map<String, Serializable> values = objectEntry.getValues();
+		Map<String, UnsafeSupplier<Object, Exception>>
+			nestedFieldsRelatedProperties = _getNestedFieldsRelatedProperties(
+				dtoConverterContext, objectEntry.getGroupId(), objectDefinition,
+				objectEntry.getHeadObjectEntryId());
 
 		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
 
-		for (ObjectField objectField : objectFieldBag.getObjectFields()) {
+		List<ObjectField> objectFields = objectFieldBag.getObjectFields();
+
+		Queue<ObjectRelationship> objectRelationships = new LinkedList<>();
+
+		Map<String, UnsafeSupplier<Object, Exception>> unsafeSuppliers =
+			new HashMap<>();
+
+		if (FeatureFlagManagerUtil.isEnabled(
+				objectDefinition.getCompanyId(), "LPD-110248")) {
+
+			objectFields = ListUtil.sort(
+				new ArrayList<>(objectFields),
+				ObjectFieldPriorityComparator.getInstance(true));
+
+			if (nestedFieldsRelatedProperties != null) {
+				objectRelationships.addAll(
+					ListUtil.sort(
+						new ArrayList<>(
+							_objectRelationshipLocalService.
+								getObjectRelationships(
+									objectDefinition.getObjectDefinitionId())),
+						ObjectRelationshipPriorityComparator.getInstance(
+							true)));
+			}
+
+			unsafeSuppliers = new LinkedHashMap<>();
+		}
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		for (ObjectField objectField : objectFields) {
 			if (objectField.isMetadata()) {
 				continue;
 			}
+
+			_putNestedFieldsRelatedProperties(
+				nestedFieldsRelatedProperties, objectRelationships,
+				objectField.getPriority(), unsafeSuppliers);
 
 			String objectFieldName = objectField.getName();
 
@@ -1415,10 +1491,11 @@ public class ObjectEntryDTOConverter
 
 		values.remove(objectDefinition.getPKObjectFieldName());
 
-		Map<String, UnsafeSupplier<Object, Exception>>
-			nestedFieldsRelatedProperties = _getNestedFieldsRelatedProperties(
-				dtoConverterContext, objectEntry.getGroupId(), objectDefinition,
-				objectEntry.getHeadObjectEntryId());
+		for (ObjectRelationship objectRelationship : objectRelationships) {
+			_putNestedFieldsRelatedProperty(
+				nestedFieldsRelatedProperties, objectRelationship,
+				unsafeSuppliers);
+		}
 
 		if (nestedFieldsRelatedProperties != null) {
 			unsafeSuppliers.putAll(nestedFieldsRelatedProperties);
