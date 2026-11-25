@@ -306,6 +306,25 @@ describe('when the root model feature is enabled', () => {
 			expect(mandatoryToggle).toBeDisabled();
 		});
 
+		it('is disabled when readOnly is "conditional"', async () => {
+			render(
+				<ObjectFieldFormBase
+					{...objectFieldFormBaseDefaultProps}
+					objectField={{
+						businessType: 'Text' as ObjectFieldBusinessTypeName,
+						readOnly: 'conditional',
+					}}
+					objectRelationshipId={undefined}
+				/>
+			);
+
+			const mandatoryToggle = await screen.findByRole('switch', {
+				name: 'mandatory',
+			});
+
+			expect(mandatoryToggle).toBeDisabled();
+		});
+
 		it('is enabled when deletionType is not "disassociate" and relationship does not belong to a root model structure', async () => {
 			fetchMock.get(OBJECT_RELATIONSHIPS_URL_REGEX, {
 				...objectRelationship,
@@ -315,6 +334,25 @@ describe('when the root model feature is enabled', () => {
 
 			render(
 				<ObjectFieldFormBase {...objectFieldFormBaseDefaultProps} />
+			);
+
+			const mandatoryToggle = await screen.findByRole('switch', {
+				name: 'mandatory',
+			});
+
+			expect(mandatoryToggle).toBeEnabled();
+		});
+
+		it('is enabled when readOnly is "true"', async () => {
+			render(
+				<ObjectFieldFormBase
+					{...objectFieldFormBaseDefaultProps}
+					objectField={{
+						businessType: 'Text' as ObjectFieldBusinessTypeName,
+						readOnly: 'true',
+					}}
+					objectRelationshipId={undefined}
+				/>
 			);
 
 			const mandatoryToggle = await screen.findByRole('switch', {
