@@ -5,6 +5,9 @@
 
 package com.liferay.object.rest.internal.resource.v1_0.test;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.document.library.test.util.DLTestUtil;
 import com.liferay.list.type.entry.util.ListTypeEntryUtil;
@@ -19,6 +22,7 @@ import com.liferay.object.field.setting.builder.ObjectFieldSettingBuilder;
 import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.rest.resource.v1_0.ObjectEntryResource;
 import com.liferay.object.rest.test.util.ObjectEntryTestUtil;
@@ -28,11 +32,13 @@ import com.liferay.object.service.ObjectEntryService;
 import com.liferay.object.service.ObjectEntryServiceWrapper;
 import com.liferay.object.system.JaxRsApplicationDescriptor;
 import com.liferay.object.system.SystemObjectDefinitionManager;
+import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.TreeTestUtil;
 import com.liferay.object.tree.Edge;
 import com.liferay.object.tree.Node;
 import com.liferay.object.tree.Tree;
 import com.liferay.petra.function.UnsafeSupplier;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.test.util.ConfigurationTemporarySwapper;
@@ -67,6 +73,7 @@ import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
@@ -1560,6 +1567,163 @@ public class ObjectEntryResourceNestedFieldsTest
 		}
 	}
 
+	@FeatureFlag("LPD-110248")
+	@Test
+	public void testGetObjectEntryWithPriority() throws Exception {
+
+		// Many to many relationship
+
+		ObjectEntry objectEntry1 = ObjectEntryTestUtil.addObjectEntry(
+			getObjectDefinition1(), OBJECT_FIELD_NAME_1,
+			RandomTestUtil.randomString());
+		ObjectEntry objectEntry2 = ObjectEntryTestUtil.addObjectEntry(
+			getObjectDefinition2(), OBJECT_FIELD_NAME_TEXT,
+			RandomTestUtil.randomString());
+
+		ObjectRelationship reverseObjectRelationship =
+			objectRelationshipLocalService.fetchReverseObjectRelationship(
+				addObjectRelationshipAndRelateObjectEntries(
+					getObjectDefinition1(), getObjectDefinition2(),
+					objectEntry1.getPrimaryKey(), objectEntry2.getPrimaryKey(),
+					ObjectRelationshipConstants.TYPE_MANY_TO_MANY),
+				true);
+
+		ObjectDefinition objectDefinition2 = getObjectDefinition2();
+
+		int maxMetadataPriority2 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				objectDefinition2.getObjectDefinitionId());
+
+		reverseObjectRelationship = _updateObjectRelationshipPriority(
+			reverseObjectRelationship, maxMetadataPriority2 + 1000);
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition2(),
+			maxMetadataPriority2 + 2000);
+
+		String endpoint = getNestedFieldsEndpoint(
+			getObjectDefinition2(), objectEntry2.getObjectEntryId(),
+			reverseObjectRelationship);
+
+		_assertPropertyNames(
+			endpoint, reverseObjectRelationship.getName(),
+			OBJECT_FIELD_NAME_TEXT);
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition2(),
+			maxMetadataPriority2 + 1000);
+
+		reverseObjectRelationship = _updateObjectRelationshipPriority(
+			reverseObjectRelationship, maxMetadataPriority2 + 2000);
+
+		_assertPropertyNames(
+			endpoint, OBJECT_FIELD_NAME_TEXT,
+			reverseObjectRelationship.getName());
+
+		// Many to one relationship
+
+		ObjectRelationship objectRelationship =
+			addObjectRelationshipAndRelateObjectEntries(
+				getObjectDefinition1(), getObjectDefinition2(),
+				objectEntry1.getPrimaryKey(), objectEntry2.getPrimaryKey(),
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY);
+
+		ObjectField objectField = objectFieldLocalService.getObjectField(
+			objectRelationship.getObjectFieldId2());
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition2(),
+			maxMetadataPriority2 + 2000);
+		_updateObjectFieldPriority(
+			objectField.getName(), getObjectDefinition2(),
+			maxMetadataPriority2 + 1000);
+
+		endpoint = getNestedFieldsEndpoint(
+			getObjectDefinition2(), objectEntry2.getObjectEntryId(),
+			objectRelationship);
+
+		_assertPropertyNames(
+			endpoint, objectRelationship.getName(), objectField.getName(),
+			OBJECT_FIELD_NAME_TEXT);
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition2(),
+			maxMetadataPriority2 + 1000);
+		_updateObjectFieldPriority(
+			objectField.getName(), getObjectDefinition2(),
+			maxMetadataPriority2 + 2000);
+
+		_assertPropertyNames(
+			endpoint, OBJECT_FIELD_NAME_TEXT, objectRelationship.getName(),
+			objectField.getName());
+
+		// Many to one relationship with self relationship
+
+		ObjectEntry objectEntry3 = ObjectEntryTestUtil.addObjectEntry(
+			getObjectDefinition1(), OBJECT_FIELD_NAME_1,
+			RandomTestUtil.randomString());
+
+		ObjectRelationship selfObjectRelationship =
+			addObjectRelationshipAndRelateObjectEntries(
+				getObjectDefinition1(), getObjectDefinition1(),
+				objectEntry1.getPrimaryKey(), objectEntry3.getPrimaryKey(),
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY);
+
+		ObjectDefinition objectDefinition1 = getObjectDefinition1();
+
+		int maxMetadataPriority1 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				objectDefinition1.getObjectDefinitionId());
+
+		selfObjectRelationship = _updateObjectRelationshipPriority(
+			selfObjectRelationship, maxMetadataPriority1 + 1000);
+
+		JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+			null,
+			getNestedFieldsEndpoint(
+				getObjectDefinition1(), objectEntry1.getObjectEntryId(),
+				selfObjectRelationship),
+			Http.Method.GET);
+
+		Assert.assertTrue(
+			jsonObject.has(selfObjectRelationship.getName() + "ERC"));
+
+		// One to many relationship
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_1, getObjectDefinition1(),
+			maxMetadataPriority1 + 1000);
+
+		objectRelationship = _updateObjectRelationshipPriority(
+			objectRelationship, maxMetadataPriority1 + 2000);
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition1(),
+			maxMetadataPriority1 + 3000);
+
+		endpoint = getNestedFieldsEndpoint(
+			getObjectDefinition1(), objectEntry1.getObjectEntryId(),
+			objectRelationship);
+
+		_assertPropertyNames(
+			endpoint, OBJECT_FIELD_NAME_1, objectRelationship.getName(),
+			OBJECT_FIELD_NAME_TEXT);
+
+		objectRelationship = _updateObjectRelationshipPriority(
+			objectRelationship, maxMetadataPriority1 + 1000);
+
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_1, getObjectDefinition1(),
+			maxMetadataPriority1 + 3000);
+		_updateObjectFieldPriority(
+			OBJECT_FIELD_NAME_TEXT, getObjectDefinition1(),
+			maxMetadataPriority1 + 2000);
+
+		_assertPropertyNames(
+			endpoint, objectRelationship.getName(), OBJECT_FIELD_NAME_TEXT,
+			OBJECT_FIELD_NAME_1);
+	}
+
 	@Test
 	public void testGetObjectEntryWithRootModelHierarchy() throws Exception {
 		try {
@@ -1721,6 +1885,30 @@ public class ObjectEntryResourceNestedFieldsTest
 			_getRelatedJSONObject(jsonObject, nestedFieldName, type),
 			nestedFieldName, objectFieldNamesAndObjectFieldValues,
 			permissionsJSONArrays, _getReverseType(type));
+	}
+
+	private void _assertPropertyNames(
+			String endpoint, String... expectedPropertyNames)
+		throws Exception {
+
+		ObjectMapper objectMapper = new ObjectMapper();
+
+		JsonNode jsonNode = objectMapper.readTree(
+			HTTPTestUtil.invokeToString(null, endpoint, Http.Method.GET));
+
+		Assert.assertEquals(
+			Arrays.asList(expectedPropertyNames),
+			TransformUtil.transform(
+				jsonNode.properties(),
+				entry -> {
+					if (!ArrayUtil.contains(
+							expectedPropertyNames, entry.getKey())) {
+
+						return null;
+					}
+
+					return entry.getKey();
+				}));
 	}
 
 	private void _assertRelatedObjectEntryExternalReferenceCode(
@@ -1948,6 +2136,28 @@ public class ObjectEntryResourceNestedFieldsTest
 							objectRelationship.getName())));
 			}
 		);
+	}
+
+	private void _updateObjectFieldPriority(
+			String name, ObjectDefinition objectDefinition, int priority)
+		throws Exception {
+
+		ObjectField objectField = objectFieldLocalService.getObjectField(
+			objectDefinition.getObjectDefinitionId(), name);
+
+		objectField.setPriority(priority);
+
+		objectFieldLocalService.updateObjectField(objectField);
+	}
+
+	private ObjectRelationship _updateObjectRelationshipPriority(
+			ObjectRelationship objectRelationship, int priority)
+		throws Exception {
+
+		objectRelationship.setPriority(priority);
+
+		return objectRelationshipLocalService.updateObjectRelationship(
+			objectRelationship);
 	}
 
 	@Inject
