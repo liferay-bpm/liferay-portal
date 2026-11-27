@@ -262,23 +262,6 @@ public class ObjectEntryResourceValidationTest
 			String scopeKey)
 		throws Exception {
 
-		ObjectDefinition parentObjectDefinition =
-			ObjectDefinitionTestUtil.publishObjectDefinition();
-
-		ObjectEntry parentObjectEntry = ObjectEntryTestUtil.addObjectEntry(
-			parentObjectDefinition, Collections.emptyMap());
-
-		ObjectRelationship objectRelationship =
-			ObjectRelationshipTestUtil.addObjectRelationship(
-				ObjectRelationshipConstants.DELETION_TYPE_PREVENT,
-				parentObjectDefinition, objectDefinition,
-				TestPropsValues.getUserId(),
-				ObjectRelationshipConstants.TYPE_ONE_TO_ONE);
-
-		ObjectField relationshipObjectField =
-			objectFieldLocalService.getObjectField(
-				objectRelationship.getObjectFieldId2());
-
 		String errorMessage1 = RandomTestUtil.randomString();
 
 		ObjectValidationRule objectValidationRule1 =
@@ -492,6 +475,23 @@ public class ObjectEntryResourceValidationTest
 				"Object entry value exceeds the maximum length of 9 " +
 					"characters for object field \"nameRequired\"",
 				validationErrors[0].getErrorMessage());
+
+			ObjectDefinition parentObjectDefinition =
+				ObjectDefinitionTestUtil.publishObjectDefinition();
+
+			ObjectEntry parentObjectEntry = ObjectEntryTestUtil.addObjectEntry(
+				parentObjectDefinition, Collections.emptyMap());
+
+			ObjectRelationship objectRelationship =
+				ObjectRelationshipTestUtil.addObjectRelationship(
+					ObjectRelationshipConstants.DELETION_TYPE_PREVENT,
+					parentObjectDefinition, objectDefinition,
+					TestPropsValues.getUserId(),
+					ObjectRelationshipConstants.TYPE_ONE_TO_ONE);
+
+			ObjectField relationshipObjectField =
+				objectFieldLocalService.getObjectField(
+					objectRelationship.getObjectFieldId2());
 
 			ObjectEntryTestUtil.addObjectEntry(
 				objectDefinition,

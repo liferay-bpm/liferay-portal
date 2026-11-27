@@ -13337,13 +13337,13 @@ public class ObjectEntryLocalServiceTest {
 	}
 
 	private void _testAddOrUpdateObjectEntryWithOneToOneObjectRelationship(
-			boolean modifiable)
+			boolean system)
 		throws Exception {
 
 		ObjectDefinition childObjectDefinition =
 			_updateEnableObjectEntryVersioning(
 				_updateEnableObjectEntryDraft(
-					_publishObjectDefinition(modifiable)));
+					_publishObjectDefinition(system)));
 
 		ObjectRelationship objectRelationship =
 			ObjectRelationshipTestUtil.addObjectRelationship(
@@ -14806,12 +14806,12 @@ public class ObjectEntryLocalServiceTest {
 	}
 
 	private void _testUpdateObjectEntryWithOneToOneObjectRelationship(
-			boolean modifiable)
+			boolean system)
 		throws Exception {
 
 		ObjectDefinition objectDefinition = _updateEnableObjectEntryVersioning(
 			_updateEnableObjectEntryDraft(
-				_publishObjectDefinition(modifiable)));
+				_publishObjectDefinition(system)));
 
 		ObjectRelationship objectRelationship =
 			ObjectRelationshipTestUtil.addObjectRelationship(
