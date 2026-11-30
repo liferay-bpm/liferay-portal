@@ -1677,7 +1677,7 @@ public class ObjectDefinitionResourceImpl
 				serviceBuilderObjectField.getIndexedLanguageId(),
 				serviceBuilderObjectField.getLabelMap(),
 				serviceBuilderObjectField.isLocalized(),
-				serviceBuilderObjectField.getName(),
+				serviceBuilderObjectField.getName(), null,
 				serviceBuilderObjectField.getReadOnly(),
 				serviceBuilderObjectField.getReadOnlyConditionExpression(),
 				serviceBuilderObjectField.isRequired(),
