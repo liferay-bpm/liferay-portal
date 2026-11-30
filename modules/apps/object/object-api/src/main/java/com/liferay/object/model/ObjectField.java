@@ -49,6 +49,8 @@ public interface ObjectField extends ObjectFieldModel, PersistedModel {
 
 	public boolean compareBusinessType(String businessType);
 
+	public Integer fetchPriority();
+
 	public String getAttachmentDownloadActionKey();
 
 	public String[] getDBColumnNames();
@@ -83,4 +85,4 @@ public interface ObjectField extends ObjectFieldModel, PersistedModel {
 		java.util.List<ObjectFieldSetting> objectFieldSettings);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:842194667
+// LIFERAY-SERVICE-BUILDER-HASH:649238548
