@@ -135,14 +135,33 @@ public class SearchResponseResourceImpl extends BaseSearchResponseResourceImpl {
 
 		if (!SXPExceptionUtil.hasErrors(runtimeException)) {
 			try {
+				com.liferay.portal.search.searcher.SearchResponse
+					portalSearchResponse = _searcher.search(
+						searchRequestBuilder.build());
+
 				SearchResponse searchResponse = toSearchResponse(
-					_searcher.search(searchRequestBuilder.build()));
+					portalSearchResponse);
+
+				if (ArrayUtil.isNotEmpty(runtimeException.getSuppressed()) &&
+					_log.isWarnEnabled()) {
+
+					_log.warn(runtimeException);
+				}
+
+				String exceptionMessage =
+					portalSearchResponse.withSearchContextGet(
+						searchContext -> GetterUtil.getString(
+							searchContext.getAttribute(
+								"search.exception.message")));
+
+				if ((sxpBlueprint != null) &&
+					Validator.isNotNull(exceptionMessage)) {
+
+					runtimeException.addSuppressed(
+						new RuntimeException(exceptionMessage));
+				}
 
 				if (ArrayUtil.isNotEmpty(runtimeException.getSuppressed())) {
-					if (_log.isWarnEnabled()) {
-						_log.warn(runtimeException);
-					}
-
 					searchResponse.setErrors(
 						() -> _toErrorMaps(runtimeException));
 				}
@@ -164,10 +183,11 @@ public class SearchResponseResourceImpl extends BaseSearchResponseResourceImpl {
 	}
 
 	protected SearchResponse toSearchResponse(
-			com.liferay.portal.search.searcher.SearchResponse searchResponse)
+			com.liferay.portal.search.searcher.SearchResponse
+				portalSearchResponse)
 		throws Exception {
 
-		SearchRequest portalSearchRequest = searchResponse.getRequest();
+		SearchRequest portalSearchRequest = portalSearchResponse.getRequest();
 
 		return SearchResponse.unsafeToDTO(
 			String.valueOf(
@@ -177,16 +197,18 @@ public class SearchResponseResourceImpl extends BaseSearchResponseResourceImpl {
 						setPageSize(portalSearchRequest::getSize);
 						setRequest(
 							() -> _createJSONObject(
-								searchResponse.getRequestString()));
-						setRequestString(searchResponse::getRequestString);
+								portalSearchResponse.getRequestString()));
+						setRequestString(
+							portalSearchResponse::getRequestString);
 						setResponse(
 							() -> _createJSONObject(
-								searchResponse.getResponseString()));
-						setResponseString(searchResponse::getResponseString);
+								portalSearchResponse.getResponseString()));
+						setResponseString(
+							portalSearchResponse::getResponseString);
 						setSearchHits(
 							() -> _toSearchHits(
-								_getLocale(searchResponse),
-								searchResponse.getSearchHits()));
+								_getLocale(portalSearchResponse),
+								portalSearchResponse.getSearchHits()));
 					}
 				}));
 	}
@@ -281,9 +303,10 @@ public class SearchResponseResourceImpl extends BaseSearchResponseResourceImpl {
 	}
 
 	private Locale _getLocale(
-		com.liferay.portal.search.searcher.SearchResponse searchResponse) {
+		com.liferay.portal.search.searcher.SearchResponse
+			portalSearchResponse) {
 
-		Locale locale = searchResponse.withSearchContextGet(
+		Locale locale = portalSearchResponse.withSearchContextGet(
 			SearchContext::getLocale);
 
 		if (locale != null) {
