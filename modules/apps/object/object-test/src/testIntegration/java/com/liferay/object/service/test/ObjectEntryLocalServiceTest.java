@@ -14810,8 +14810,7 @@ public class ObjectEntryLocalServiceTest {
 		throws Exception {
 
 		ObjectDefinition objectDefinition = _updateEnableObjectEntryVersioning(
-			_updateEnableObjectEntryDraft(
-				_publishObjectDefinition(system)));
+			_updateEnableObjectEntryDraft(_publishObjectDefinition(system)));
 
 		ObjectRelationship objectRelationship =
 			ObjectRelationshipTestUtil.addObjectRelationship(
