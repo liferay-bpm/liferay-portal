@@ -157,9 +157,7 @@ public class CalendarBookingLocalServiceImpl
 		for (Map.Entry<Locale, String> entry : descriptionMap.entrySet()) {
 			String description = null;
 
-			if (FeatureFlagManagerUtil.isEnabled(
-					calendar.getCompanyId(), "LPD-11235") &&
-				!FeatureFlagManagerUtil.isEnabled(
+			if (!FeatureFlagManagerUtil.isEnabled(
 					calendar.getCompanyId(), "LPD-31212")) {
 
 				description = SanitizerUtil.sanitize(
@@ -1137,9 +1135,7 @@ public class CalendarBookingLocalServiceImpl
 		for (Map.Entry<Locale, String> entry : descriptionMap.entrySet()) {
 			String description = null;
 
-			if (FeatureFlagManagerUtil.isEnabled(
-					calendar.getCompanyId(), "LPD-11235") &&
-				!FeatureFlagManagerUtil.isEnabled(
+			if (!FeatureFlagManagerUtil.isEnabled(
 					calendar.getCompanyId(), "LPD-31212")) {
 
 				description = SanitizerUtil.sanitize(
