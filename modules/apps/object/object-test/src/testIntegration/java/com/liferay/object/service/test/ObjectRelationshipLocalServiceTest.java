@@ -24,10 +24,13 @@ import com.liferay.object.exception.ObjectDefinitionScopeException;
 import com.liferay.object.exception.ObjectEntryGroupIdException;
 import com.liferay.object.exception.ObjectFieldDBColumnNameException;
 import com.liferay.object.exception.ObjectFieldNameException;
+import com.liferay.object.exception.ObjectFieldPriorityException;
+import com.liferay.object.exception.ObjectFieldSystemException;
 import com.liferay.object.exception.ObjectRelationshipDeletionTypeException;
 import com.liferay.object.exception.ObjectRelationshipEdgeException;
 import com.liferay.object.exception.ObjectRelationshipNameException;
 import com.liferay.object.exception.ObjectRelationshipParameterObjectFieldIdException;
+import com.liferay.object.exception.ObjectRelationshipPriorityException;
 import com.liferay.object.exception.ObjectRelationshipReverseException;
 import com.liferay.object.exception.ObjectRelationshipSystemException;
 import com.liferay.object.exception.ObjectRelationshipTypeException;
@@ -1214,6 +1217,10 @@ public class ObjectRelationshipLocalServiceTest {
 			ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE,
 			systemObjectRelationship.getDeletionType());
 
+		// Priority
+
+		_testUpdateObjectRelationshipWithPriority();
+
 		// Requests from forbidden bundles can only update the label
 
 		String liferayMode = SystemProperties.get("liferay.mode");
@@ -2042,31 +2049,146 @@ public class ObjectRelationshipLocalServiceTest {
 	}
 
 	private void _testAddObjectRelationshipWithPriority() throws Exception {
+		ObjectField objectField1 = new ObjectFieldBuilder(
+		).labelMap(
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+		).name(
+			"a_" + RandomTestUtil.randomString()
+		).build();
+
+		int maxMetadataPriority2 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition2.getObjectDefinitionId());
+
+		objectField1.setPriority(maxMetadataPriority2);
+
+		AssertUtils.assertFailure(
+			ObjectFieldPriorityException.class,
+			"Priority must be greater than " + maxMetadataPriority2,
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), null, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, objectField1));
+
+		ObjectDefinition userObjectDefinition =
+			_objectDefinitionLocalService.fetchObjectDefinitionByClassName(
+				TestPropsValues.getCompanyId(), User.class.getName());
+
+		AssertUtils.assertFailure(
+			ObjectFieldSystemException.class,
+			"Priority cannot be set for object fields of unmodifiable system " +
+				"object definitions",
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				userObjectDefinition.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), null, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, objectField1));
+
+		int maxMetadataPriority1 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition1.getObjectDefinitionId());
+
+		AssertUtils.assertFailure(
+			ObjectRelationshipPriorityException.class,
+			"Priority must be greater than " + maxMetadataPriority1,
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), maxMetadataPriority1, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
+
+		AssertUtils.assertFailure(
+			ObjectRelationshipSystemException.class,
+			"Priority cannot be set for object relationships of unmodifiable " +
+				"system object definitions",
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				userObjectDefinition.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), RandomTestUtil.randomInt(), false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
+
 		ObjectRelationship objectRelationship1 =
 			ObjectRelationshipTestUtil.addObjectRelationship(
 				_objectRelationshipLocalService, _objectDefinition1,
 				_objectDefinition2);
+
 		ObjectRelationship objectRelationship2 =
+			_objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), objectRelationship1.getPriority() + 2000,
+				false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+
+		Assert.assertEquals(
+			objectRelationship1.getPriority() + 2000,
+			objectRelationship2.getPriority());
+
+		ObjectRelationship objectRelationship3 =
 			ObjectRelationshipTestUtil.addObjectRelationship(
 				_objectRelationshipLocalService, _objectDefinition1,
 				_objectDefinition2);
 
 		Assert.assertEquals(
-			objectRelationship1.getPriority() + 1000,
-			objectRelationship2.getPriority());
+			objectRelationship2.getPriority() + 1000,
+			objectRelationship3.getPriority());
 
-		ObjectField objectField1 = _objectFieldLocalService.getObjectField(
-			objectRelationship1.getObjectFieldId2());
 		ObjectField objectField2 = _objectFieldLocalService.getObjectField(
 			objectRelationship2.getObjectFieldId2());
+		ObjectField objectField3 = _objectFieldLocalService.getObjectField(
+			objectRelationship3.getObjectFieldId2());
 
 		Assert.assertEquals(
-			objectField1.getPriority() + 1000, objectField2.getPriority());
+			objectField2.getPriority() + 1000, objectField3.getPriority());
+
+		ObjectField objectField4 = new ObjectFieldBuilder(
+		).labelMap(
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+		).name(
+			"a_" + RandomTestUtil.randomString()
+		).build();
+
+		objectField4.setPriority(objectField3.getPriority() + 2000);
+
+		ObjectRelationship objectRelationship4 =
+			_objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), null, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, objectField4);
+
+		objectField4 = _objectFieldLocalService.getObjectField(
+			objectRelationship4.getObjectFieldId2());
+
+		Assert.assertEquals(
+			objectField3.getPriority() + 2000, objectField4.getPriority());
 
 		_objectRelationshipLocalService.deleteObjectRelationship(
 			objectRelationship1);
 		_objectRelationshipLocalService.deleteObjectRelationship(
 			objectRelationship2);
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship3);
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship4);
 	}
 
 	private void _testCreateManyToManyObjectRelationshipTable(
@@ -2319,6 +2441,68 @@ public class ObjectRelationshipLocalServiceTest {
 
 		Assert.assertEquals(
 			description, objectField.getDescription(LocaleUtil.US));
+	}
+
+	private void _testUpdateObjectRelationshipWithPriority() throws Exception {
+		ObjectRelationship objectRelationship =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService, _objectDefinition1,
+				_objectDefinition2);
+
+		ObjectField objectField = new TextObjectFieldBuilder(
+		).labelMap(
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+		).build();
+
+		int maxMetadataPriority2 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition2.getObjectDefinitionId());
+
+		objectField.setPriority(maxMetadataPriority2 + 3000);
+
+		int maxMetadataPriority1 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition1.getObjectDefinitionId());
+
+		objectRelationship =
+			_objectRelationshipLocalService.updateObjectRelationship(
+				objectRelationship.getExternalReferenceCode(),
+				objectRelationship.getObjectRelationshipId(), 0,
+				objectRelationship.getDeletionType(), null, false,
+				objectRelationship.getLabelMap(), maxMetadataPriority1 + 2000,
+				objectField);
+
+		Assert.assertEquals(
+			maxMetadataPriority1 + 2000, objectRelationship.getPriority());
+
+		objectField = _objectFieldLocalService.getObjectField(
+			objectRelationship.getObjectFieldId2());
+
+		Assert.assertEquals(
+			maxMetadataPriority2 + 3000, objectField.getPriority());
+
+		objectRelationship =
+			_objectRelationshipLocalService.updateObjectRelationship(
+				objectRelationship.getExternalReferenceCode(),
+				objectRelationship.getObjectRelationshipId(), 0,
+				objectRelationship.getDeletionType(), null, false,
+				objectRelationship.getLabelMap(), null,
+				new TextObjectFieldBuilder(
+				).labelMap(
+					objectField.getLabelMap()
+				).build());
+
+		Assert.assertEquals(
+			maxMetadataPriority1 + 2000, objectRelationship.getPriority());
+
+		objectField = _objectFieldLocalService.getObjectField(
+			objectRelationship.getObjectFieldId2());
+
+		Assert.assertEquals(
+			maxMetadataPriority2 + 3000, objectField.getPriority());
+
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship);
 	}
 
 	@Inject
