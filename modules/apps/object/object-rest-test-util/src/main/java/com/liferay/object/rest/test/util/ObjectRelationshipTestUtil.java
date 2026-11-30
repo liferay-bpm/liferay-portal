@@ -45,7 +45,7 @@ public class ObjectRelationshipTestUtil {
 			relatedObjectDefinition.getObjectDefinitionId(), 0, deletionType,
 			descriptionMap, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			name, false, type, null);
+			name, null, false, type, null);
 	}
 
 	public static ObjectRelationship addObjectRelationship(
@@ -91,7 +91,7 @@ public class ObjectRelationshipTestUtil {
 
 		return ObjectRelationshipLocalServiceUtil.updateObjectRelationship(
 			null, objectRelationshipId, 0, deletionType, null, false, null,
-			null);
+			null, null);
 	}
 
 }

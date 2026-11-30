@@ -5472,7 +5472,7 @@ public class ObjectEntryLocalServiceTest {
 			_draftObjectDefinition.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			StringUtil.randomId(), false,
+			StringUtil.randomId(), null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		_objectEntryLocalService.deleteObjectEntry(objectEntry3);
@@ -5557,7 +5557,7 @@ public class ObjectEntryLocalServiceTest {
 			draftObjectDefinition.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			StringUtil.randomId(), false,
+			StringUtil.randomId(), null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		_objectEntryLocalService.deleteObjectEntry(objectEntry5);
@@ -11674,7 +11674,7 @@ public class ObjectEntryLocalServiceTest {
 			objectField.getDBType(), objectField.getDescriptionMap(),
 			objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 			objectField.getIndexedLanguageId(), objectField.getLabelMap(),
-			objectField.isLocalized(), objectField.getName(),
+			objectField.isLocalized(), objectField.getName(), null,
 			objectField.getReadOnly(),
 			objectField.getReadOnlyConditionExpression(),
 			objectField.isRequired(), objectField.isState(),
@@ -11959,7 +11959,7 @@ public class ObjectEntryLocalServiceTest {
 			objectField.getDescriptionMap(), objectField.isIndexed(),
 			objectField.isIndexedAsKeyword(),
 			objectField.getIndexedLanguageId(), objectField.getLabelMap(),
-			objectField.isLocalized(), objectField.getName(),
+			objectField.isLocalized(), objectField.getName(), null,
 			objectField.getReadOnly(),
 			objectField.getReadOnlyConditionExpression(),
 			objectField.isRequired(), objectField.isState(),
