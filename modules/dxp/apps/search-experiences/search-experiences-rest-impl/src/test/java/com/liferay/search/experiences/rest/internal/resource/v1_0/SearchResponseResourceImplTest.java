@@ -9,7 +9,9 @@ import com.liferay.portal.json.JSONFactoryImpl;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -45,6 +47,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -157,6 +160,51 @@ public class SearchResponseResourceImplTest {
 		).withSearchContextGet(
 			Mockito.any()
 		);
+	}
+
+	@Test
+	@TestInfo("LPD-118338")
+	public void testSearchEngineError() throws Exception {
+		String message = RandomTestUtil.randomString();
+
+		com.liferay.portal.search.searcher.SearchResponse portalSearchResponse =
+			_createSearchResponse(
+				"{}", message, _createSearchHits(0, 0, new SearchHit[1]));
+
+		SearchContext searchContext = new SearchContext();
+
+		searchContext.setAttribute("search.exception.message", message);
+		searchContext.setLocale(LocaleUtil.US);
+
+		_mockWithSearchContextGet(portalSearchResponse, searchContext);
+
+		Mockito.doReturn(
+			portalSearchResponse
+		).when(
+			_searcher
+		).search(
+			Mockito.any()
+		);
+
+		SearchResponse searchResponse = _searchResponseResourceImpl.search(
+			Mockito.mock(Pagination.class), null, null);
+
+		Assert.assertNull(searchResponse.getErrors());
+
+		searchResponse = _searchResponseResourceImpl.search(
+			Mockito.mock(Pagination.class), null, new SXPBlueprint());
+
+		Map[] errorMaps = searchResponse.getErrors();
+
+		_assertEquals(
+			HashMapBuilder.put(
+				"localizedMessage", "Error"
+			).put(
+				"msg", message
+			).put(
+				"severity", "ERROR"
+			).build(),
+			errorMaps[0]);
 	}
 
 	@Test
@@ -581,43 +629,41 @@ public class SearchResponseResourceImplTest {
 			String requestString, String reponseString,
 			com.liferay.portal.search.hits.SearchHits searchHits) {
 
-		com.liferay.portal.search.searcher.SearchResponse searchResponse =
+		com.liferay.portal.search.searcher.SearchResponse portalSearchResponse =
 			Mockito.mock(
 				com.liferay.portal.search.searcher.SearchResponse.class);
 
 		Mockito.doReturn(
 			Mockito.mock(SearchRequest.class)
 		).when(
-			searchResponse
+			portalSearchResponse
 		).getRequest();
 
 		Mockito.doReturn(
 			requestString
 		).when(
-			searchResponse
+			portalSearchResponse
 		).getRequestString();
 
 		Mockito.doReturn(
 			reponseString
 		).when(
-			searchResponse
+			portalSearchResponse
 		).getResponseString();
 
 		Mockito.doReturn(
 			searchHits
 		).when(
-			searchResponse
+			portalSearchResponse
 		).getSearchHits();
 
-		Mockito.doReturn(
-			LocaleUtil.US
-		).when(
-			searchResponse
-		).withSearchContextGet(
-			Mockito.any()
-		);
+		SearchContext searchContext = new SearchContext();
 
-		return searchResponse;
+		searchContext.setLocale(LocaleUtil.US);
+
+		_mockWithSearchContextGet(portalSearchResponse, searchContext);
+
+		return portalSearchResponse;
 	}
 
 	private Field _getField(String name, Object... object) {
@@ -636,6 +682,23 @@ public class SearchResponseResourceImplTest {
 			}
 
 		};
+	}
+
+	private void _mockWithSearchContextGet(
+		com.liferay.portal.search.searcher.SearchResponse portalSearchResponse,
+		SearchContext searchContext) {
+
+		Mockito.doAnswer(
+			invocation -> {
+				Function<SearchContext, ?> function = invocation.getArgument(0);
+
+				return function.apply(searchContext);
+			}
+		).when(
+			portalSearchResponse
+		).withSearchContextGet(
+			Mockito.any()
+		);
 	}
 
 	private final SearchRequestBuilderFactory _searchRequestBuilderFactory =
