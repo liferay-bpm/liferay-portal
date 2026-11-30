@@ -44,8 +44,8 @@ public class ObjectFieldLocalServiceUtil {
 			Map<java.util.Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<java.util.Locale, String> labelMap, boolean localized,
-			String name, String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<com.liferay.object.model.ObjectFieldSetting>
 				objectFieldSettings)
 		throws PortalException {
@@ -54,7 +54,7 @@ public class ObjectFieldLocalServiceUtil {
 			externalReferenceCode, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbType, descriptionMap, indexed,
 			indexedAsKeyword, indexedLanguageId, labelMap, localized, name,
-			readOnly, readOnlyConditionExpression, required, state,
+			priority, readOnly, readOnlyConditionExpression, required, state,
 			objectFieldSettings);
 	}
 
@@ -79,8 +79,8 @@ public class ObjectFieldLocalServiceUtil {
 			Map<java.util.Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<java.util.Locale, String> labelMap, boolean localized,
-			String name, String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<com.liferay.object.model.ObjectFieldSetting>
 				objectFieldSettings)
 		throws PortalException {
@@ -89,7 +89,7 @@ public class ObjectFieldLocalServiceUtil {
 			externalReferenceCode, objectFieldId, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbType, descriptionMap, indexed,
 			indexedAsKeyword, indexedLanguageId, labelMap, localized, name,
-			readOnly, readOnlyConditionExpression, required, state,
+			priority, readOnly, readOnlyConditionExpression, required, state,
 			objectFieldSettings);
 	}
 
@@ -106,8 +106,8 @@ public class ObjectFieldLocalServiceUtil {
 			String dbType, Map<java.util.Locale, String> descriptionMap,
 			boolean indexed, boolean indexedAsKeyword, String indexedLanguageId,
 			Map<java.util.Locale, String> labelMap, boolean localized,
-			String name, String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<com.liferay.object.model.ObjectFieldSetting>
 				objectFieldSettings)
 		throws PortalException {
@@ -116,8 +116,8 @@ public class ObjectFieldLocalServiceUtil {
 			externalReferenceCode, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbColumnName, dbTableName, dbType,
 			descriptionMap, indexed, indexedAsKeyword, indexedLanguageId,
-			labelMap, localized, name, readOnly, readOnlyConditionExpression,
-			required, state, objectFieldSettings);
+			labelMap, localized, name, priority, readOnly,
+			readOnlyConditionExpression, required, state, objectFieldSettings);
 	}
 
 	public static ObjectField addSystemObjectField(
@@ -127,8 +127,8 @@ public class ObjectFieldLocalServiceUtil {
 			String dbType, Map<java.util.Locale, String> descriptionMap,
 			boolean indexed, boolean indexedAsKeyword, String indexedLanguageId,
 			Map<java.util.Locale, String> labelMap, boolean localized,
-			String name, String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<com.liferay.object.model.ObjectFieldSetting>
 				objectFieldSettings)
 		throws PortalException {
@@ -137,8 +137,8 @@ public class ObjectFieldLocalServiceUtil {
 			externalReferenceCode, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbColumnName, dbTableName, dbType,
 			descriptionMap, indexed, indexedAsKeyword, indexedLanguageId,
-			labelMap, localized, name, readOnly, readOnlyConditionExpression,
-			required, state, objectFieldSettings);
+			labelMap, localized, name, priority, readOnly,
+			readOnlyConditionExpression, required, state, objectFieldSettings);
 	}
 
 	/**
@@ -569,8 +569,9 @@ public class ObjectFieldLocalServiceUtil {
 			String dbType, Map<java.util.Locale, String> descriptionMap,
 			boolean indexed, boolean indexedAsKeyword, String indexedLanguageId,
 			Map<java.util.Locale, String> labelMap, boolean localized,
-			String name, String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state, boolean system,
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
+			boolean system,
 			List<com.liferay.object.model.ObjectFieldSetting>
 				objectFieldSettings)
 		throws PortalException {
@@ -579,8 +580,9 @@ public class ObjectFieldLocalServiceUtil {
 			externalReferenceCode, objectFieldId, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbColumnName, dbTableName, dbType,
 			descriptionMap, indexed, indexedAsKeyword, indexedLanguageId,
-			labelMap, localized, name, readOnly, readOnlyConditionExpression,
-			required, state, system, objectFieldSettings);
+			labelMap, localized, name, priority, readOnly,
+			readOnlyConditionExpression, required, state, system,
+			objectFieldSettings);
 	}
 
 	public static ObjectField updateRequired(
@@ -605,6 +607,16 @@ public class ObjectFieldLocalServiceUtil {
 		getService().validateExternalReferenceCode(
 			externalReferenceCode, objectFieldId, companyId,
 			objectDefinitionId);
+	}
+
+	public static void validatePriority(
+			String name,
+			com.liferay.object.model.ObjectDefinition objectDefinition,
+			ObjectField objectField, Integer priority)
+		throws PortalException {
+
+		getService().validatePriority(
+			name, objectDefinition, objectField, priority);
 	}
 
 	public static void validateReadOnlyAndReadOnlyConditionExpression(
@@ -634,4 +646,4 @@ public class ObjectFieldLocalServiceUtil {
 			ObjectFieldLocalServiceUtil.class, ObjectFieldLocalService.class);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:98361701
+// LIFERAY-SERVICE-BUILDER-HASH:-1192204754

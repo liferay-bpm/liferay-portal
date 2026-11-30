@@ -82,7 +82,8 @@ public interface ObjectRelationshipLocalService
 			long objectDefinitionId2, long parameterObjectFieldId,
 			String deletionType, Map<Locale, String> descriptionMap,
 			boolean edge, Map<Locale, String> labelMap, String name,
-			boolean system, String type, ObjectField objectField)
+			Integer priority, boolean system, String type,
+			ObjectField objectField)
 		throws PortalException;
 
 	@Indexable(type = IndexableType.REINDEX)
@@ -447,11 +448,12 @@ public interface ObjectRelationshipLocalService
 			String externalReferenceCode, long objectRelationshipId,
 			long parameterObjectFieldId, String deletionType,
 			Map<Locale, String> descriptionMap, boolean edge,
-			Map<Locale, String> labelMap, ObjectField objectField)
+			Map<Locale, String> labelMap, Integer priority,
+			ObjectField objectField)
 		throws PortalException;
 
 	public void updateUserId(long companyId, long oldUserId, long newUserId)
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1669235983
+// LIFERAY-SERVICE-BUILDER-HASH:-1400737529
