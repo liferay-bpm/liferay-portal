@@ -145,7 +145,8 @@ public class ObjectRelationshipLocalServiceDBPartitionTest {
 				objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, true,
 				RandomTestUtil.randomLocaleStringMap(), StringUtil.randomId(),
-				false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+				null, false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
+				null);
 		}
 	}
 

@@ -881,7 +881,7 @@ public class DefaultObjectEntryManagerImplTest
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"oneToManyRelationshipName", false,
+				"oneToManyRelationshipName", null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		_objectRelationshipName = objectRelationship1.getName();
@@ -955,7 +955,7 @@ public class DefaultObjectEntryManagerImplTest
 				_objectDefinition3.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"oneToManyRelationshipName1", false,
+				"oneToManyRelationshipName1", null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		_objectDefinition3.setAccountEntryRestrictedObjectFieldId(
@@ -1118,7 +1118,7 @@ public class DefaultObjectEntryManagerImplTest
 					false,
 					LocalizedMapUtil.getLocalizedMap(
 						RandomTestUtil.randomString()),
-					"oneToManyRelationshipName2", false,
+					"oneToManyRelationshipName2", null, false,
 					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 	}
 
@@ -2446,7 +2446,7 @@ public class DefaultObjectEntryManagerImplTest
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		_addAggregationObjectField(
@@ -2937,7 +2937,7 @@ public class DefaultObjectEntryManagerImplTest
 			_objectDefinition1.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			objectRelationshipName, false,
+			objectRelationshipName, null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		externalReferenceCode = RandomTestUtil.randomString();
@@ -2981,7 +2981,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"a" + RandomTestUtil.randomString(), false,
+				"a" + RandomTestUtil.randomString(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		String objectRelationshipERCObjectFieldName =
@@ -3949,7 +3949,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, true,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		String scopeKey = String.valueOf(depotEntry.getGroupId());
@@ -3997,7 +3997,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectRelationship.getObjectRelationshipId(),
 				objectRelationship.getParameterObjectFieldId(),
 				objectRelationship.getDeletionType(), null, false,
-				objectRelationship.getLabelMap(), null);
+				objectRelationship.getLabelMap(), null, null);
 
 		_objectRelationshipLocalService.deleteObjectRelationship(
 			objectRelationship);
@@ -4279,7 +4279,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"oneToManyRelationship", false,
+				"oneToManyRelationship", null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		_addRelatedObjectEntries(
@@ -4317,7 +4317,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectRelationship.getExternalReferenceCode(),
 				objectRelationship.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
-				false, objectRelationship.getLabelMap(), null);
+				false, objectRelationship.getLabelMap(), null, null);
 
 		_defaultObjectEntryManager.deleteObjectEntry(
 			companyId, _simpleDTOConverterContext, "externalReferenceCode1",
@@ -4353,7 +4353,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectRelationship.getExternalReferenceCode(),
 				objectRelationship.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
-				objectRelationship.getLabelMap(), null);
+				objectRelationship.getLabelMap(), null, null);
 
 		AssertUtils.assertFailure(
 			RequiredObjectRelationshipException.class,
@@ -6460,7 +6460,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"a" + RandomTestUtil.randomString(), false,
+				"a" + RandomTestUtil.randomString(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectField objectField = _objectFieldLocalService.getObjectField(
@@ -7804,7 +7804,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectDefinition accountEntryObjectDefinition =
@@ -7818,7 +7818,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		childObjectDefinition.setAccountEntryRestrictedObjectFieldId(
@@ -7970,7 +7970,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		ObjectEntry objectEntry3 = _defaultObjectEntryManager.addObjectEntry(
@@ -8108,7 +8108,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectField objectField = objectFieldLocalService.getObjectField(
@@ -11235,7 +11235,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"oneToManyRelationship", false,
+				"oneToManyRelationship", null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		objectDefinition.setAccountEntryRestrictedObjectFieldId(
@@ -11276,7 +11276,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectEntry objectEntry1 = _addObjectEntry(accountEntry1);
@@ -12421,7 +12421,7 @@ public class DefaultObjectEntryManagerImplTest
 			objectField.getDBType(), objectField.getDescriptionMap(),
 			objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 			objectField.getIndexedLanguageId(), objectField.getLabelMap(),
-			objectField.isLocalized(), objectField.getName(),
+			objectField.isLocalized(), objectField.getName(), null,
 			objectField.getReadOnly(),
 			objectField.getReadOnlyConditionExpression(),
 			objectField.isRequired(), objectField.isState(),
@@ -14294,7 +14294,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, true,
 				RandomTestUtil.randomLocaleStringMap(), StringUtil.randomId(),
-				false, type, null);
+				null, false, type, null);
 
 		ObjectEntry parentObjectEntry =
 			_defaultObjectEntryManager.addObjectEntry(
@@ -14366,7 +14366,7 @@ public class DefaultObjectEntryManagerImplTest
 				objectRelationship.getExternalReferenceCode(),
 				objectRelationship.getObjectRelationshipId(), 0,
 				objectRelationship.getDeletionType(), null, false,
-				objectRelationship.getLabelMap(), null);
+				objectRelationship.getLabelMap(), null, null);
 
 		copiedParentObjectEntry = _defaultObjectEntryManager.copyObjectEntry(
 			_simpleDTOConverterContext, parentObjectEntry.getId(),
@@ -14424,7 +14424,7 @@ public class DefaultObjectEntryManagerImplTest
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
 				false, RandomTestUtil.randomLocaleStringMap(),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		ObjectEntry parentObjectEntry =
