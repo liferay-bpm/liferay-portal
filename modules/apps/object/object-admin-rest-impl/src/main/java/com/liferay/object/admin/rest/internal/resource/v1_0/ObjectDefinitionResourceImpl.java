@@ -369,6 +369,7 @@ public class ObjectDefinitionResourceImpl
 							objectField.getBusinessTypeAsString(),
 							ObjectFieldConstants.BUSINESS_TYPE_RELATIONSHIP)),
 				objectField -> ObjectFieldUtil.toObjectField(
+					contextCompany.getCompanyId(),
 					objectDefinition.getDefaultLanguageId(), _groupLocalService,
 					_listTypeDefinitionLocalService, objectField,
 					_objectFieldLocalService, _objectFieldSettingLocalService,
@@ -670,6 +671,7 @@ public class ObjectDefinitionResourceImpl
 							objectDefinition.getObjectDefinitionSettings(),
 							_objectDefinitionSettingLocalService),
 						ObjectFieldUtil.toObjectFields(
+							contextCompany.getCompanyId(),
 							objectDefinition.getDefaultLanguageId(),
 							_groupLocalService, _listTypeDefinitionLocalService,
 							_objectFieldLocalService,
@@ -760,6 +762,7 @@ public class ObjectDefinitionResourceImpl
 							objectDefinition.getObjectDefinitionSettings(),
 							_objectDefinitionSettingLocalService),
 						ObjectFieldUtil.toObjectFields(
+							contextCompany.getCompanyId(),
 							objectDefinition.getDefaultLanguageId(),
 							_groupLocalService, _listTypeDefinitionLocalService,
 							_objectFieldLocalService,
@@ -1396,9 +1399,10 @@ public class ObjectDefinitionResourceImpl
 				serviceBuilderObjectDefinition1.getObjectDefinitionId(),
 				serviceBuilderObjectDefinition2.getObjectDefinitionId(),
 				ObjectFieldUtil.toObjectField(
-					defaultLanguageId, _groupLocalService,
-					_listTypeDefinitionLocalService, objectField,
-					_objectFieldLocalService, _objectFieldSettingLocalService,
+					contextCompany.getCompanyId(), defaultLanguageId,
+					_groupLocalService, _listTypeDefinitionLocalService,
+					objectField, _objectFieldLocalService,
+					_objectFieldSettingLocalService,
 					_objectFilterLocalService));
 		}
 	}
@@ -1657,9 +1661,9 @@ public class ObjectDefinitionResourceImpl
 							objectField.getBusinessTypeAsString(),
 							ObjectFieldConstants.BUSINESS_TYPE_AGGREGATION)),
 					objectField -> ObjectFieldUtil.toObjectField(
-						defaultLanguageId, _groupLocalService,
-						_listTypeDefinitionLocalService, objectField,
-						_objectFieldLocalService,
+						contextCompany.getCompanyId(), defaultLanguageId,
+						_groupLocalService, _listTypeDefinitionLocalService,
+						objectField, _objectFieldLocalService,
 						_objectFieldSettingLocalService,
 						_objectFilterLocalService))) {
 
@@ -1676,7 +1680,8 @@ public class ObjectDefinitionResourceImpl
 				serviceBuilderObjectField.getIndexedLanguageId(),
 				serviceBuilderObjectField.getLabelMap(),
 				serviceBuilderObjectField.isLocalized(),
-				serviceBuilderObjectField.getName(), 0,
+				serviceBuilderObjectField.getName(),
+				serviceBuilderObjectField.getPriority(),
 				serviceBuilderObjectField.getReadOnly(),
 				serviceBuilderObjectField.getReadOnlyConditionExpression(),
 				serviceBuilderObjectField.isRequired(),
