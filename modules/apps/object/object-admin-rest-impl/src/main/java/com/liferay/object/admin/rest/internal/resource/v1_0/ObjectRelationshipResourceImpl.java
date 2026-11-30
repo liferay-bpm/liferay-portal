@@ -22,6 +22,7 @@ import com.liferay.object.service.ObjectFilterLocalService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.service.ObjectRelationshipService;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.lazy.referencing.LazyReferencingThreadLocal;
 import com.liferay.portal.kernel.search.Field;
 import com.liferay.portal.kernel.search.Sort;
@@ -190,7 +191,8 @@ public class ObjectRelationshipResourceImpl
 				GetterUtil.getBoolean(objectRelationship.getEdge()),
 				LocalizedMapUtil.populateLocalizedMap(
 					objectRelationship.getLabel()),
-				objectRelationship.getName(), null,
+				objectRelationship.getName(),
+				_getPriority(objectRelationship.getPriority()),
 				GetterUtil.getBoolean(objectRelationship.getSystem()),
 				objectRelationship.getTypeAsString(), null));
 	}
@@ -224,10 +226,12 @@ public class ObjectRelationshipResourceImpl
 				GetterUtil.getBoolean(objectRelationship.getEdge()),
 				LocalizedMapUtil.populateLocalizedMap(
 					objectRelationship.getLabel()),
-				objectRelationship.getName(), null,
+				objectRelationship.getName(),
+				_getPriority(objectRelationship.getPriority()),
 				GetterUtil.getBoolean(objectRelationship.getSystem()),
 				objectRelationship.getTypeAsString(),
 				ObjectFieldUtil.toObjectField(
+					contextCompany.getCompanyId(),
 					LocaleUtil.toLanguageId(LocaleUtil.getSiteDefault()),
 					groupLocalService, _listTypeDefinitionLocalService,
 					objectRelationship.getObjectField(),
@@ -273,8 +277,9 @@ public class ObjectRelationshipResourceImpl
 				GetterUtil.getBoolean(objectRelationship.getEdge()),
 				LocalizedMapUtil.populateLocalizedMap(
 					objectRelationship.getLabel()),
-				null,
+				_getPriority(objectRelationship.getPriority()),
 				ObjectFieldUtil.toObjectField(
+					contextCompany.getCompanyId(),
 					LocaleUtil.toLanguageId(LocaleUtil.getSiteDefault()),
 					groupLocalService, _listTypeDefinitionLocalService,
 					objectRelationship.getObjectField(),
@@ -357,6 +362,16 @@ public class ObjectRelationshipResourceImpl
 				GetterUtil.get(
 					objectRelationship.getObjectDefinitionSystem2(), false));
 		}
+	}
+
+	private Integer _getPriority(Integer priority) {
+		if (FeatureFlagManagerUtil.isEnabled(
+				contextCompany.getCompanyId(), "LPD-110248")) {
+
+			return priority;
+		}
+
+		return null;
 	}
 
 	private ObjectRelationship _toObjectRelationship(
