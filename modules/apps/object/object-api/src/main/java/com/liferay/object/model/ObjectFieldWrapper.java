@@ -259,6 +259,11 @@ public class ObjectFieldWrapper
 	}
 
 	@Override
+	public Integer fetchPriority() {
+		return model.fetchPriority();
+	}
+
+	@Override
 	public String getAttachmentDownloadActionKey() {
 		return model.getAttachmentDownloadActionKey();
 	}
@@ -1310,4 +1315,4 @@ public class ObjectFieldWrapper
 	}
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-1937874124
+// LIFERAY-SERVICE-BUILDER-HASH:1761768095
