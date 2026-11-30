@@ -1121,7 +1121,7 @@ public class ObjectRelationshipLocalServiceImpl
 					existingObjectField.getIndexedLanguageId(),
 					objectField.getLabelMap(),
 					existingObjectField.isLocalized(),
-					existingObjectField.getName(), null,
+					existingObjectField.getName(), objectField.fetchPriority(),
 					objectField.getReadOnly(),
 					objectField.getReadOnlyConditionExpression(),
 					objectField.isRequired(), existingObjectField.isState(),
@@ -1232,8 +1232,9 @@ public class ObjectRelationshipLocalServiceImpl
 			ObjectDefinition objectDefinition1,
 			ObjectDefinition objectDefinition2, String dbColumnName,
 			Map<Locale, String> descriptionMap, Map<Locale, String> labelMap,
-			String name, String readOnly, String readOnlyConditionExpression,
-			String relationshipType, boolean required, boolean system)
+			String name, Integer priority, String readOnly,
+			String readOnlyConditionExpression, String relationshipType,
+			boolean required, boolean system)
 		throws PortalException {
 
 		_objectFieldLocalService.validateExternalReferenceCode(
@@ -1292,7 +1293,7 @@ public class ObjectRelationshipLocalServiceImpl
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
 		objectField.setName(dbColumnName);
 		objectField.setPriority(
-			_getPriority(objectDefinition2.getObjectDefinitionId(), null));
+			_getPriority(objectDefinition2.getObjectDefinitionId(), priority));
 		objectField.setReadOnly(readOnly);
 		objectField.setReadOnlyConditionExpression(readOnlyConditionExpression);
 		objectField.setRelationshipType(relationshipType);
@@ -1456,7 +1457,7 @@ public class ObjectRelationshipLocalServiceImpl
 					objectField.getExternalReferenceCode(), user,
 					objectDefinition1, objectDefinition2, objectField.getName(),
 					objectFieldDescriptionMap, objectFieldLabelMap, name,
-					objectField.getReadOnly(),
+					objectField.fetchPriority(), objectField.getReadOnly(),
 					objectField.getReadOnlyConditionExpression(), type,
 					objectField.isRequired(), system);
 			}
@@ -1464,7 +1465,7 @@ public class ObjectRelationshipLocalServiceImpl
 				objectField = _addObjectField(
 					null, user, objectDefinition1, objectDefinition2, null,
 					objectRelationship.getDescriptionMap(),
-					objectRelationship.getLabelMap(), name,
+					objectRelationship.getLabelMap(), name, null,
 					ObjectFieldConstants.READ_ONLY_FALSE, StringPool.BLANK,
 					type, false, system);
 			}
