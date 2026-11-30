@@ -155,13 +155,14 @@ public class ObjectRelationshipLocalServiceImpl
 			long objectDefinitionId2, long parameterObjectFieldId,
 			String deletionType, Map<Locale, String> descriptionMap,
 			boolean edge, Map<Locale, String> labelMap, String name,
-			boolean system, String type, ObjectField objectField)
+			Integer priority, boolean system, String type,
+			ObjectField objectField)
 		throws PortalException {
 
 		return _addObjectRelationship(
 			externalReferenceCode, userId, objectDefinitionId1,
 			objectDefinitionId2, parameterObjectFieldId, deletionType,
-			descriptionMap, edge, labelMap, name, false, system, type,
+			descriptionMap, edge, labelMap, name, priority, false, system, type,
 			objectField);
 	}
 
@@ -205,7 +206,7 @@ public class ObjectRelationshipLocalServiceImpl
 			_objectDefinitionPersistence.findByPrimaryKey(objectDefinitionId2),
 			0, ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(externalReferenceCode),
-			objectFieldName.split(StringPool.UNDERLINE)[1], false,
+			objectFieldName.split(StringPool.UNDERLINE)[1], null, false,
 			objectField.isSystem(), objectFieldRelationshipType, objectField);
 	}
 
@@ -1017,7 +1018,8 @@ public class ObjectRelationshipLocalServiceImpl
 			String externalReferenceCode, long objectRelationshipId,
 			long parameterObjectFieldId, String deletionType,
 			Map<Locale, String> descriptionMap, boolean edge,
-			Map<Locale, String> labelMap, ObjectField objectField)
+			Map<Locale, String> labelMap, Integer priority,
+			ObjectField objectField)
 		throws PortalException {
 
 		if (Validator.isNull(deletionType)) {
@@ -1035,6 +1037,10 @@ public class ObjectRelationshipLocalServiceImpl
 				_getDescriptionMap(descriptionMap));
 			objectRelationship.setLabelMap(labelMap);
 
+			if (priority != null) {
+				objectRelationship.setPriority(priority);
+			}
+
 			return objectRelationshipPersistence.update(objectRelationship);
 		}
 
@@ -1045,6 +1051,10 @@ public class ObjectRelationshipLocalServiceImpl
 
 		if (objectRelationship.isReverse()) {
 			objectRelationship.setExternalReferenceCode(externalReferenceCode);
+
+			if (priority != null) {
+				objectRelationship.setPriority(priority);
+			}
 
 			return objectRelationshipPersistence.update(objectRelationship);
 		}
@@ -1077,7 +1087,7 @@ public class ObjectRelationshipLocalServiceImpl
 			_updateObjectRelationship(
 				reverseObjectRelationship.getExternalReferenceCode(),
 				parameterObjectFieldId, deletionType, descriptionMap, labelMap,
-				reverseObjectRelationship);
+				null, reverseObjectRelationship);
 
 			Indexer<ObjectRelationship> indexer =
 				IndexerRegistryUtil.nullSafeGetIndexer(
@@ -1111,7 +1121,8 @@ public class ObjectRelationshipLocalServiceImpl
 					existingObjectField.getIndexedLanguageId(),
 					objectField.getLabelMap(),
 					existingObjectField.isLocalized(),
-					existingObjectField.getName(), objectField.getReadOnly(),
+					existingObjectField.getName(), null,
+					objectField.getReadOnly(),
 					objectField.getReadOnlyConditionExpression(),
 					objectField.isRequired(), existingObjectField.isState(),
 					existingObjectField.isSystem(),
@@ -1127,7 +1138,7 @@ public class ObjectRelationshipLocalServiceImpl
 
 		objectRelationship = _updateObjectRelationship(
 			externalReferenceCode, parameterObjectFieldId, deletionType,
-			descriptionMap, labelMap, objectRelationship);
+			descriptionMap, labelMap, priority, objectRelationship);
 
 		if ((objectRelationship.getObjectFieldId2() != 0) &&
 			StringUtil.equals(
@@ -1281,7 +1292,7 @@ public class ObjectRelationshipLocalServiceImpl
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
 		objectField.setName(dbColumnName);
 		objectField.setPriority(
-			_getNextPriority(objectDefinition2.getObjectDefinitionId()));
+			_getPriority(objectDefinition2.getObjectDefinitionId(), null));
 		objectField.setReadOnly(readOnly);
 		objectField.setReadOnlyConditionExpression(readOnlyConditionExpression);
 		objectField.setRelationshipType(relationshipType);
@@ -1348,7 +1359,7 @@ public class ObjectRelationshipLocalServiceImpl
 			long objectDefinitionId2, long parameterObjectFieldId,
 			String deletionType, Map<Locale, String> descriptionMap,
 			boolean edge, Map<Locale, String> labelMap, String name,
-			boolean reverse, boolean system, String type,
+			Integer priority, boolean reverse, boolean system, String type,
 			ObjectField objectField)
 		throws PortalException {
 
@@ -1372,7 +1383,7 @@ public class ObjectRelationshipLocalServiceImpl
 		return _addObjectRelationship(
 			externalReferenceCode, user, objectDefinition1, objectDefinition2,
 			parameterObjectFieldId, deletionType, descriptionMap, edge,
-			labelMap, name, reverse, system, type, objectField);
+			labelMap, name, priority, reverse, system, type, objectField);
 	}
 
 	private ObjectRelationship _addObjectRelationship(
@@ -1381,7 +1392,7 @@ public class ObjectRelationshipLocalServiceImpl
 			ObjectDefinition objectDefinition2, long parameterObjectFieldId,
 			String deletionType, Map<Locale, String> descriptionMap,
 			boolean edge, Map<Locale, String> labelMap, String name,
-			boolean reverse, boolean system, String type,
+			Integer priority, boolean reverse, boolean system, String type,
 			ObjectField objectField)
 		throws PortalException {
 
@@ -1473,10 +1484,11 @@ public class ObjectRelationshipLocalServiceImpl
 				objectDefinition2.getObjectDefinitionId(),
 				objectDefinition1.getObjectDefinitionId(),
 				parameterObjectFieldId, deletionType, descriptionMap, false,
-				labelMap, name, true, system, type, objectField);
+				labelMap, name, null, true, system, type, objectField);
 
 			objectRelationship.setPriority(
-				_getNextPriority(objectRelationship.getObjectDefinitionId1()));
+				_getPriority(
+					objectRelationship.getObjectDefinitionId1(), priority));
 
 			return objectRelationshipLocalService.
 				createManyToManyObjectRelationshipTable(
@@ -1495,7 +1507,8 @@ public class ObjectRelationshipLocalServiceImpl
 		}
 
 		objectRelationship.setPriority(
-			_getNextPriority(objectRelationship.getObjectDefinitionId1()));
+			_getPriority(
+				objectRelationship.getObjectDefinitionId1(), priority));
 
 		return objectRelationshipLocalService.updateObjectRelationship(
 			objectRelationship);
@@ -1618,12 +1631,6 @@ public class ObjectRelationshipLocalServiceImpl
 		return classPKs.size();
 	}
 
-	private int _getNextPriority(long objectDefinitionId) {
-		return ObjectDefinitionUtil.getNextPriority(
-			objectDefinitionId, _objectFieldPersistence,
-			objectRelationshipPersistence);
-	}
-
 	private long _getObjectEntryGroupId(
 			ObjectDefinition objectDefinition, long primaryKey)
 		throws PortalException {
@@ -1641,6 +1648,12 @@ public class ObjectRelationshipLocalServiceImpl
 			primaryKey);
 
 		return objectEntry.getGroupId();
+	}
+
+	private int _getPriority(long objectDefinitionId, Integer priority) {
+		return ObjectDefinitionUtil.getPriority(
+			objectDefinitionId, _objectFieldPersistence,
+			objectRelationshipPersistence, priority);
 	}
 
 	private int _getRelatedRootDescendantNodeObjectEntriesCount(
@@ -1803,7 +1816,8 @@ public class ObjectRelationshipLocalServiceImpl
 	private ObjectRelationship _updateObjectRelationship(
 		String externalReferenceCode, long parameterObjectFieldId,
 		String deletionType, Map<Locale, String> descriptionMap,
-		Map<Locale, String> labelMap, ObjectRelationship objectRelationship) {
+		Map<Locale, String> labelMap, Integer priority,
+		ObjectRelationship objectRelationship) {
 
 		objectRelationship.setExternalReferenceCode(externalReferenceCode);
 		objectRelationship.setParameterObjectFieldId(parameterObjectFieldId);
@@ -1811,6 +1825,10 @@ public class ObjectRelationshipLocalServiceImpl
 		objectRelationship.setDescriptionMap(
 			_getDescriptionMap(descriptionMap));
 		objectRelationship.setLabelMap(labelMap);
+
+		if (priority != null) {
+			objectRelationship.setPriority(priority);
+		}
 
 		return objectRelationshipPersistence.update(objectRelationship);
 	}

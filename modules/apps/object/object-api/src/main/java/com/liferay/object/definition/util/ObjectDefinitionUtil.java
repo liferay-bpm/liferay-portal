@@ -70,9 +70,22 @@ public class ObjectDefinitionUtil {
 		return modifiableSystemObjectDefinition.getRESTContextPath();
 	}
 
-	public static int getNextPriority(
+	public static String getPortletId(String className) {
+		return StringUtil.replaceFirst(
+			className,
+			ObjectDefinitionConstants.
+				CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION,
+			ObjectPortletKeys.OBJECT_DEFINITIONS + StringPool.UNDERLINE);
+	}
+
+	public static int getPriority(
 		long objectDefinitionId, ObjectFieldPersistence objectFieldPersistence,
-		ObjectRelationshipPersistence objectRelationshipPersistence) {
+		ObjectRelationshipPersistence objectRelationshipPersistence,
+		Integer priority) {
+
+		if (priority != null) {
+			return priority;
+		}
 
 		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
 			DSLQueryFactoryUtil.select(
@@ -102,19 +115,11 @@ public class ObjectDefinitionUtil {
 						objectDefinitionId)
 				));
 
-		int priority = Math.max(
+		int maxPriority = Math.max(
 			GetterUtil.getInteger(objectFieldPriorities.get(0)),
 			GetterUtil.getInteger(objectRelationshipPriorities.get(0)));
 
-		return priority + 1000;
-	}
-
-	public static String getPortletId(String className) {
-		return StringUtil.replaceFirst(
-			className,
-			ObjectDefinitionConstants.
-				CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION,
-			ObjectPortletKeys.OBJECT_DEFINITIONS + StringPool.UNDERLINE);
+		return maxPriority + 1000;
 	}
 
 	public static boolean isAllowedModifiableSystemObjectDefinitionName(
