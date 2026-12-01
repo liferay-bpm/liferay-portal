@@ -1774,6 +1774,45 @@ public class BatchEnginePortletDataHandlerTest {
 		_assertListTypeDefinition(listTypeDefinition, 1, listTypeEntries[2]);
 	}
 
+	@FeatureFlags(featureFlags = @FeatureFlag(value = "LPD-106273"))
+	@Test
+	public void testExportImportListTypeDefinitionsWithPriority()
+		throws Exception {
+
+		ListTypeDefinition listTypeDefinition = _addListTypeDefinition();
+
+		ListTypeEntry[] listTypeEntries = _addListTypeEntries(
+			3, listTypeDefinition);
+
+		listTypeEntries[0] = _listTypeEntryLocalService.updateListTypeEntry(
+			listTypeEntries[0].getExternalReferenceCode(),
+			listTypeEntries[0].getListTypeEntryId(),
+			listTypeEntries[0].getNameMap(), 5000);
+
+		Group group = _stagingGroupHelper.fetchCompanyGroup(
+			TestPropsValues.getCompanyId());
+
+		File larFile = new ExportImportExecutor(
+		).withGroupId(
+			group.getGroupId()
+		).withIncludeListTypeDefinitions(
+		).executeExport();
+
+		_listTypeDefinitionLocalService.deleteListTypeDefinition(
+			listTypeDefinition);
+
+		new ExportImportExecutor(
+		).withGroupId(
+			group.getGroupId()
+		).withIncludeListTypeDefinitions(
+		).withLARFile(
+			larFile
+		).executeImport();
+
+		_assertListTypeDefinition(
+			listTypeDefinition, listTypeEntries.length, listTypeEntries);
+	}
+
 	@Test
 	public void testExportImportNotificationTemplates() throws Exception {
 		NotificationTemplate notificationTemplate = _addNotificationTemplate(
@@ -6379,6 +6418,9 @@ public class BatchEnginePortletDataHandlerTest {
 
 			Assert.assertEquals(
 				listTypeEntry.getKey(), importedListTypeEntry.getKey());
+			Assert.assertEquals(
+				listTypeEntry.getPriority(),
+				importedListTypeEntry.getPriority());
 		}
 	}
 
