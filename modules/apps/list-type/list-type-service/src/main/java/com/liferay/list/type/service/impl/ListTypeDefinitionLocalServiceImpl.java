@@ -307,11 +307,18 @@ public class ListTypeDefinitionLocalServiceImpl
 					listTypeDefinitionId, listTypeEntry.getKey());
 			}
 
+			Integer priority = null;
+
+			if (listTypeEntry.getPriority() != 0) {
+				priority = listTypeEntry.getPriority();
+			}
+
 			if (existingListTypeEntry == null) {
 				_listTypeEntryLocalService.addListTypeEntry(
 					listTypeEntry.getExternalReferenceCode(), userId,
 					listTypeDefinitionId, listTypeEntry.getKey(),
-					listTypeEntry.getNameMap(), null, listTypeEntry.isSystem());
+					listTypeEntry.getNameMap(), priority,
+					listTypeEntry.isSystem());
 
 				continue;
 			}
@@ -319,7 +326,7 @@ public class ListTypeDefinitionLocalServiceImpl
 			_listTypeEntryLocalService.updateListTypeEntry(
 				listTypeEntry.getExternalReferenceCode(),
 				existingListTypeEntry.getListTypeEntryId(),
-				listTypeEntry.getNameMap(), null);
+				listTypeEntry.getNameMap(), priority);
 
 			existingListTypeEntries.removeIf(
 				listTypeEntry1 -> StringUtil.equals(
