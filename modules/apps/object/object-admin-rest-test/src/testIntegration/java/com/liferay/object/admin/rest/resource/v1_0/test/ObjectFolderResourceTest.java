@@ -8,7 +8,10 @@ package com.liferay.object.admin.rest.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.object.admin.rest.client.dto.v1_0.ObjectFolder;
 import com.liferay.object.admin.rest.client.dto.v1_0.ObjectFolderItem;
+import com.liferay.object.admin.rest.client.pagination.Page;
+import com.liferay.object.admin.rest.client.pagination.Pagination;
 import com.liferay.object.admin.rest.resource.v1_0.test.util.ObjectDefinitionTestUtil;
+import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectFolderConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.service.ObjectDefinitionLocalService;
@@ -20,7 +23,9 @@ import com.liferay.portal.kernel.search.IndexWriterHelper;
 import com.liferay.portal.kernel.search.Indexer;
 import com.liferay.portal.kernel.search.IndexerRegistryUtil;
 import com.liferay.portal.kernel.search.SearchContext;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.Inject;
@@ -29,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import org.junit.Assert;
 import org.junit.Ignore;
@@ -40,6 +46,14 @@ import org.junit.runner.RunWith;
  */
 @RunWith(Arquillian.class)
 public class ObjectFolderResourceTest extends BaseObjectFolderResourceTestCase {
+
+	@Override
+	@Test
+	public void testGetObjectFoldersPage() throws Exception {
+		super.testGetObjectFoldersPage();
+
+		_testGetObjectFoldersPageWithUnmodifiableSystemObjectDefinition();
+	}
 
 	@Ignore
 	@Override
@@ -329,6 +343,67 @@ public class ObjectFolderResourceTest extends BaseObjectFolderResourceTestCase {
 		}
 
 		return objectDefinitionIds;
+	}
+
+	@TestInfo("LPD-116750")
+	private void _testGetObjectFoldersPageWithUnmodifiableSystemObjectDefinition()
+		throws Exception {
+
+		String name =
+			com.liferay.object.test.util.ObjectDefinitionTestUtil.
+				getRandomName();
+
+		ObjectDefinition objectDefinition =
+			com.liferay.object.test.util.ObjectDefinitionTestUtil.
+				addUnmodifiableSystemObjectDefinition(
+					null, TestPropsValues.getUserId(), name, null,
+					RandomTestUtil.randomLocaleStringMap(), name, null, null,
+					RandomTestUtil.randomLocaleStringMap(),
+					ObjectDefinitionConstants.SCOPE_COMPANY, null, 1,
+					Collections.emptyList());
+
+		try {
+			Page<ObjectFolder> objectFoldersPage =
+				objectFolderResource.getObjectFoldersPage(
+					null, Pagination.of(1, 100));
+
+			ObjectFolderItem objectFolderItem = null;
+
+			for (ObjectFolder objectFolder : objectFoldersPage.getItems()) {
+				for (ObjectFolderItem existingObjectFolderItem :
+						objectFolder.getObjectFolderItems()) {
+
+					if (!Objects.equals(
+							existingObjectFolderItem.
+								getObjectDefinitionExternalReferenceCode(),
+							objectDefinition.getExternalReferenceCode())) {
+
+						continue;
+					}
+
+					objectFolderItem = existingObjectFolderItem;
+
+					break;
+				}
+
+				if (objectFolderItem != null) {
+					break;
+				}
+			}
+
+			Assert.assertNotNull(objectFolderItem);
+
+			com.liferay.object.admin.rest.client.dto.v1_0.ObjectDefinition
+				dtoObjectDefinition = objectFolderItem.getObjectDefinition();
+
+			Assert.assertEquals(
+				objectDefinition.getExternalReferenceCode(),
+				dtoObjectDefinition.getExternalReferenceCode());
+		}
+		finally {
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				objectDefinition);
+		}
 	}
 
 	private void _testPutObjectFolderByExternalReferenceCodeMovedObjectDefinition()
