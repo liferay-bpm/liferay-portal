@@ -54,6 +54,7 @@ import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -773,15 +774,16 @@ public class ObjectEntryKeywordQueryContributor
 			SearchContext searchContext, List<String> tokens)
 		throws ParseException {
 
+		Map<Long, Set<String>> objectFieldNamesMap = new HashMap<>();
 		Map<String, ObjectFieldsGroup> objectFieldsGroups =
 			new LinkedHashMap<>();
 
 		for (ObjectDefinition objectDefinition : objectDefinitions) {
 			Locale defaultLocale = _getDefaultLocale(
 				objectDefinition, searchContext);
-
 			ObjectFieldBag objectFieldBag =
 				objectDefinition.getObjectFieldBag();
+			Set<String> objectFieldNames = new HashSet<>();
 
 			for (ObjectField objectField :
 					objectFieldBag.getNestedIndexedObjectFields()) {
@@ -794,6 +796,8 @@ public class ObjectEntryKeywordQueryContributor
 						objectFieldGroupKey, StringPool.POUND, defaultLocale);
 				}
 
+				objectFieldNames.add(objectField.getName());
+
 				ObjectFieldsGroup objectFieldsGroup =
 					objectFieldsGroups.computeIfAbsent(
 						objectFieldGroupKey,
@@ -804,6 +808,9 @@ public class ObjectEntryKeywordQueryContributor
 					objectDefinition.getObjectDefinitionId(),
 					objectField.getName());
 			}
+
+			objectFieldNamesMap.put(
+				objectDefinition.getObjectDefinitionId(), objectFieldNames);
 		}
 
 		for (Map.Entry<String, ObjectFieldsGroup> entry :
@@ -817,20 +824,33 @@ public class ObjectEntryKeywordQueryContributor
 				objectFieldTokens = Collections.singletonList(keywords);
 			}
 
-			BooleanQuery objectDefinitionsBooleanQuery = new BooleanQuery();
+			int index = 0;
 
-			for (String token : objectFieldTokens) {
-				_contribute(
-					objectDefinitionsBooleanQuery,
-					objectFieldsGroup.getDefaultLocale(), entry.getKey(),
-					objectFieldsGroup.getObjectField(),
-					objectFieldsGroup.getObjectFieldNames(), searchContext,
-					token);
+			for (ObjectFieldNamesPartition objectFieldNamesPartition :
+					objectFieldsGroup.getObjectFieldNamesPartitions(
+						objectFieldNamesMap)) {
+
+				String innerHitsName = StringBundler.concat(
+					entry.getKey(), StringPool.POUND, index);
+				BooleanQuery objectDefinitionsBooleanQuery = new BooleanQuery();
+				List<String> objectFieldNames =
+					objectFieldNamesPartition.getObjectFieldNames();
+
+				for (String token : objectFieldTokens) {
+					_contribute(
+						objectDefinitionsBooleanQuery,
+						objectFieldsGroup.getDefaultLocale(), innerHitsName,
+						objectFieldsGroup.getObjectField(), objectFieldNames,
+						searchContext, token);
+				}
+
+				_addObjectDefinitionsQuery(
+					booleanQuery,
+					objectFieldNamesPartition.getObjectDefinitionIds(),
+					objectDefinitionsBooleanQuery);
+
+				index++;
 			}
-
-			_addObjectDefinitionsQuery(
-				booleanQuery, objectFieldsGroup.getObjectDefinitionIds(),
-				objectDefinitionsBooleanQuery);
 		}
 	}
 
@@ -951,23 +971,20 @@ public class ObjectEntryKeywordQueryContributor
 	private List<ObjectDefinition> _getObjectDefinitions(
 		SearchContext searchContext) {
 
-		List<ObjectDefinition> objectDefinitions = new ArrayList<>();
+		return TransformUtil.transform(
+			_getEntryClassNames(searchContext),
+			entryClassName -> {
+				ObjectEntryKeywordQueryContributor
+					objectEntryKeywordQueryContributor =
+						(ObjectEntryKeywordQueryContributor)
+							_serviceTrackerMap.getService(entryClassName);
 
-		for (String entryClassName : _getEntryClassNames(searchContext)) {
-			ObjectEntryKeywordQueryContributor
-				objectEntryKeywordQueryContributor =
-					(ObjectEntryKeywordQueryContributor)
-						_serviceTrackerMap.getService(entryClassName);
+				if (objectEntryKeywordQueryContributor == null) {
+					return null;
+				}
 
-			if (objectEntryKeywordQueryContributor == null) {
-				continue;
-			}
-
-			objectDefinitions.add(
-				objectEntryKeywordQueryContributor._objectDefinition);
-		}
-
-		return objectDefinitions;
+				return objectEntryKeywordQueryContributor._objectDefinition;
+			});
 	}
 
 	private String _getObjectFieldGroupKey(ObjectField objectField) {
@@ -1140,6 +1157,45 @@ public class ObjectEntryKeywordQueryContributor
 	private final ServiceTrackerMap<String, KeywordQueryContributor>
 		_serviceTrackerMap;
 
+	private static class ObjectFieldNamesPartition {
+
+		public void add(
+			long objectDefinitionId, List<String> objectFieldNames,
+			Set<String> otherObjectFieldNames) {
+
+			_objectDefinitionIds.add(String.valueOf(objectDefinitionId));
+			_objectFieldNames.addAll(objectFieldNames);
+			_otherObjectFieldNames.addAll(otherObjectFieldNames);
+		}
+
+		public List<String> getObjectDefinitionIds() {
+			return _objectDefinitionIds;
+		}
+
+		public List<String> getObjectFieldNames() {
+			return new ArrayList<>(_objectFieldNames);
+		}
+
+		public boolean isCompatible(
+			List<String> objectFieldNames, Set<String> otherObjectFieldNames) {
+
+			if (Collections.disjoint(
+					_objectFieldNames, otherObjectFieldNames) &&
+				Collections.disjoint(
+					_otherObjectFieldNames, objectFieldNames)) {
+
+				return true;
+			}
+
+			return false;
+		}
+
+		private final List<String> _objectDefinitionIds = new ArrayList<>();
+		private final Set<String> _objectFieldNames = new LinkedHashSet<>();
+		private final Set<String> _otherObjectFieldNames = new HashSet<>();
+
+	}
+
 	private static class ObjectFieldsGroup {
 
 		public ObjectFieldsGroup(
@@ -1152,30 +1208,74 @@ public class ObjectEntryKeywordQueryContributor
 		public void addObjectFieldName(
 			long objectDefinitionId, String objectFieldName) {
 
-			_objectDefinitionIds.add(String.valueOf(objectDefinitionId));
-			_objectFieldNames.add(objectFieldName);
+			List<String> objectFieldNames =
+				_objectFieldNamesMap.computeIfAbsent(
+					objectDefinitionId, key -> new ArrayList<>());
+
+			objectFieldNames.add(objectFieldName);
 		}
 
 		public Locale getDefaultLocale() {
 			return _defaultLocale;
 		}
 
-		public List<String> getObjectDefinitionIds() {
-			return new ArrayList<>(_objectDefinitionIds);
-		}
-
 		public ObjectField getObjectField() {
 			return _objectField;
 		}
 
-		public List<String> getObjectFieldNames() {
-			return new ArrayList<>(_objectFieldNames);
+		public List<ObjectFieldNamesPartition> getObjectFieldNamesPartitions(
+			Map<Long, Set<String>> objectFieldNamesMap) {
+
+			List<ObjectFieldNamesPartition> objectFieldNamesPartitions =
+				new ArrayList<>();
+
+			for (Map.Entry<Long, List<String>> entry :
+					_objectFieldNamesMap.entrySet()) {
+
+				Set<String> otherObjectFieldNames = new HashSet<>(
+					objectFieldNamesMap.get(entry.getKey()));
+
+				otherObjectFieldNames.removeAll(entry.getValue());
+
+				ObjectFieldNamesPartition objectFieldNamesPartition =
+					_getObjectFieldNamesPartition(
+						entry.getValue(), objectFieldNamesPartitions,
+						otherObjectFieldNames);
+
+				objectFieldNamesPartition.add(
+					entry.getKey(), entry.getValue(), otherObjectFieldNames);
+			}
+
+			return objectFieldNamesPartitions;
+		}
+
+		private ObjectFieldNamesPartition _getObjectFieldNamesPartition(
+			List<String> objectFieldNames,
+			List<ObjectFieldNamesPartition> objectFieldNamesPartitions,
+			Set<String> otherObjectFieldNames) {
+
+			for (ObjectFieldNamesPartition objectFieldNamesPartition :
+					objectFieldNamesPartitions) {
+
+				if (objectFieldNamesPartition.isCompatible(
+						objectFieldNames, otherObjectFieldNames)) {
+
+					return objectFieldNamesPartition;
+				}
+			}
+
+			ObjectFieldNamesPartition objectFieldNamesPartition =
+				new ObjectFieldNamesPartition();
+
+			objectFieldNamesPartitions.add(objectFieldNamesPartition);
+
+			return objectFieldNamesPartition;
 		}
 
 		private final Locale _defaultLocale;
-		private final Set<String> _objectDefinitionIds = new LinkedHashSet<>();
 		private final ObjectField _objectField;
-		private final Set<String> _objectFieldNames = new LinkedHashSet<>();
+		private final Map<Long, List<String>> _objectFieldNamesMap =
+			new LinkedHashMap<>();
 
 	}
 
