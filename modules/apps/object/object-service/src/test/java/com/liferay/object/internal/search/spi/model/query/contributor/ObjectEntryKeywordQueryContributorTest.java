@@ -23,7 +23,9 @@ import com.liferay.portal.kernel.search.QueryTerm;
 import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.search.TermQuery;
 import com.liferay.portal.kernel.search.TermsQuery;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.LocalizationUtil;
 import com.liferay.portal.kernel.util.StringUtil;
@@ -39,6 +41,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 import org.junit.Assert;
@@ -73,8 +76,10 @@ public class ObjectEntryKeywordQueryContributorTest {
 	}
 
 	@Test
+	@TestInfo("LPD-118338")
 	public void testContribute() throws Exception {
 		_testContributeWithAssigneeObjectField();
+		_testContributeWithEntryClassPKKeywords();
 		_testContributeWithMultipleTextObjectFields();
 		_testContributeWithNestedIndexedObjectField();
 		_testContributeWithNonlocalizedField();
@@ -185,6 +190,13 @@ public class ObjectEntryKeywordQueryContributorTest {
 		return Collections.emptyList();
 	}
 
+	private List<Query> _getEntryClassPKQueries(List<Query> queries) {
+		return ListUtil.filter(
+			queries,
+			query -> ListUtil.isNotEmpty(
+				_getValues(query, Field.ENTRY_CLASS_PK)));
+	}
+
 	private TermsQuery _getTermsQuery(List<Query> queries) {
 		for (Query query : queries) {
 			if (!(query instanceof NestedQuery)) {
@@ -222,6 +234,28 @@ public class ObjectEntryKeywordQueryContributorTest {
 		}
 
 		return null;
+	}
+
+	private List<String> _getValues(Query query, String fieldName) {
+		if (query instanceof TermQuery) {
+			TermQuery termQuery = (TermQuery)query;
+
+			QueryTerm queryTerm = termQuery.getQueryTerm();
+
+			if (Objects.equals(queryTerm.getField(), fieldName)) {
+				return Collections.singletonList(queryTerm.getValue());
+			}
+		}
+
+		if (query instanceof TermsQuery) {
+			TermsQuery termsQuery = (TermsQuery)query;
+
+			if (Objects.equals(termsQuery.getField(), fieldName)) {
+				return termsQuery.getValues();
+			}
+		}
+
+		return Collections.emptyList();
 	}
 
 	private BooleanQuery _mockBooleanQuery(ArgumentCaptor<Query> argumentCaptor)
@@ -395,6 +429,45 @@ public class ObjectEntryKeywordQueryContributorTest {
 		Assert.assertEquals(
 			"nestedFieldArray.value_text", matchQuery.getField());
 		Assert.assertEquals(token, matchQuery.getValue());
+	}
+
+	private void _testContributeWithEntryClassPKKeywords() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha 123 beta 456", _mockBooleanQuery(argumentCaptor),
+			_mockKeywordQueryContributorHelper());
+
+		List<Query> entryClassPKQueries = _getEntryClassPKQueries(
+			argumentCaptor.getAllValues());
+
+		Assert.assertEquals(
+			entryClassPKQueries.toString(), 1, entryClassPKQueries.size());
+
+		TermsQuery termsQuery = (TermsQuery)entryClassPKQueries.get(0);
+
+		Assert.assertEquals(
+			Arrays.asList("123", "456"), termsQuery.getValues());
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", _mockBooleanQuery(argumentCaptor),
+			_mockKeywordQueryContributorHelper());
+
+		entryClassPKQueries = _getEntryClassPKQueries(
+			argumentCaptor.getAllValues());
+
+		Assert.assertEquals(
+			entryClassPKQueries.toString(), 0, entryClassPKQueries.size());
 	}
 
 	private void _testContributeWithMultipleTextObjectFields()
