@@ -2685,7 +2685,7 @@ public class DefaultObjectEntryManagerImplTest
 				RandomTestUtil.randomString(),
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				0, listTypeDefinition.isSystem());
 
 		ListEntry listEntry = new ListEntry() {
 			{
@@ -8707,7 +8707,7 @@ public class DefaultObjectEntryManagerImplTest
 							RandomTestUtil.randomString(),
 							Collections.singletonMap(
 								LocaleUtil.US, RandomTestUtil.randomString()),
-							listTypeDefinition.isSystem());
+							0, listTypeDefinition.isSystem());
 
 					return Collections.singletonList(
 						new ListEntry() {
@@ -12326,7 +12326,7 @@ public class DefaultObjectEntryManagerImplTest
 				RandomTestUtil.randomString(),
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				0, listTypeDefinition.isSystem());
 
 		return listTypeEntry.getKey();
 	}

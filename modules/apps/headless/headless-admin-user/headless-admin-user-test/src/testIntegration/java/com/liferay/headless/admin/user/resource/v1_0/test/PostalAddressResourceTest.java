@@ -519,7 +519,7 @@ public class PostalAddressResourceTest
 				RandomTestUtil.randomString(),
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				0, listTypeDefinition.isSystem());
 
 		postalAddress.setAddressSubtype(listTypeEntry.getKey());
 
@@ -577,7 +577,7 @@ public class PostalAddressResourceTest
 				RandomTestUtil.randomString(),
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				0, listTypeDefinition.isSystem());
 
 		postalAddress.setAddressSubtype(listTypeEntry.getKey());
 
