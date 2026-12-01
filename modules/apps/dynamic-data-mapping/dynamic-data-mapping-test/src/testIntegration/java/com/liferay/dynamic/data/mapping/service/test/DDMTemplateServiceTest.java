@@ -6,6 +6,7 @@
 package com.liferay.dynamic.data.mapping.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.dynamic.data.mapping.constants.DDMActionKeys;
 import com.liferay.dynamic.data.mapping.constants.DDMTemplateConstants;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.model.DDMTemplate;
@@ -16,6 +17,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
@@ -24,8 +26,13 @@ import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
 import com.liferay.portal.kernel.service.GroupLocalServiceUtil;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
+import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.template.TemplateConstants;
+import com.liferay.portal.kernel.test.TestInfo;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
@@ -45,6 +52,8 @@ import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -112,6 +121,15 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 		finally {
 			UserTestUtil.setUser(TestPropsValues.getUser());
 		}
+	}
+
+	@Test
+	@TestInfo("LPD-116133")
+	public void testCopyTemplate() throws Exception {
+		_testCopyTemplateWithAddPermission();
+		_testCopyTemplateWithoutAddPermission();
+		_testCopyTemplatesWithAddPermission();
+		_testCopyTemplatesWithoutAddPermission();
 	}
 
 	@Test
@@ -763,6 +781,202 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 		_originalName = PrincipalThreadLocal.getName();
 
 		PrincipalThreadLocal.setName(_siteAdminUser.getUserId());
+	}
+
+	private User _addUserWithAddTemplatePermission(long groupId)
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		RoleLocalServiceUtil.addUserRole(
+			user.getUserId(),
+			RoleTestUtil.addRole(
+				StringUtil.randomString(), RoleConstants.TYPE_REGULAR,
+				"com.liferay.dynamic.data.lists", ResourceConstants.SCOPE_GROUP,
+				String.valueOf(groupId), DDMActionKeys.ADD_TEMPLATE));
+
+		return user;
+	}
+
+	private void _setViewPermission(DDMTemplate template) throws Exception {
+		Role role = RoleLocalServiceUtil.getRole(
+			template.getCompanyId(), RoleConstants.USER);
+
+		ResourcePermissionLocalServiceUtil.setResourcePermissions(
+			template.getCompanyId(),
+			ResourceActionsUtil.getCompositeModelName(
+				DDL_RECORD_SET_CLASS_NAME, DDMTemplate.class.getName()),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(template.getTemplateId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+	}
+
+	private void _testCopyTemplateWithAddPermission() throws Exception {
+		DDMTemplate template = addDisplayTemplate(
+			0, StringUtil.randomString(), WorkflowConstants.STATUS_APPROVED);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_addUserWithAddTemplatePermission(template.getGroupId()))) {
+
+			try {
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {ActionKeys.VIEW},
+					principalException.actionId);
+			}
+
+			try {
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {ActionKeys.VIEW},
+					principalException.actionId);
+			}
+
+			_setViewPermission(template);
+
+			DDMTemplate copiedTemplate = _ddmTemplateService.copyTemplate(
+				template.getTemplateId(),
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			Assert.assertEquals(
+				template.getNameMap(), copiedTemplate.getNameMap());
+
+			Map<Locale, String> nameMap = getDefaultLocaleMap(
+				StringUtil.randomString());
+
+			copiedTemplate = _ddmTemplateService.copyTemplate(
+				template.getTemplateId(), nameMap,
+				getDefaultLocaleMap(StringUtil.randomString()),
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			Assert.assertEquals(nameMap, copiedTemplate.getNameMap());
+		}
+	}
+
+	private void _testCopyTemplateWithoutAddPermission() throws Exception {
+		DDMTemplate template = addDisplayTemplate(
+			0, StringUtil.randomString(), WorkflowConstants.STATUS_APPROVED);
+
+		_setViewPermission(template);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				UserTestUtil.addGroupAdminUser(_group))) {
+
+			try {
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {DDMActionKeys.ADD_TEMPLATE},
+					principalException.actionId);
+			}
+
+			try {
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {DDMActionKeys.ADD_TEMPLATE},
+					principalException.actionId);
+			}
+		}
+	}
+
+	private void _testCopyTemplatesWithAddPermission() throws Exception {
+		DDMStructure structure = addStructure(
+			_recordSetClassNameId, StringUtil.randomString());
+
+		DDMTemplate template = addDisplayTemplate(
+			structure.getStructureId(), StringUtil.randomString(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_addUserWithAddTemplatePermission(structure.getGroupId()))) {
+
+			try {
+				_ddmTemplateService.copyTemplates(
+					_structureClassNameId, structure.getStructureId(),
+					_recordSetClassNameId, RandomTestUtil.randomLong(),
+					DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY,
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {ActionKeys.VIEW},
+					principalException.actionId);
+			}
+
+			_setViewPermission(template);
+
+			List<DDMTemplate> templates = _ddmTemplateService.copyTemplates(
+				_structureClassNameId, structure.getStructureId(),
+				_recordSetClassNameId, RandomTestUtil.randomLong(),
+				DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			Assert.assertEquals(templates.toString(), 1, templates.size());
+		}
+	}
+
+	private void _testCopyTemplatesWithoutAddPermission() throws Exception {
+		DDMStructure structure = addStructure(
+			_recordSetClassNameId, StringUtil.randomString());
+
+		_setViewPermission(
+			addDisplayTemplate(
+				structure.getStructureId(), StringUtil.randomString(),
+				WorkflowConstants.STATUS_APPROVED));
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				UserTestUtil.addGroupAdminUser(_group))) {
+
+			try {
+				_ddmTemplateService.copyTemplates(
+					_structureClassNameId, structure.getStructureId(),
+					_recordSetClassNameId, RandomTestUtil.randomLong(),
+					DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY,
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {DDMActionKeys.ADD_TEMPLATE},
+					principalException.actionId);
+			}
+		}
 	}
 
 	@Inject
