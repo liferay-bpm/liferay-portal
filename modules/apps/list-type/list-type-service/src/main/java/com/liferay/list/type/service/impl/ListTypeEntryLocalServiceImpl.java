@@ -11,6 +11,7 @@ import com.liferay.list.type.exception.DuplicateListTypeEntryException;
 import com.liferay.list.type.exception.DuplicateListTypeEntryExternalReferenceCodeException;
 import com.liferay.list.type.exception.ListTypeEntryKeyException;
 import com.liferay.list.type.exception.ListTypeEntryNameException;
+import com.liferay.list.type.exception.ListTypeEntryPriorityException;
 import com.liferay.list.type.exception.ListTypeEntrySystemException;
 import com.liferay.list.type.internal.entry.util.ListTypeEntryUtil;
 import com.liferay.list.type.model.ListTypeDefinition;
@@ -59,7 +60,7 @@ public class ListTypeEntryLocalServiceImpl
 	public ListTypeEntry addListTypeEntry(
 			String externalReferenceCode, long userId,
 			long listTypeDefinitionId, String key, Map<Locale, String> nameMap,
-			boolean system)
+			Integer priority, boolean system)
 		throws PortalException {
 
 		ListTypeDefinition listTypeDefinition =
@@ -85,10 +86,11 @@ public class ListTypeEntryLocalServiceImpl
 
 		_validateKey(listTypeDefinitionId, key);
 		_validateName(nameMap);
+		_validatePriority(priority);
 
 		return _addListTypeEntry(
 			externalReferenceCode, user, listTypeDefinitionId, key, nameMap,
-			WorkflowConstants.STATUS_APPROVED, system);
+			priority, WorkflowConstants.STATUS_APPROVED, system);
 	}
 
 	@Override
@@ -214,7 +216,7 @@ public class ListTypeEntryLocalServiceImpl
 				HashMapBuilder.put(
 					LocaleUtil.getSiteDefault(), key
 				).build(),
-				WorkflowConstants.STATUS_EMPTY, false),
+				null, WorkflowConstants.STATUS_EMPTY, false),
 			key,
 			(externalReferenceCode, companyId) -> fetchListTypeEntry(
 				listTypeDefinitionId, key),
@@ -227,15 +229,21 @@ public class ListTypeEntryLocalServiceImpl
 	@Override
 	public ListTypeEntry updateListTypeEntry(
 			String externalReferenceCode, long listTypeEntryId,
-			Map<Locale, String> nameMap)
+			Map<Locale, String> nameMap, Integer priority)
 		throws PortalException {
 
 		_validateName(nameMap);
+		_validatePriority(priority);
 
 		ListTypeEntry listTypeEntry = listTypeEntryPersistence.findByPrimaryKey(
 			listTypeEntryId);
 
 		listTypeEntry.setNameMap(nameMap);
+
+		if (priority != null) {
+			listTypeEntry.setPriority(priority);
+		}
+
 		listTypeEntry.setStatus(
 			EmptyModelManagerUtil.solveEmptyModel(
 				externalReferenceCode, listTypeEntry.getModelClassName(),
@@ -272,7 +280,12 @@ public class ListTypeEntryLocalServiceImpl
 
 	private ListTypeEntry _addListTypeEntry(
 		String externalReferenceCode, User user, long listTypeDefinitionId,
-		String key, Map<Locale, String> nameMap, int status, boolean system) {
+		String key, Map<Locale, String> nameMap, Integer priority, int status,
+		boolean system) {
+
+		if (priority == null) {
+			priority = _getNextPriority(listTypeDefinitionId);
+		}
 
 		ListTypeEntry listTypeEntry = listTypeEntryPersistence.create(
 			counterLocalService.increment());
@@ -284,7 +297,7 @@ public class ListTypeEntryLocalServiceImpl
 		listTypeEntry.setListTypeDefinitionId(listTypeDefinitionId);
 		listTypeEntry.setKey(key);
 		listTypeEntry.setNameMap(nameMap);
-		listTypeEntry.setPriority(_getNextPriority(listTypeDefinitionId));
+		listTypeEntry.setPriority(priority);
 		listTypeEntry.setSystem(system);
 		listTypeEntry.setStatus(status);
 
@@ -306,7 +319,13 @@ public class ListTypeEntryLocalServiceImpl
 					listTypeDefinitionId)
 			));
 
-		return GetterUtil.getInteger(results.get(0)) + 1000;
+		int maxPriority = GetterUtil.getInteger(results.get(0));
+
+		if (maxPriority > (Integer.MAX_VALUE - 1000)) {
+			return Integer.MAX_VALUE;
+		}
+
+		return maxPriority + 1000;
 	}
 
 	private void _validateExternalReferenceCode(
@@ -363,6 +382,13 @@ public class ListTypeEntryLocalServiceImpl
 		if ((nameMap == null) || Validator.isNull(nameMap.get(locale))) {
 			throw new ListTypeEntryNameException(
 				"Name is null for locale " + locale.getDisplayName());
+		}
+	}
+
+	private void _validatePriority(Integer priority) throws PortalException {
+		if ((priority != null) && (priority <= 0)) {
+			throw new ListTypeEntryPriorityException(
+				"Priority must be greater than 0");
 		}
 	}
 
