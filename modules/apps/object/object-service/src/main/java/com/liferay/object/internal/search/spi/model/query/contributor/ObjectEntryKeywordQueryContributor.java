@@ -89,6 +89,14 @@ public class ObjectEntryKeywordQueryContributor
 		SearchContext searchContext =
 			keywordQueryContributorHelper.getSearchContext();
 
+		boolean quoted = false;
+
+		if (StringUtil.startsWith(keywords, CharPool.QUOTE) &&
+			StringUtil.endsWith(keywords, CharPool.QUOTE)) {
+
+			quoted = true;
+		}
+
 		AtomicBoolean addObjectEntryTitle = new AtomicBoolean(true);
 		List<ObjectField> objectFields = null;
 
@@ -126,42 +134,17 @@ public class ObjectEntryKeywordQueryContributor
 			objectFields = objectFieldBag.getNestedIndexedObjectFields();
 		}
 
-		Locale defaultLocale = LocaleUtil.fromLanguageId(
-			_objectDefinition.getDefaultLanguageId());
-		String defaultLocalizedTitleFieldName = null;
-
-		if (Objects.equals(defaultLocale, searchContext.getLocale())) {
-			defaultLocale = null;
-		}
-		else {
-			defaultLocalizedTitleFieldName = Field.getLocalizedName(
-				defaultLocale, "objectEntryTitle");
-		}
-
-		String localizedTitleFieldName = null;
-
-		if (searchContext.getLocale() != null) {
-			localizedTitleFieldName = Field.getLocalizedName(
-				searchContext.getLocale(), "objectEntryTitle");
-		}
+		Locale defaultLocale = _getDefaultLocale(
+			_objectDefinition, searchContext);
 
 		_addHighlightFieldNames(
 			defaultLocale, searchContext.getQueryConfig(), searchContext);
+
 		_addTerm(booleanQuery, "extension", StringUtil.toLowerCase(keywords));
 
-		if (StringUtil.startsWith(keywords, CharPool.QUOTE) &&
-			StringUtil.endsWith(keywords, CharPool.QUOTE)) {
-
-			if (defaultLocale != null) {
-				_addTerm(
-					booleanQuery, defaultLocalizedTitleFieldName, keywords);
-			}
-
-			if (searchContext.getLocale() != null) {
-				_addTerm(booleanQuery, localizedTitleFieldName, keywords);
-			}
-
-			_addTerm(booleanQuery, "objectEntryTitle", keywords);
+		if (quoted) {
+			_addObjectEntryTitleTerms(
+				booleanQuery, defaultLocale, keywords, searchContext);
 
 			try {
 				for (ObjectField objectField : objectFields) {
@@ -185,16 +168,8 @@ public class ObjectEntryKeywordQueryContributor
 		}
 		else {
 			if (addObjectEntryTitle.get()) {
-				if (defaultLocale != null) {
-					_addTerm(
-						booleanQuery, defaultLocalizedTitleFieldName, keywords);
-				}
-
-				if (searchContext.getLocale() != null) {
-					_addTerm(booleanQuery, localizedTitleFieldName, keywords);
-				}
-
-				_addTerm(booleanQuery, "objectEntryTitle", keywords);
+				_addObjectEntryTitleTerms(
+					booleanQuery, defaultLocale, keywords, searchContext);
 			}
 
 			try {
@@ -206,18 +181,23 @@ public class ObjectEntryKeywordQueryContributor
 				throw new SystemException(parseException);
 			}
 
-			for (String token : _tokenizeKeywords(keywords)) {
-				if (addObjectEntryTitle.get() && !Validator.isBlank(token)) {
+			List<String> tokens = _tokenizeKeywords(keywords);
+
+			if (addObjectEntryTitle.get()) {
+				for (String token : tokens) {
+					if (Validator.isBlank(token)) {
+						continue;
+					}
+
 					booleanQuery.add(
 						new TermQuery(Field.ENTRY_CLASS_PK, token),
 						BooleanClauseOccur.SHOULD);
-
-					booleanQuery.add(
-						new WildcardQuery(
-							"objectEntryTitle", token + StringPool.STAR),
-						BooleanClauseOccur.SHOULD);
 				}
 
+				_addObjectEntryTitleWildcardQueries(booleanQuery, tokens);
+			}
+
+			for (String token : tokens) {
 				for (ObjectField objectField : objectFields) {
 					if (_isTextField(objectField)) {
 						continue;
@@ -251,12 +231,7 @@ public class ObjectEntryKeywordQueryContributor
 			queryConfig.addHighlightFieldNames(localizedNestedFieldName);
 		}
 
-		ObjectFieldBag objectFieldBag = _objectDefinition.getObjectFieldBag();
-
-		ObjectField titleObjectField = objectFieldBag.getObjectField(
-			_objectDefinition.getTitleObjectFieldId());
-
-		if ((titleObjectField != null) && titleObjectField.isLocalized()) {
+		if (_isLocalizedObjectEntryTitle(_objectDefinition)) {
 			queryConfig.addHighlightFieldNames(
 				Field.getLocalizedName(
 					searchContext.getLocale(), "objectEntryTitle"));
@@ -282,6 +257,42 @@ public class ObjectEntryKeywordQueryContributor
 		if (!addedRangeQuery && _isValidInput(token, objectField.getDBType())) {
 			nestedBooleanQuery.add(
 				new TermQuery(fieldName, token), BooleanClauseOccur.MUST);
+		}
+	}
+
+	private void _addObjectEntryTitleTerms(
+		BooleanQuery booleanQuery, Locale defaultLocale, String keywords,
+		SearchContext searchContext) {
+
+		if (defaultLocale != null) {
+			_addTerm(
+				booleanQuery,
+				Field.getLocalizedName(defaultLocale, "objectEntryTitle"),
+				keywords);
+		}
+
+		if (searchContext.getLocale() != null) {
+			_addTerm(
+				booleanQuery,
+				Field.getLocalizedName(
+					searchContext.getLocale(), "objectEntryTitle"),
+				keywords);
+		}
+
+		_addTerm(booleanQuery, "objectEntryTitle", keywords);
+	}
+
+	private void _addObjectEntryTitleWildcardQueries(
+		BooleanQuery booleanQuery, List<String> tokens) {
+
+		for (String token : tokens) {
+			if (Validator.isBlank(token)) {
+				continue;
+			}
+
+			booleanQuery.add(
+				new WildcardQuery("objectEntryTitle", token + StringPool.STAR),
+				BooleanClauseOccur.SHOULD);
 		}
 	}
 
@@ -639,6 +650,19 @@ public class ObjectEntryKeywordQueryContributor
 		return new TermsQuery("nestedFieldArray.fieldName", objectFieldNames);
 	}
 
+	private Locale _getDefaultLocale(
+		ObjectDefinition objectDefinition, SearchContext searchContext) {
+
+		Locale defaultLocale = LocaleUtil.fromLanguageId(
+			objectDefinition.getDefaultLanguageId());
+
+		if (Objects.equals(defaultLocale, searchContext.getLocale())) {
+			return null;
+		}
+
+		return defaultLocale;
+	}
+
 	private String[] _getLocalizedNestedFieldNames(
 		Locale defaultLocale, SearchContext searchContext) {
 
@@ -707,6 +731,21 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		return value;
+	}
+
+	private boolean _isLocalizedObjectEntryTitle(
+		ObjectDefinition objectDefinition) {
+
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		ObjectField titleObjectField = objectFieldBag.getObjectField(
+			objectDefinition.getTitleObjectFieldId());
+
+		if ((titleObjectField != null) && titleObjectField.isLocalized()) {
+			return true;
+		}
+
+		return false;
 	}
 
 	private boolean _isTextField(ObjectField objectField) {
