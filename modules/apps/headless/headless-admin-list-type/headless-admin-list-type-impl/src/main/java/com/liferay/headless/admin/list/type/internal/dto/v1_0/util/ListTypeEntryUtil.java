@@ -7,8 +7,10 @@ package com.liferay.headless.admin.list.type.internal.dto.v1_0.util;
 
 import com.liferay.headless.admin.list.type.dto.v1_0.ListTypeEntry;
 import com.liferay.headless.admin.list.type.dto.v1_0.Status;
+import com.liferay.list.type.exception.ListTypeEntryPriorityException;
 import com.liferay.list.type.service.ListTypeEntryLocalService;
 import com.liferay.object.rest.dto.v1_0.util.CreatorUtil;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.model.User;
@@ -30,8 +32,9 @@ import java.util.Map;
 public class ListTypeEntryUtil {
 
 	public static com.liferay.list.type.model.ListTypeEntry toListTypeEntry(
-		ListTypeEntry listTypeEntry,
-		ListTypeEntryLocalService listTypeEntryLocalService) {
+			long companyId, ListTypeEntry listTypeEntry,
+			ListTypeEntryLocalService listTypeEntryLocalService)
+		throws PortalException {
 
 		com.liferay.list.type.model.ListTypeEntry serviceBuilderListTypeEntry =
 			listTypeEntryLocalService.createListTypeEntry(0L);
@@ -47,6 +50,19 @@ public class ListTypeEntryUtil {
 			LocaleUtil.getSiteDefault(), key -> listTypeEntry.getName());
 
 		serviceBuilderListTypeEntry.setNameMap(nameMap);
+
+		Integer priority = listTypeEntry.getPriority();
+
+		if (FeatureFlagManagerUtil.isEnabled(companyId, "LPD-106273") &&
+			(priority != null)) {
+
+			if (priority <= 0) {
+				throw new ListTypeEntryPriorityException(
+					"Priority must be greater than 0");
+			}
+
+			serviceBuilderListTypeEntry.setPriority(priority);
+		}
 
 		serviceBuilderListTypeEntry.setSystem(
 			GetterUtil.getBoolean(listTypeEntry.getSystem()));
