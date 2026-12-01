@@ -36,6 +36,7 @@ import com.liferay.portal.kernel.search.WildcardQuery;
 import com.liferay.portal.kernel.search.facet.util.RangeParserUtil;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
@@ -184,16 +185,7 @@ public class ObjectEntryKeywordQueryContributor
 			List<String> tokens = _tokenizeKeywords(keywords);
 
 			if (addObjectEntryTitle.get()) {
-				for (String token : tokens) {
-					if (Validator.isBlank(token)) {
-						continue;
-					}
-
-					booleanQuery.add(
-						new TermQuery(Field.ENTRY_CLASS_PK, token),
-						BooleanClauseOccur.SHOULD);
-				}
-
+				_addEntryClassPKQuery(booleanQuery, tokens);
 				_addObjectEntryTitleWildcardQueries(booleanQuery, tokens);
 			}
 
@@ -214,6 +206,19 @@ public class ObjectEntryKeywordQueryContributor
 					}
 				}
 			}
+		}
+	}
+
+	private void _addEntryClassPKQuery(
+		BooleanQuery booleanQuery, List<String> tokens) {
+
+		List<String> entryClassPKs = ListUtil.filter(
+			tokens, Validator::isNumber);
+
+		if (!entryClassPKs.isEmpty()) {
+			booleanQuery.add(
+				_createTermsQuery(Field.ENTRY_CLASS_PK, entryClassPKs),
+				BooleanClauseOccur.SHOULD);
 		}
 	}
 
@@ -583,7 +588,8 @@ public class ObjectEntryKeywordQueryContributor
 			}
 
 			nestedBooleanQuery.add(
-				_createObjectFieldNameQuery(objectFieldNames),
+				_createTermsQuery(
+					"nestedFieldArray.fieldName", objectFieldNames),
 				BooleanClauseOccur.MUST);
 
 			NestedQuery nestedQuery = new NestedQuery(
@@ -641,13 +647,12 @@ public class ObjectEntryKeywordQueryContributor
 		return matchQuery;
 	}
 
-	private Query _createObjectFieldNameQuery(List<String> objectFieldNames) {
-		if (objectFieldNames.size() == 1) {
-			return new TermQuery(
-				"nestedFieldArray.fieldName", objectFieldNames.get(0));
+	private Query _createTermsQuery(String fieldName, List<String> values) {
+		if (values.size() == 1) {
+			return new TermQuery(fieldName, values.get(0));
 		}
 
-		return new TermsQuery("nestedFieldArray.fieldName", objectFieldNames);
+		return new TermsQuery(fieldName, values);
 	}
 
 	private Locale _getDefaultLocale(
