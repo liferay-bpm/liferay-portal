@@ -5679,7 +5679,7 @@ public class BatchEnginePortletDataHandlerTest {
 				listTypeDefinition.getListTypeDefinitionId(),
 				RandomTestUtil.randomString(),
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				null, listTypeDefinition.isSystem());
 		}
 
 		return listTypeEntries;

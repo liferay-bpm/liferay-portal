@@ -363,7 +363,7 @@ public class ObjectEntryModelDocumentContributorTest {
 				listTypeDefinition.getListTypeDefinitionId(), listTypeEntryKey,
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				listTypeDefinition.isSystem());
+				null, listTypeDefinition.isSystem());
 		}
 
 		String keywordIndexedObjectFieldName =

@@ -66,7 +66,7 @@ public class ListTypeEntryLocalServiceTest {
 		_listTypeEntry = _listTypeEntryLocalService.addListTypeEntry(
 			null, TestPropsValues.getUserId(),
 			_listTypeDefinition.getListTypeDefinitionId(), "able",
-			Collections.singletonMap(LocaleUtil.US, "Able"),
+			Collections.singletonMap(LocaleUtil.US, "Able"), null,
 			_listTypeDefinition.isSystem());
 
 		_systemListTypeDefinition =
@@ -79,7 +79,7 @@ public class ListTypeEntryLocalServiceTest {
 		_systemListTypeEntry = _listTypeEntryLocalService.addListTypeEntry(
 			null, TestPropsValues.getUserId(),
 			_systemListTypeDefinition.getListTypeDefinitionId(), "able",
-			Collections.singletonMap(LocaleUtil.US, "Able"),
+			Collections.singletonMap(LocaleUtil.US, "Able"), null,
 			_systemListTypeDefinition.isSystem());
 	}
 
@@ -112,7 +112,7 @@ public class ListTypeEntryLocalServiceTest {
 				RandomTestUtil.randomString(),
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				_listTypeDefinition.isSystem()));
+				null, _listTypeDefinition.isSystem()));
 		AssertUtils.assertFailure(
 			ListTypeEntryKeyException.class, "Key is null",
 			() -> _testAddListTypeEntry(
@@ -277,7 +277,7 @@ public class ListTypeEntryLocalServiceTest {
 		ListTypeEntry listTypeEntry =
 			_listTypeEntryLocalService.updateListTypeEntry(
 				externalReferenceCode, _listTypeEntry.getListTypeEntryId(),
-				nameMap);
+				nameMap, null);
 
 		Assert.assertEquals(
 			externalReferenceCode, listTypeEntry.getExternalReferenceCode());
@@ -294,7 +294,7 @@ public class ListTypeEntryLocalServiceTest {
 			_systemListTypeEntry =
 				_listTypeEntryLocalService.updateListTypeEntry(
 					externalReferenceCode,
-					_systemListTypeEntry.getListTypeEntryId(), nameMap);
+					_systemListTypeEntry.getListTypeEntryId(), nameMap, null);
 		}
 		finally {
 			SystemProperties.set("liferay.mode", liferayMode);
@@ -316,7 +316,7 @@ public class ListTypeEntryLocalServiceTest {
 			externalReferenceCode, "baker", name, 2000,
 			_listTypeEntryLocalService.updateListTypeEntry(
 				externalReferenceCode, listTypeEntry.getListTypeEntryId(),
-				Collections.singletonMap(LocaleUtil.US, name)));
+				Collections.singletonMap(LocaleUtil.US, name), null));
 	}
 
 	private ListTypeEntry _addListTypeEntry(long listTypeDefinitionId)
@@ -325,7 +325,7 @@ public class ListTypeEntryLocalServiceTest {
 		return _listTypeEntryLocalService.addListTypeEntry(
 			"externalReferenceCode", TestPropsValues.getUserId(),
 			listTypeDefinitionId, "baker",
-			Collections.singletonMap(LocaleUtil.US, "Baker"), false);
+			Collections.singletonMap(LocaleUtil.US, "Baker"), null, false);
 	}
 
 	private void _assertListTypeEntry(
@@ -357,7 +357,7 @@ public class ListTypeEntryLocalServiceTest {
 				null, TestPropsValues.getUserId(), listTypeDefinitionId, key,
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				system);
+				null, system);
 		}
 		finally {
 			if (listTypeEntry != null) {
@@ -387,7 +387,7 @@ public class ListTypeEntryLocalServiceTest {
 
 		listTypeEntry = _listTypeEntryLocalService.updateListTypeEntry(
 			listTypeEntry.getExternalReferenceCode(),
-			listTypeEntry.getListTypeEntryId(), nameMap);
+			listTypeEntry.getListTypeEntryId(), nameMap, null);
 
 		Assert.assertEquals(key, listTypeEntry.getKey());
 		Assert.assertEquals(nameMap, listTypeEntry.getNameMap());
