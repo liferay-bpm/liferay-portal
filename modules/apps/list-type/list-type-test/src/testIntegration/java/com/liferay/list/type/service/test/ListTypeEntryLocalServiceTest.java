@@ -9,6 +9,7 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.list.type.exception.DuplicateListTypeEntryException;
 import com.liferay.list.type.exception.DuplicateListTypeEntryExternalReferenceCodeException;
 import com.liferay.list.type.exception.ListTypeEntryKeyException;
+import com.liferay.list.type.exception.ListTypeEntryPriorityException;
 import com.liferay.list.type.exception.ListTypeEntrySystemException;
 import com.liferay.list.type.exception.NoSuchListTypeDefinitionException;
 import com.liferay.list.type.exception.NoSuchListTypeEntryException;
@@ -101,7 +102,7 @@ public class ListTypeEntryLocalServiceTest {
 		AssertUtils.assertFailure(
 			DuplicateListTypeEntryException.class, "Duplicate key able",
 			() -> _testAddListTypeEntry(
-				_listTypeDefinition.getListTypeDefinitionId(), "able",
+				_listTypeDefinition.getListTypeDefinitionId(), "able", null,
 				_listTypeDefinition.isSystem()));
 		AssertUtils.assertFailure(
 			DuplicateListTypeEntryExternalReferenceCodeException.class,
@@ -116,39 +117,71 @@ public class ListTypeEntryLocalServiceTest {
 		AssertUtils.assertFailure(
 			ListTypeEntryKeyException.class, "Key is null",
 			() -> _testAddListTypeEntry(
-				_listTypeDefinition.getListTypeDefinitionId(), null,
+				_listTypeDefinition.getListTypeDefinitionId(), null, null,
 				_listTypeDefinition.isSystem()));
 		AssertUtils.assertFailure(
 			ListTypeEntryKeyException.class,
 			"Key must only contain letters and digits",
 			() -> _testAddListTypeEntry(
-				_listTypeDefinition.getListTypeDefinitionId(), " able ",
+				_listTypeDefinition.getListTypeDefinitionId(), " able ", null,
+				_listTypeDefinition.isSystem()));
+		AssertUtils.assertFailure(
+			ListTypeEntryPriorityException.class,
+			"Priority must be greater than 0",
+			() -> _testAddListTypeEntry(
+				_listTypeDefinition.getListTypeDefinitionId(), "baker", -1,
+				_listTypeDefinition.isSystem()));
+		AssertUtils.assertFailure(
+			ListTypeEntryPriorityException.class,
+			"Priority must be greater than 0",
+			() -> _testAddListTypeEntry(
+				_listTypeDefinition.getListTypeDefinitionId(), "baker", 0,
 				_listTypeDefinition.isSystem()));
 		AssertUtils.assertFailure(
 			ListTypeEntrySystemException.class, false,
 			"Only allowed bundles can add system list type entries",
 			() -> _testAddListTypeEntry(
 				_systemListTypeDefinition.getListTypeDefinitionId(), "baker",
-				_systemListTypeDefinition.isSystem()));
+				null, _systemListTypeDefinition.isSystem()));
 		AssertUtils.assertFailure(
 			ListTypeEntrySystemException.class, true,
 			"System list type entries cannot be added to custom list type " +
 				"definitions",
 			() -> _testAddListTypeEntry(
-				_listTypeDefinition.getListTypeDefinitionId(), "baker", true));
+				_listTypeDefinition.getListTypeDefinitionId(), "baker", null,
+				true));
 		AssertUtils.assertFailure(
 			NoSuchListTypeDefinitionException.class,
 			"No ListTypeDefinition exists with the primary key 0",
-			() -> _testAddListTypeEntry(0, "able", false));
+			() -> _testAddListTypeEntry(0, "able", null, false));
 
 		ListTypeEntry listTypeEntry = _addListTypeEntry(
-			_listTypeDefinition.getListTypeDefinitionId());
+			_listTypeDefinition.getListTypeDefinitionId(), null);
 
 		_assertListTypeEntry(
 			"externalReferenceCode", "baker", "Baker", 2000, listTypeEntry);
 
 		listTypeEntry = _addListTypeEntry(
-			_systemListTypeDefinition.getListTypeDefinitionId());
+			_listTypeDefinition.getListTypeDefinitionId(), 500);
+
+		_assertListTypeEntry(
+			"externalReferenceCode", "baker", "Baker", 500, listTypeEntry);
+
+		_listTypeEntryLocalService.addListTypeEntry(
+			null, TestPropsValues.getUserId(),
+			_listTypeDefinition.getListTypeDefinitionId(), "charlie",
+			Collections.singletonMap(LocaleUtil.US, "Charlie"),
+			Integer.MAX_VALUE - 1, _listTypeDefinition.isSystem());
+
+		listTypeEntry = _addListTypeEntry(
+			_listTypeDefinition.getListTypeDefinitionId(), null);
+
+		_assertListTypeEntry(
+			"externalReferenceCode", "baker", "Baker", Integer.MAX_VALUE,
+			listTypeEntry);
+
+		listTypeEntry = _addListTypeEntry(
+			_systemListTypeDefinition.getListTypeDefinitionId(), null);
 
 		_assertListTypeEntry(
 			"externalReferenceCode", "baker", "Baker", 2000, listTypeEntry);
@@ -196,7 +229,7 @@ public class ListTypeEntryLocalServiceTest {
 	@Test
 	public void testGetListTypeEntries() throws Exception {
 		ListTypeEntry listTypeEntry = _addListTypeEntry(
-			_listTypeDefinition.getListTypeDefinitionId());
+			_listTypeDefinition.getListTypeDefinitionId(), null);
 
 		Assert.assertEquals(
 			Arrays.asList(_listTypeEntry, listTypeEntry),
@@ -283,6 +316,19 @@ public class ListTypeEntryLocalServiceTest {
 			externalReferenceCode, listTypeEntry.getExternalReferenceCode());
 
 		Assert.assertEquals(nameMap, listTypeEntry.getNameMap());
+		Assert.assertEquals(1000, listTypeEntry.getPriority());
+
+		AssertUtils.assertFailure(
+			ListTypeEntryPriorityException.class,
+			"Priority must be greater than 0",
+			() -> _listTypeEntryLocalService.updateListTypeEntry(
+				null, _listTypeEntry.getListTypeEntryId(), nameMap, 0));
+
+		listTypeEntry = _listTypeEntryLocalService.updateListTypeEntry(
+			externalReferenceCode, _listTypeEntry.getListTypeEntryId(), nameMap,
+			500);
+
+		Assert.assertEquals(500, listTypeEntry.getPriority());
 
 		externalReferenceCode = "externalReferenceCode2";
 
@@ -294,7 +340,7 @@ public class ListTypeEntryLocalServiceTest {
 			_systemListTypeEntry =
 				_listTypeEntryLocalService.updateListTypeEntry(
 					externalReferenceCode,
-					_systemListTypeEntry.getListTypeEntryId(), nameMap, null);
+					_systemListTypeEntry.getListTypeEntryId(), nameMap, 3000);
 		}
 		finally {
 			SystemProperties.set("liferay.mode", liferayMode);
@@ -305,27 +351,29 @@ public class ListTypeEntryLocalServiceTest {
 			_systemListTypeEntry.getExternalReferenceCode());
 
 		Assert.assertEquals(nameMap, _systemListTypeEntry.getNameMap());
+		Assert.assertEquals(3000, _systemListTypeEntry.getPriority());
 
 		listTypeEntry = _addListTypeEntry(
-			_systemListTypeDefinition.getListTypeDefinitionId());
+			_systemListTypeDefinition.getListTypeDefinitionId(), null);
 
 		externalReferenceCode = RandomTestUtil.randomString();
 		String name = RandomTestUtil.randomString();
 
 		_assertListTypeEntry(
-			externalReferenceCode, "baker", name, 2000,
+			externalReferenceCode, "baker", name, 4000,
 			_listTypeEntryLocalService.updateListTypeEntry(
 				externalReferenceCode, listTypeEntry.getListTypeEntryId(),
 				Collections.singletonMap(LocaleUtil.US, name), null));
 	}
 
-	private ListTypeEntry _addListTypeEntry(long listTypeDefinitionId)
+	private ListTypeEntry _addListTypeEntry(
+			long listTypeDefinitionId, Integer priority)
 		throws Exception {
 
 		return _listTypeEntryLocalService.addListTypeEntry(
 			"externalReferenceCode", TestPropsValues.getUserId(),
 			listTypeDefinitionId, "baker",
-			Collections.singletonMap(LocaleUtil.US, "Baker"), null, false);
+			Collections.singletonMap(LocaleUtil.US, "Baker"), priority, false);
 	}
 
 	private void _assertListTypeEntry(
@@ -347,7 +395,8 @@ public class ListTypeEntryLocalServiceTest {
 	}
 
 	private void _testAddListTypeEntry(
-			long listTypeDefinitionId, String key, boolean system)
+			long listTypeDefinitionId, String key, Integer priority,
+			boolean system)
 		throws Exception {
 
 		ListTypeEntry listTypeEntry = null;
@@ -357,7 +406,7 @@ public class ListTypeEntryLocalServiceTest {
 				null, TestPropsValues.getUserId(), listTypeDefinitionId, key,
 				Collections.singletonMap(
 					LocaleUtil.US, RandomTestUtil.randomString()),
-				null, system);
+				priority, system);
 		}
 		finally {
 			if (listTypeEntry != null) {
