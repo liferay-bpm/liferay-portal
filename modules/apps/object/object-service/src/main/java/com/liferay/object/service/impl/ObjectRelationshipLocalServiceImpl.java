@@ -2406,6 +2406,12 @@ public class ObjectRelationshipLocalServiceImpl
 					getSystemObjectDefinitionManager(
 						objectDefinition1.getName());
 
+			if (systemObjectDefinitionManager == null) {
+				throw new ObjectRelationshipTypeException(
+					"Invalid type for system object definition " +
+						objectDefinition1.getObjectDefinitionId());
+			}
+
 			Set<String> allowedObjectRelationshipTypes =
 				systemObjectDefinitionManager.
 					getAllowedObjectRelationshipTypes();
