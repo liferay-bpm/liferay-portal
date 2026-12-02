@@ -25,7 +25,9 @@ describe('getTasksCount', () => {
 		const url = new URL(mockGet.mock.calls[0][0]);
 
 		expect(tasksCount).toBe(15);
-		expect(url.searchParams.get('filter')).toBe('(objectDefinitionId eq 1)');
+		expect(url.searchParams.get('filter')).toBe(
+			'(objectDefinitionId eq 1)'
+		);
 		expect(url.searchParams.get('nestedFields')).toBeNull();
 		expect(url.searchParams.get('pageSize')).toBe('1');
 	});
