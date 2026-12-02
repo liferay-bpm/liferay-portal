@@ -14,20 +14,27 @@ import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
+import com.liferay.object.web.internal.util.ObjectEntryUtil;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.vulcan.util.ObjectMapperUtil;
+
+import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * @author Guilherme Camacho
@@ -138,16 +145,33 @@ public class ObjectEntryLayoutDisplayPageObjectProvider
 			List<LayoutDisplayPageObjectProvider<ObjectEntry>>
 				layoutDisplayPageObjectProviders = new ArrayList<>();
 
-			List<ObjectEntry> objectEntries =
-				_objectEntryLocalService.getRelatedObjectEntries(
-					getGroupId(), objectRelationship.getObjectRelationshipId(),
-					null, _objectEntry.isApproved(),
-					_objectEntry.getObjectEntryId(), true, null,
-					QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
-
 			ObjectDefinition objectDefinition =
 				_objectDefinitionLocalService.fetchObjectDefinition(
 					objectRelationship.getObjectDefinitionId2());
+
+			Map<String, Serializable> values = _objectEntry.getValues();
+
+			Object value = values.get(objectRelationship.getName());
+
+			List<ObjectEntry> objectEntries = null;
+
+			if (FeatureFlagManagerUtil.isEnabled(
+					_objectDefinition.getCompanyId(), "LPD-116183") &&
+				objectRelationship.isEdge() && (value instanceof List)) {
+
+				objectEntries = TransformUtil.transform(
+					(List<Map<String, Object>>)value,
+					properties -> _toObjectEntry(objectDefinition, properties));
+			}
+			else {
+				objectEntries =
+					_objectEntryLocalService.getRelatedObjectEntries(
+						getGroupId(),
+						objectRelationship.getObjectRelationshipId(), null,
+						_objectEntry.isApproved(),
+						_objectEntry.getObjectEntryId(), true, null,
+						QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
+			}
 
 			for (ObjectEntry objectEntry : objectEntries) {
 				layoutDisplayPageObjectProviders.add(
@@ -199,6 +223,25 @@ public class ObjectEntryLayoutDisplayPageObjectProvider
 	public String getURLTitle(Locale locale) {
 		return _infoItemFriendlyURLProvider.getFriendlyURL(
 			_objectEntry, LanguageUtil.getLanguageId(locale));
+	}
+
+	private ObjectEntry _toObjectEntry(
+		ObjectDefinition objectDefinition, Map<String, Object> properties) {
+
+		com.liferay.object.rest.dto.v1_0.ObjectEntry objectEntry =
+			ObjectMapperUtil.readValue(
+				com.liferay.object.rest.dto.v1_0.ObjectEntry.class, properties);
+
+		objectEntry.setProperties(
+			() -> (Map<String, Object>)properties.get("properties"));
+
+		ObjectEntry serviceBuilderObjectEntry = ObjectEntryUtil.toObjectEntry(
+			objectDefinition, objectEntry);
+
+		serviceBuilderObjectEntry.setValues(
+			(Map<String, Serializable>)properties.get("properties"));
+
+		return serviceBuilderObjectEntry;
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
