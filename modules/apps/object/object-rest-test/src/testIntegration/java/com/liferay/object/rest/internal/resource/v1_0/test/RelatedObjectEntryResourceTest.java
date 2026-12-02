@@ -6,6 +6,7 @@
 package com.liferay.object.rest.internal.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
@@ -24,6 +25,7 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.HTTPTestUtil;
@@ -31,8 +33,10 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.Http;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
 import java.util.Collections;
 
@@ -400,6 +404,8 @@ public class RelatedObjectEntryResourceTest {
 			Http.Method.GET);
 
 		Assert.assertEquals("NOT_FOUND", jsonObject.getString("status"));
+
+		_testGetNotFoundSystemObjectRelatedObjectEntriesWithoutSystemObjectDefinitionManager();
 	}
 
 	@Test
@@ -602,6 +608,44 @@ public class RelatedObjectEntryResourceTest {
 		itemsJSONArray = jsonObject.getJSONArray("items");
 
 		Assert.assertEquals(0, itemsJSONArray.length());
+	}
+
+	@TestInfo("LPD-118692")
+	private void _testGetNotFoundSystemObjectRelatedObjectEntriesWithoutSystemObjectDefinitionManager()
+		throws Exception {
+
+		String name = ObjectDefinitionTestUtil.getRandomName();
+
+		ObjectDefinition systemObjectDefinition =
+			ObjectDefinitionTestUtil.addUnmodifiableSystemObjectDefinition(
+				null, TestPropsValues.getUserId(), name, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				name, null, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				ObjectDefinitionConstants.SCOPE_COMPANY, null, 1,
+				Collections.emptyList());
+
+		try {
+			JaxRsApplicationDescriptor jaxRsApplicationDescriptor =
+				_userSystemObjectDefinitionManager.
+					getJaxRsApplicationDescriptor();
+
+			JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+				null,
+				StringBundler.concat(
+					jaxRsApplicationDescriptor.getApplicationPath(),
+					StringPool.SLASH, jaxRsApplicationDescriptor.getVersion(),
+					StringPool.SLASH, StringUtil.randomId(), StringPool.SLASH,
+					RandomTestUtil.randomInt(), StringPool.SLASH,
+					StringUtil.randomId()),
+				Http.Method.GET);
+
+			Assert.assertEquals("NOT_FOUND", jsonObject.getString("status"));
+		}
+		finally {
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				systemObjectDefinition);
+		}
 	}
 
 	private void _testPutSystemObjectRelatedObjectEntry(
