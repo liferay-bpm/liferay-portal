@@ -72,10 +72,10 @@ interface TaskTreeTableViewProps {
 }
 
 /**
- * Lists the tasks of a project as a tree. The data set items are the
- * top-level tasks, and the view requests the next ones on scroll. Subtasks
- * load when their task is expanded. With a search or a filter, the list is
- * flat and shows the parent of each task.
+ * Lists the tasks of a project as a tree. The data set items are the rows
+ * the view shows: the top-level tasks, which the view requests on scroll,
+ * and the subtasks of the expanded tasks. With a search or a filter, the
+ * list is flat and shows the parent of each task.
  */
 export default function TaskTreeTableView({
 	items,
@@ -102,18 +102,26 @@ export default function TaskTreeTableView({
 			(filter: {active?: boolean}) => filter.active
 		);
 
-	const {hasMore, loadMore, loadSubtasks, treeTasks, updateTask} =
-		useTaskTree({
-			apiURL: apiURL!,
-			items,
-			requestPage,
-			sorts,
-			total: total ?? 0,
-			updateDataSetItems,
-		});
+	const {
+		expandedKeys,
+		hasMore,
+		loadMore,
+		loadSubtasks,
+		onExpandedChange,
+		treeTasks,
+		updateTask,
+	} = useTaskTree({
+		apiURL: apiURL!,
+		flat,
+		items,
+		requestPage,
+		sorts,
+		total: total ?? 0,
+		updateDataSetItems,
+	});
 
-	// Select All also selects the subtasks, which are not in the data set
-	// items. The flat list already counts every match.
+	// Select All also selects the subtasks of the collapsed tasks, which are
+	// not in the data set items. The flat list already counts every match.
 
 	useEffect(() => {
 		if (flat) {
@@ -187,9 +195,11 @@ export default function TaskTreeTableView({
 	return (
 		<div className="task-tree-table-view">
 			<ClayTable
+				expandedKeys={expandedKeys}
 				expanderColumnKey="title"
 				messages={TABLE_MESSAGES}
 				nestedKey={flat ? undefined : 'children'}
+				onExpandedChange={onExpandedChange}
 				onLoadMore={(item: unknown) => loadSubtasks(item as TreeTask)}
 			>
 				<ClayTableHead items={columns}>
@@ -204,8 +214,8 @@ export default function TaskTreeTableView({
 					)}
 				</ClayTableHead>
 
-				{/* The tree is derived from the data set items and the loaded
-				subtasks, so the copy Clay keeps of the rows is not needed */}
+				{/* The tree is derived from the data set items, so the copy Clay
+				keeps of the rows is not needed */}
 
 				<ClayTableBody items={treeTasks} onItemsChange={() => {}}>
 					{(treeTask: TreeTask) => (
