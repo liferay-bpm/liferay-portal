@@ -14015,6 +14015,16 @@ public class ObjectEntryLocalServiceTest {
 
 			Assert.assertEquals(
 				objectEntry1.getObjectEntryId(), jsonObject.getLong("id"));
+
+			_updateObjectEntry(objectEntry1.getObjectEntryId(), values);
+
+			objectEntryValues = _objectEntryLocalService.getValues(
+				objectEntry1.getObjectEntryId());
+
+			Assert.assertEquals(
+				TestPropsValues.getUserId(),
+				GetterUtil.getLong(
+					objectEntryValues.get(relationshipObjectField.getName())));
 		}
 		finally {
 			if (serviceRegistration != null) {

@@ -22,6 +22,7 @@ import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
+import com.liferay.portal.kernel.exception.NoSuchModelException;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
@@ -36,6 +37,7 @@ import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -159,6 +161,7 @@ public class ObjectRelationshipServiceTest {
 			ObjectRelationshipConstants.TYPE_MANY_TO_MANY);
 		_testAddObjectRelationshipMappingTableValues(
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY);
+		_testAddObjectRelationshipMappingTableValuesWithoutSystemObjectDefinitionManager();
 	}
 
 	@Test
@@ -369,6 +372,67 @@ public class ObjectRelationshipServiceTest {
 			objectRelationship.getObjectRelationshipId(),
 			objectEntry1.getObjectEntryId(), objectEntry2.getObjectEntryId(),
 			new ServiceContext());
+	}
+
+	@TestInfo("LPD-118692")
+	private void _testAddObjectRelationshipMappingTableValuesWithoutSystemObjectDefinitionManager()
+		throws Exception {
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition();
+
+		String name = ObjectDefinitionTestUtil.getRandomName();
+
+		ObjectDefinition systemObjectDefinition =
+			ObjectDefinitionTestUtil.addUnmodifiableSystemObjectDefinition(
+				null, TestPropsValues.getUserId(), name, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				name, null, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				ObjectDefinitionConstants.SCOPE_COMPANY, null, 1,
+				Collections.emptyList());
+
+		try {
+			ObjectRelationship objectRelationship =
+				_objectRelationshipLocalService.addObjectRelationship(
+					null, TestPropsValues.getUserId(),
+					objectDefinition.getObjectDefinitionId(),
+					systemObjectDefinition.getObjectDefinitionId(), 0,
+					ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null,
+					false,
+					LocalizedMapUtil.getLocalizedMap(
+						RandomTestUtil.randomString()),
+					StringUtil.randomId(), false,
+					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+
+			ObjectEntry objectEntry = _objectEntryLocalService.addObjectEntry(
+				0, TestPropsValues.getUserId(),
+				objectDefinition.getObjectDefinitionId(),
+				ObjectEntryFolderConstants.
+					PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
+				null, Collections.emptyMap(),
+				ServiceContextTestUtil.getServiceContext());
+
+			long primaryKey = RandomTestUtil.randomLong();
+
+			AssertUtils.assertFailure(
+				NoSuchModelException.class,
+				StringBundler.concat(
+					"No ", systemObjectDefinition.getShortName(),
+					" exists with the primary key ", primaryKey),
+				() ->
+					_objectRelationshipService.
+						addObjectRelationshipMappingTableValues(
+							objectRelationship.getObjectRelationshipId(),
+							objectEntry.getObjectEntryId(), primaryKey,
+							new ServiceContext()));
+		}
+		finally {
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				systemObjectDefinition);
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				objectDefinition);
+		}
 	}
 
 	private void _testDeleteObjectRelationship(User user) throws Exception {
