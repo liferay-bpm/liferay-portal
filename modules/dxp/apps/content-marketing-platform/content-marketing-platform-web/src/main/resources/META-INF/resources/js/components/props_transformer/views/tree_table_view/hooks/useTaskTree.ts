@@ -15,11 +15,14 @@ import {ITask, ITaskItemsActionsTask} from '../../../../../utils/types';
 
 export type TreeTask = ITask & {children?: TreeTask[]; id: number};
 
+/**
+ * Merges `update`, the task a row action returns (like after Assign to Me or
+ * Update Due Date), into `task`, the same task in the data set items. The row
+ * action gets `update` from the object entry API, which leaves out the nested
+ * fields of the search API, so the merged task keeps the parent, the project,
+ * and the subtasks of `task`.
+ */
 function applyTaskUpdate(task: ITask, update: ITaskItemsActionsTask): ITask {
-
-	// The object entry API returns the task without the nested fields of the
-	// search API, so keep the parent, the project and the subtasks.
-
 	return {
 		...task,
 		actions: update.actions ?? task.actions,
@@ -43,6 +46,26 @@ function getTaskIdsKey(tasks: ITask[]) {
 }
 
 /**
+ * Puts the subtasks right after their task, in place of the ones loaded
+ * before.
+ */
+function insertSubtasks(items: ITask[], taskId: number, subtasks: ITask[]) {
+	const otherItems = removeSubtasks(items, [taskId]);
+
+	const index = otherItems.findIndex((task) => task.embedded.id === taskId);
+
+	if (index === -1) {
+		return otherItems;
+	}
+
+	return [
+		...otherItems.slice(0, index + 1),
+		...subtasks,
+		...otherItems.slice(index + 1),
+	];
+}
+
+/**
  * Removes the subtasks of the given tasks, and the subtasks of those, which
  * follow their task in the items.
  */
@@ -63,33 +86,12 @@ function removeSubtasks(items: ITask[], taskIds: number[]) {
 }
 
 /**
- * Puts the subtasks right after their task, in place of the ones loaded
- * before.
+ * Converts `task` into a table row by adding `id`, the key Clay uses for
+ * each row.
  */
-function insertSubtasks(items: ITask[], taskId: number, subtasks: ITask[]) {
-	const otherItems = removeSubtasks(items, [taskId]);
-
-	const index = otherItems.findIndex((task) => task.embedded.id === taskId);
-
-	if (index === -1) {
-		return otherItems;
-	}
-
-	return [
-		...otherItems.slice(0, index + 1),
-		...subtasks,
-		...otherItems.slice(index + 1),
-	];
-}
-
 function toTreeTask(task: ITask): TreeTask {
-
-	// Rows loaded outside the data set keep their permissions under
-	// "embedded", so copy them where the renderers and actions read them.
-
 	return {
 		...task,
-		actions: task.actions ?? task.embedded.actions,
 		id: task.embedded.id,
 	};
 }
@@ -121,25 +123,20 @@ export default function useTaskTree({
 	const [expandedKeys, setExpandedKeys] = useState(new Set<Key>());
 
 	const dataSetRef = useRef({items, total});
-	const ownTaskIdsKeyRef = useRef<string | null>(null);
 
-	// The page the items end with. The data set reads lastPage only when the
-	// items are empty, which this hook never writes.
+	// This holds a key for the items setDataSetItems last set, like "1,2,5".
+	// The effect that reloads the subtasks of the expanded tasks compares it
+	// with the current items, so it skips those updates and runs only when the
+	// data set replaces the items itself, for example after a sort or a filter.
+
+	const lastSetTaskIdsKeyRef = useRef<string | null>(null);
+
+	// This tracks the page number of the previous page loaded, so loadMore
+	// requests the one after it. It also stores lastPage, the final page
+	// number, which updateDataSetItems switches to when a page comes back
+	// empty, for example after deleting every task on the final page.
 
 	const pageRef = useRef({lastPage: 1, page: 1});
-
-	const setDataSetItems = useCallback(
-		(newItems: ITask[], totalCount = dataSetRef.current.total) => {
-			ownTaskIdsKeyRef.current = getTaskIdsKey(newItems);
-
-			updateDataSetItems!({
-				...pageRef.current,
-				items: newItems,
-				totalCount,
-			});
-		},
-		[updateDataSetItems]
-	);
 
 	const fetchSubtasks = useCallback(
 		async (parentTaskId: number) => {
@@ -150,94 +147,24 @@ export default function useTaskTree({
 		[apiURL, sorts]
 	);
 
-	// Keep the data set state at hand for the writes that follow a request.
+	const setDataSetItems = useCallback(
+		(newItems: ITask[], totalCount = dataSetRef.current.total) => {
+			lastSetTaskIdsKeyRef.current = getTaskIdsKey(newItems);
 
-	useEffect(() => {
-		dataSetRef.current = {items, total};
-	}, [items, total]);
-
-	// The data set replaces the items on a reload, a sort or a filter, and this
-	// hook replaces them when it writes rows. Only the first case drops the
-	// subtasks of the expanded tasks, so load them again.
-
-	useEffect(() => {
-		if (getTaskIdsKey(items) === ownTaskIdsKeyRef.current) {
-			return;
-		}
-
-		ownTaskIdsKeyRef.current = null;
-		pageRef.current = {lastPage: 1, page: 1};
-
-		const taskIds = flat
-			? []
-			: items
-					.filter((task) => expandedKeys.has(task.embedded.id))
-					.map((task) => task.embedded.id);
-
-		if (!taskIds.length) {
-			return;
-		}
-
-		let ignore = false;
-
-		Promise.all(taskIds.map(fetchSubtasks)).then((subtasksList) => {
-			if (ignore) {
-				return;
-			}
-
-			setDataSetItems(
-				subtasksList.reduce<ITask[]>(
-					(newItems, subtasks, index) =>
-						subtasks
-							? insertSubtasks(newItems, taskIds[index], subtasks)
-							: newItems,
-					items
-				)
-			);
-		});
-
-		return () => {
-			ignore = true;
-		};
-	}, [expandedKeys, fetchSubtasks, flat, items, setDataSetItems]);
-
-	const treeTasks = useMemo(() => {
-		if (flat) {
-			return items.map(toTreeTask);
-		}
-
-		const subtasksByTaskId = new Map<number, ITask[]>();
-
-		items.forEach((task) => {
-			const parentTaskId = getParentTaskId(task);
-
-			if (parentTaskId) {
-				subtasksByTaskId.set(parentTaskId, [
-					...(subtasksByTaskId.get(parentTaskId) ?? []),
-					task,
-				]);
-			}
-		});
-
-		const buildTreeTasks = (tasks: ITask[]): TreeTask[] =>
-			tasks.map((task) => {
-				const subtasks = subtasksByTaskId.get(task.embedded.id);
-				const treeTask = toTreeTask(task);
-
-				return subtasks
-					? {...treeTask, children: buildTreeTasks(subtasks)}
-					: treeTask;
+			updateDataSetItems!({
+				...pageRef.current,
+				items: newItems,
+				totalCount,
 			});
+		},
+		[updateDataSetItems]
+	);
 
-		return buildTreeTasks(items.filter((task) => !getParentTaskId(task)));
-	}, [flat, items]);
-
-	const hasMore =
-		!!requestPage && !!updateDataSetItems && treeTasks.length < total;
-
-	// The next page goes after the rows so far, including the subtasks of the
-	// last expanded task.
-
+	/**
+	 * Loads the next page of top-level tasks and adds it to the end of the
+	 * data set items. Tasks already in the items are skipped. Returns the
+	 * tasks it added.
+	 */
 	const loadMore = useCallback(async () => {
 		const requestedItems = items;
 
@@ -320,6 +247,94 @@ export default function useTaskTree({
 			),
 		[setDataSetItems]
 	);
+
+	const treeTasks = useMemo(() => {
+		if (flat) {
+			return items.map(toTreeTask);
+		}
+
+		const subtasksByTaskId = new Map<number, ITask[]>();
+
+		items.forEach((task) => {
+			const parentTaskId = getParentTaskId(task);
+
+			if (parentTaskId) {
+				subtasksByTaskId.set(parentTaskId, [
+					...(subtasksByTaskId.get(parentTaskId) ?? []),
+					task,
+				]);
+			}
+		});
+
+		const buildTreeTasks = (tasks: ITask[]): TreeTask[] =>
+			tasks.map((task) => {
+				const subtasks = subtasksByTaskId.get(task.embedded.id);
+				const treeTask = toTreeTask(task);
+
+				return subtasks
+					? {...treeTask, children: buildTreeTasks(subtasks)}
+					: treeTask;
+			});
+
+		return buildTreeTasks(items.filter((task) => !getParentTaskId(task)));
+	}, [flat, items]);
+
+	const hasMore =
+		!!requestPage && !!updateDataSetItems && treeTasks.length < total;
+
+	// Copy the latest items and total into dataSetRef. Without it, a callback
+	// waiting on a request would use the items from when it started and drop
+	// rows added since, like the subtasks of another expanded task.
+
+	useEffect(() => {
+		dataSetRef.current = {items, total};
+	}, [items, total]);
+
+	// Reload the subtasks of the expanded tasks when the data set replaces the
+	// items, like after a reload, a sort, or a filter. Without it, the expanded
+	// tasks would show no subtasks, since the new items only have the first
+	// page of top-level tasks. Items set by setDataSetItems are skipped.
+
+	useEffect(() => {
+		if (getTaskIdsKey(items) === lastSetTaskIdsKeyRef.current) {
+			return;
+		}
+
+		lastSetTaskIdsKeyRef.current = null;
+		pageRef.current = {lastPage: 1, page: 1};
+
+		const taskIds = flat
+			? []
+			: items
+					.filter((task) => expandedKeys.has(task.embedded.id))
+					.map((task) => task.embedded.id);
+
+		if (!taskIds.length) {
+			return;
+		}
+
+		let ignore = false;
+
+		Promise.all(taskIds.map(fetchSubtasks)).then((subtasksList) => {
+			if (ignore) {
+				return;
+			}
+
+			setDataSetItems(
+				subtasksList.reduce<ITask[]>(
+					(newItems, subtasks, index) =>
+						subtasks
+							? insertSubtasks(newItems, taskIds[index], subtasks)
+							: newItems,
+					items
+				)
+			);
+		});
+
+		return () => {
+			ignore = true;
+		};
+	}, [expandedKeys, fetchSubtasks, flat, items, setDataSetItems]);
 
 	return {
 		expandedKeys,
