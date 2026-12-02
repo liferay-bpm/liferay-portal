@@ -292,6 +292,10 @@ public class RelatedObjectEntryResourceImpl
 					getSystemObjectDefinitionManager(
 						systemObjectDefinition.getName());
 
+			if (systemObjectDefinitionManager == null) {
+				continue;
+			}
+
 			JaxRsApplicationDescriptor jaxRsApplicationDescriptor =
 				systemObjectDefinitionManager.getJaxRsApplicationDescriptor();
 
