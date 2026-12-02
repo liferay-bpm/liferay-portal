@@ -6,9 +6,12 @@
 package com.liferay.object.web.internal.layout.display.page.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.info.item.ClassPKInfoItemIdentifier;
+import com.liferay.info.item.InfoItemReference;
 import com.liferay.layout.display.page.LayoutDisplayPageObjectProvider;
 import com.liferay.layout.display.page.LayoutDisplayPageProvider;
 import com.liferay.layout.display.page.LayoutDisplayPageProviderRegistry;
+import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.field.builder.TextObjectFieldBuilder;
 import com.liferay.object.field.util.ObjectFieldUtil;
@@ -33,6 +36,7 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -63,12 +67,14 @@ public class ObjectEntryLayoutDisplayPageObjectProviderTest {
 			new LiferayIntegrationTestRule(),
 			PermissionCheckerMethodTestRule.INSTANCE);
 
+	@FeatureFlag("LPD-116183")
 	@Test
 	public void testGetRelatedLayoutDisplayPageObjectProviders()
 		throws Exception {
 
 		_testGetRelatedLayoutDisplayPageObjectProvidersWithApprovedParentAndDraftChild();
 		_testGetRelatedLayoutDisplayPageObjectProvidersWithDraftObjectDefinitionTree();
+		_testGetRelatedLayoutDisplayPageObjectProvidersWithObjectEntryVersioning();
 	}
 
 	@Test
@@ -172,6 +178,22 @@ public class ObjectEntryLayoutDisplayPageObjectProviderTest {
 					parentObjectDefinition.getPKObjectFieldName(),
 				parentObjectEntry.getObjectEntryId()
 			).build());
+	}
+
+	private void _assertLayoutDisplayPageObjectProvider(
+		long expectedClassPK, String expectedTextObjectFieldValue,
+		LayoutDisplayPageObjectProvider<?> layoutDisplayPageObjectProvider) {
+
+		Assert.assertEquals(
+			expectedClassPK, layoutDisplayPageObjectProvider.getClassPK());
+
+		ObjectEntry objectEntry =
+			(ObjectEntry)layoutDisplayPageObjectProvider.getDisplayObject();
+
+		Map<String, Serializable> values = objectEntry.getValues();
+
+		Assert.assertEquals(
+			expectedTextObjectFieldValue, values.get("textObjectFieldName"));
 	}
 
 	private ObjectDefinition _enableObjectEntryDraft(
@@ -307,6 +329,132 @@ public class ObjectEntryLayoutDisplayPageObjectProviderTest {
 			new String[] {
 				parentObjectDefinition.getName(),
 				childObjectDefinition.getName()
+			},
+			_objectEntryLocalService, _objectRelationshipLocalService);
+	}
+
+	private void _testGetRelatedLayoutDisplayPageObjectProvidersWithObjectEntryVersioning()
+		throws Exception {
+
+		List<ObjectField> objectFields = Collections.singletonList(
+			new TextObjectFieldBuilder(
+			).labelMap(
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+			).name(
+				"textObjectFieldName"
+			).build());
+
+		ObjectDefinition objectDefinitionA =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				true, false, true, objectFields,
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+		ObjectDefinition objectDefinitionAA =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				true, false, true, objectFields,
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectRelationship objectRelationshipA_AA =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService, objectDefinitionA,
+				objectDefinitionAA,
+				ObjectRelationshipConstants.DELETION_TYPE_CASCADE,
+				"objectRelationship");
+
+		TreeTestUtil.bind(
+			_objectRelationshipLocalService,
+			Collections.singletonList(objectRelationshipA_AA));
+
+		ObjectEntry objectEntryA1 = ObjectEntryTestUtil.addObjectEntry(
+			0, objectDefinitionA.getObjectDefinitionId(),
+			Collections.emptyMap());
+
+		ObjectEntry objectEntryAA1 = ObjectEntryTestUtil.addObjectEntry(
+			0, objectDefinitionAA.getObjectDefinitionId(),
+			HashMapBuilder.<String, Serializable>put(
+				"r_objectRelationship_" +
+					objectDefinitionA.getPKObjectFieldName(),
+				objectEntryA1.getObjectEntryId()
+			).put(
+				"textObjectFieldName", "textObjectFieldValue1"
+			).build());
+		ObjectEntry objectEntryAA2 = ObjectEntryTestUtil.addObjectEntry(
+			0, objectDefinitionAA.getObjectDefinitionId(),
+			HashMapBuilder.<String, Serializable>put(
+				"r_objectRelationship_" +
+					objectDefinitionA.getPKObjectFieldName(),
+				objectEntryA1.getObjectEntryId()
+			).put(
+				"textObjectFieldName", "textObjectFieldValue1"
+			).build());
+
+		_objectEntryLocalService.updateObjectEntry(
+			objectEntryAA1.getUserId(), objectEntryAA1.getObjectEntryId(),
+			objectEntryAA1.getObjectEntryFolderId(),
+			HashMapBuilder.<String, Serializable>put(
+				"r_objectRelationship_" +
+					objectDefinitionA.getPKObjectFieldName(),
+				objectEntryA1.getObjectEntryId()
+			).put(
+				"textObjectFieldName", "textObjectFieldValue2"
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		_objectEntryLocalService.deleteObjectEntry(objectEntryAA2);
+
+		LayoutDisplayPageProvider<?> layoutDisplayPageProvider =
+			layoutDisplayPageProviderRegistry.
+				getLayoutDisplayPageProviderByClassName(
+					objectDefinitionA.getCompanyId(),
+					objectDefinitionA.getClassName());
+
+		LayoutDisplayPageObjectProvider<?> layoutDisplayPageObjectProvider =
+			layoutDisplayPageProvider.getLayoutDisplayPageObjectProvider(
+				new InfoItemReference(
+					objectDefinitionA.getClassName(),
+					new ClassPKInfoItemIdentifier(
+						objectEntryA1.getObjectEntryId(), "3")));
+
+		List<? extends LayoutDisplayPageObjectProvider<?>>
+			relatedLayoutDisplayPageObjectProviders =
+				layoutDisplayPageObjectProvider.
+					getRelatedLayoutDisplayPageObjectProviders(
+						objectRelationshipA_AA.getName());
+
+		_assertLayoutDisplayPageObjectProvider(
+			objectEntryAA1.getObjectEntryId(), "textObjectFieldValue1",
+			relatedLayoutDisplayPageObjectProviders.get(0));
+		_assertLayoutDisplayPageObjectProvider(
+			objectEntryAA2.getObjectEntryId(), "textObjectFieldValue1",
+			relatedLayoutDisplayPageObjectProviders.get(1));
+
+		Assert.assertEquals(
+			relatedLayoutDisplayPageObjectProviders.toString(), 2,
+			relatedLayoutDisplayPageObjectProviders.size());
+
+		layoutDisplayPageObjectProvider =
+			layoutDisplayPageProvider.getLayoutDisplayPageObjectProvider(
+				new InfoItemReference(
+					objectDefinitionA.getClassName(),
+					new ClassPKInfoItemIdentifier(
+						objectEntryA1.getObjectEntryId())));
+
+		relatedLayoutDisplayPageObjectProviders =
+			layoutDisplayPageObjectProvider.
+				getRelatedLayoutDisplayPageObjectProviders(
+					objectRelationshipA_AA.getName());
+
+		_assertLayoutDisplayPageObjectProvider(
+			objectEntryAA1.getObjectEntryId(), "textObjectFieldValue2",
+			relatedLayoutDisplayPageObjectProviders.get(0));
+
+		Assert.assertEquals(
+			relatedLayoutDisplayPageObjectProviders.toString(), 1,
+			relatedLayoutDisplayPageObjectProviders.size());
+
+		TreeTestUtil.deleteObjectDefinitionHierarchy(
+			_objectDefinitionLocalService,
+			new String[] {
+				objectDefinitionA.getName(), objectDefinitionAA.getName()
 			},
 			_objectEntryLocalService, _objectRelationshipLocalService);
 	}
