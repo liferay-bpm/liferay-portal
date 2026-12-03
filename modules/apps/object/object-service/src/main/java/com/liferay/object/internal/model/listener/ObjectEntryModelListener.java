@@ -785,9 +785,10 @@ public class ObjectEntryModelListener extends BaseModelListener<ObjectEntry> {
 			if (count > 0) {
 				PermissionChecker permissionChecker =
 					PermissionThreadLocal.getPermissionChecker();
-				User user = _userLocalService.getUser(userId);
 
 				try {
+					User user = _userLocalService.getUser(userId);
+
 					if (permissionChecker == null) {
 						PermissionThreadLocal.setPermissionChecker(
 							_permissionCheckerFactory.create(user));
