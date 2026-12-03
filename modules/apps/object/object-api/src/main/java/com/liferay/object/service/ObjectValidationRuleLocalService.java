@@ -361,4 +361,4 @@ public interface ObjectValidationRuleLocalService
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-901627379
+// LIFERAY-SERVICE-BUILDER-HASH:-224054592
