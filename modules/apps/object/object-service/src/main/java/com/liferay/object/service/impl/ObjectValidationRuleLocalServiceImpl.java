@@ -453,9 +453,10 @@ public class ObjectValidationRuleLocalServiceImpl
 
 		PermissionChecker permissionChecker =
 			PermissionThreadLocal.getPermissionChecker();
-		User user = _userLocalService.getUser(userId);
 
 		try {
+			User user = _userLocalService.getUser(userId);
+
 			if (permissionChecker == null) {
 				PermissionThreadLocal.setPermissionChecker(
 					_permissionCheckerFactory.create(user));
