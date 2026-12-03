@@ -16,6 +16,7 @@ import com.liferay.object.dynamic.data.mapping.expression.ObjectEntryDDMExpressi
 import com.liferay.object.entry.util.ObjectEntryThreadLocal;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.field.setting.util.ObjectFieldSettingUtil;
+import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectFieldSetting;
@@ -189,6 +190,18 @@ public class ObjectFieldUtil {
 			businessType, null, dbType, false, false, null, label, 0, name,
 			objectFieldSettings, ObjectFieldConstants.READ_ONLY_FALSE, null,
 			false, false);
+	}
+
+	public static Integer fetchPriority(
+		ObjectDefinition objectDefinition, ObjectField objectField) {
+
+		if (objectDefinition.isUnmodifiableSystemObject() ||
+			objectField.isMetadata()) {
+
+			return null;
+		}
+
+		return objectField.fetchPriority();
 	}
 
 	public static String getAttachmentDownloadURL(
