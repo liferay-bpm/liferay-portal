@@ -23,6 +23,7 @@ import com.liferay.object.exception.ObjectFieldLabelException;
 import com.liferay.object.exception.ObjectFieldListTypeDefinitionIdException;
 import com.liferay.object.exception.ObjectFieldLocalizedException;
 import com.liferay.object.exception.ObjectFieldNameException;
+import com.liferay.object.exception.ObjectFieldPriorityException;
 import com.liferay.object.exception.ObjectFieldReadOnlyConditionExpressionException;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.exception.ObjectFieldRelationshipTypeException;
@@ -2191,6 +2192,16 @@ public class ObjectFieldLocalServiceImpl
 		if (ObjectFieldUtil.isMetadata(name)) {
 			throw new ObjectFieldSystemException(
 				"Priority cannot be set for metadata object fields");
+		}
+
+		int maxMetadataPriority =
+			ObjectDefinitionPriorityUtil.getMaxMetadataPriority(
+				objectDefinition.getObjectDefinitionId(),
+				objectFieldPersistence);
+
+		if (priority <= maxMetadataPriority) {
+			throw new ObjectFieldPriorityException(
+				"Priority must be greater than " + maxMetadataPriority);
 		}
 	}
 

@@ -5,12 +5,14 @@
 
 package com.liferay.object.internal.definition.util;
 
+import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectFieldTable;
 import com.liferay.object.model.ObjectRelationshipTable;
 import com.liferay.object.service.persistence.ObjectFieldPersistence;
 import com.liferay.object.service.persistence.ObjectRelationshipPersistence;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
 import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 
 import java.util.List;
@@ -19,6 +21,33 @@ import java.util.List;
  * @author Mario Gomes
  */
 public class ObjectDefinitionPriorityUtil {
+
+	public static int getMaxMetadataPriority(
+		long objectDefinitionId,
+		ObjectFieldPersistence objectFieldPersistence) {
+
+		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
+			DSLQueryFactoryUtil.select(
+				DSLFunctionFactoryUtil.max(
+					ObjectFieldTable.INSTANCE.priority
+				).as(
+					"maxPriority"
+				)
+			).from(
+				ObjectFieldTable.INSTANCE
+			).where(
+				ObjectFieldTable.INSTANCE.objectDefinitionId.eq(
+					objectDefinitionId
+				).and(
+					ObjectFieldTable.INSTANCE.name.in(
+						JSONUtil.toStringArray(
+							ObjectFieldUtil.
+								getMetadataObjectFieldNamesJSONArray()))
+				)
+			));
+
+		return GetterUtil.getInteger(objectFieldPriorities.get(0));
+	}
 
 	public static int getNextPriority(
 		long objectDefinitionId, ObjectFieldPersistence objectFieldPersistence,

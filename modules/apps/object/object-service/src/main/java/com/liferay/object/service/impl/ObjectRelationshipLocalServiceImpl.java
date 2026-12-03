@@ -25,6 +25,7 @@ import com.liferay.object.exception.ObjectRelationshipDeletionTypeException;
 import com.liferay.object.exception.ObjectRelationshipEdgeException;
 import com.liferay.object.exception.ObjectRelationshipNameException;
 import com.liferay.object.exception.ObjectRelationshipParameterObjectFieldIdException;
+import com.liferay.object.exception.ObjectRelationshipPriorityException;
 import com.liferay.object.exception.ObjectRelationshipReverseException;
 import com.liferay.object.exception.ObjectRelationshipSystemException;
 import com.liferay.object.exception.ObjectRelationshipTypeException;
@@ -2406,6 +2407,16 @@ public class ObjectRelationshipLocalServiceImpl
 			throw new ObjectRelationshipSystemException(
 				"Priority cannot be set for object relationships of " +
 					"unmodifiable system object definitions");
+		}
+
+		int maxMetadataPriority =
+			ObjectDefinitionPriorityUtil.getMaxMetadataPriority(
+				objectDefinition1.getObjectDefinitionId(),
+				_objectFieldPersistence);
+
+		if (priority <= maxMetadataPriority) {
+			throw new ObjectRelationshipPriorityException(
+				"Priority must be greater than " + maxMetadataPriority);
 		}
 	}
 
