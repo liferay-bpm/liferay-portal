@@ -1602,7 +1602,9 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.getPriority(),
+						objectField.getName(),
+						ObjectFieldUtil.getPriority(
+							objectDefinition, objectField),
 						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
@@ -1619,7 +1621,9 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.getPriority(),
+						objectField.getName(),
+						ObjectFieldUtil.getPriority(
+							objectDefinition, objectField),
 						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
@@ -2983,7 +2987,8 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.getLabelMap(),
 						existingObjectField.isLocalized(),
 						existingObjectField.getName(),
-						objectField.getPriority(),
+						ObjectFieldUtil.getPriority(
+							objectDefinition, objectField),
 						existingObjectField.getReadOnly(),
 						existingObjectField.getReadOnlyConditionExpression(),
 						existingObjectField.isRequired(),
@@ -3028,7 +3033,8 @@ public class ObjectDefinitionLocalServiceImpl
 				objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 				objectField.getIndexedLanguageId(), objectField.getLabelMap(),
 				objectField.isLocalized(), objectField.getName(),
-				objectField.getPriority(), objectField.getReadOnly(),
+				ObjectFieldUtil.getPriority(objectDefinition, objectField),
+				objectField.getReadOnly(),
 				objectField.getReadOnlyConditionExpression(),
 				objectField.isRequired(), objectField.isState(),
 				objectField.isSystem(), objectField.getObjectFieldSettings());
