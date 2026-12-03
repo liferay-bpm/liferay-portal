@@ -3649,8 +3649,7 @@ public class CalendarBookingLocalServiceTest {
 		Assert.assertFalse(description.contains("<script"));
 		Assert.assertTrue(description.contains("sandbox=\"\""));
 		Assert.assertTrue(
-			description.contains(
-				"src=\"https://www.example.com/embed/abc"));
+			description.contains("src=\"https://www.example.com/embed/abc"));
 	}
 
 	private void _completeWorkflow(Group group) throws Exception {
@@ -3717,8 +3716,8 @@ public class CalendarBookingLocalServiceTest {
 
 	private static final String _CKEDITOR_5_VIDEO_HTML = StringBundler.concat(
 		"<figure class=\"media\"><div data-oembed-url=\"",
-		"https://www.example.com/watch?v=abc\"><div style=\"height: ",
-		"0; padding-bottom: 56.2493%; position: relative;\"><iframe ",
+		"https://www.example.com/watch?v=abc\"><div style=\"height: 0; ",
+		"padding-bottom: 56.2493%; position: relative;\"><iframe ",
 		"allow=\"autoplay; encrypted-media\" allowfullscreen=\"\" ",
 		"frameborder=\"0\" src=\"https://www.example.com/embed/abc\" ",
 		"style=\"height: 100%; left: 0; position: absolute; top: 0; width: ",
