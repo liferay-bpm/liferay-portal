@@ -6,6 +6,7 @@
 package com.liferay.notification.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.notification.constants.NotificationActionKeys;
 import com.liferay.notification.constants.NotificationConstants;
 import com.liferay.notification.constants.NotificationRecipientSettingConstants;
 import com.liferay.notification.constants.NotificationTemplateConstants;
@@ -23,11 +24,19 @@ import com.liferay.notification.test.util.NotificationTemplateUtil;
 import com.liferay.notification.util.NotificationRecipientSettingUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.service.RoleLocalService;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.Inject;
@@ -59,6 +68,7 @@ public class NotificationTemplateLocalServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-116155")
 	public void testAddNotificationTemplate() throws Exception {
 		User user = TestPropsValues.getUser();
 
@@ -181,6 +191,8 @@ public class NotificationTemplateLocalServiceTest {
 
 		_notificationTemplateLocalService.deleteNotificationTemplate(
 			notificationTemplate);
+
+		_testAddNotificationTemplateOwner();
 	}
 
 	@Test
@@ -223,6 +235,46 @@ public class NotificationTemplateLocalServiceTest {
 			notificationRecipientSetting.getValue(LocaleUtil.getDefault()));
 	}
 
+	private void _testAddNotificationTemplateOwner() throws Exception {
+		User user = UserTestUtil.addUser();
+
+		NotificationTemplate notificationTemplate =
+			_notificationTemplateLocalService.addNotificationTemplate(
+				_externalReferenceCode, user.getUserId(),
+				NotificationConstants.TYPE_EMAIL);
+
+		Assert.assertEquals(
+			_userLocalService.getGuestUserId(user.getCompanyId()),
+			notificationTemplate.getUserId());
+
+		_notificationTemplateLocalService.deleteNotificationTemplate(
+			notificationTemplate);
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		RoleTestUtil.addResourcePermission(
+			role, NotificationConstants.RESOURCE_NAME_NOTIFICATION_TEMPLATE,
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(role.getCompanyId()),
+			NotificationActionKeys.ADD_NOTIFICATION_TEMPLATE);
+
+		_userLocalService.addRoleUser(role.getRoleId(), user);
+
+		notificationTemplate =
+			_notificationTemplateLocalService.addNotificationTemplate(
+				_externalReferenceCode, user.getUserId(),
+				NotificationConstants.TYPE_EMAIL);
+
+		Assert.assertEquals(user.getUserId(), notificationTemplate.getUserId());
+
+		_notificationTemplateLocalService.deleteNotificationTemplate(
+			notificationTemplate);
+
+		_roleLocalService.deleteRole(role);
+
+		_userLocalService.deleteUser(user);
+	}
+
 	private String _externalReferenceCode;
 
 	@Inject
@@ -231,5 +283,11 @@ public class NotificationTemplateLocalServiceTest {
 
 	@Inject
 	private NotificationTemplateLocalService _notificationTemplateLocalService;
+
+	@Inject
+	private RoleLocalService _roleLocalService;
+
+	@Inject
+	private UserLocalService _userLocalService;
 
 }
