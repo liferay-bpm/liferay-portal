@@ -1031,6 +1031,11 @@ public class ObjectRelationshipLocalServiceImpl
 			objectRelationshipPersistence.findByPrimaryKey(
 				objectRelationshipId);
 
+		_validatePriority(
+			_objectDefinitionPersistence.findByPrimaryKey(
+				objectRelationship.getObjectDefinitionId1()),
+			objectRelationship, priority);
+
 		if (objectRelationship.isSystem() &&
 			!ObjectDefinitionUtil.isInvokerBundleAllowed()) {
 
@@ -1381,6 +1386,8 @@ public class ObjectRelationshipLocalServiceImpl
 		_validateType(
 			objectDefinition1, objectDefinition2, name, parameterObjectFieldId,
 			type);
+
+		_validatePriority(objectDefinition1, null, priority);
 
 		return _addObjectRelationship(
 			externalReferenceCode, user, objectDefinition1, objectDefinition2,
@@ -2380,6 +2387,25 @@ public class ObjectRelationshipLocalServiceImpl
 						" does not belong to a one to many relationship ",
 						"object field"));
 			}
+		}
+	}
+
+	private void _validatePriority(
+			ObjectDefinition objectDefinition1,
+			ObjectRelationship objectRelationship, Integer priority)
+		throws PortalException {
+
+		if ((priority == null) ||
+			((objectRelationship != null) &&
+			 (objectRelationship.getPriority() == priority))) {
+
+			return;
+		}
+
+		if (objectDefinition1.isUnmodifiableSystemObject()) {
+			throw new ObjectRelationshipSystemException(
+				"Priority cannot be set for object relationships of " +
+					"unmodifiable system object definitions");
 		}
 	}
 

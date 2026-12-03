@@ -288,6 +288,9 @@ public class ObjectFieldLocalServiceImpl
 			_objectDefinitionPersistence.findByPrimaryKey(
 				objectField.getObjectDefinitionId());
 
+		_validatePriority(
+			objectDefinition, existingObjectField, name, priority);
+
 		objectField.setExternalReferenceCode(externalReferenceCode);
 		objectField.setDescriptionMap(
 			_getDescriptionMap(descriptionMap, name, objectDefinition, true),
@@ -973,6 +976,7 @@ public class ObjectFieldLocalServiceImpl
 			businessType, dbType, indexed, indexedAsKeyword, indexedLanguageId);
 		_validateLabel(labelMap, null);
 		_validateName(0, objectDefinition, name, system);
+		_validatePriority(objectDefinition, null, name, priority);
 		validateReadOnlyAndReadOnlyConditionExpression(
 			businessType, readOnly, readOnlyConditionExpression, required);
 		validateRequired(
@@ -1701,6 +1705,8 @@ public class ObjectFieldLocalServiceImpl
 			businessType, objectDefinition.isApproved(), oldObjectField,
 			required);
 
+		_validatePriority(objectDefinition, oldObjectField, name, priority);
+
 		_validateReadOnly(oldObjectField, readOnly);
 
 		if (Validator.isNotNull(newObjectField.getRelationshipType())) {
@@ -2161,6 +2167,30 @@ public class ObjectFieldLocalServiceImpl
 					"Object field cannot be required because the " +
 						"relationship deletion type is disassociate"),
 				"required", true);
+		}
+	}
+
+	private void _validatePriority(
+			ObjectDefinition objectDefinition, ObjectField objectField,
+			String name, Integer priority)
+		throws PortalException {
+
+		if ((priority == null) ||
+			((objectField != null) &&
+			 (objectField.getPriority() == priority))) {
+
+			return;
+		}
+
+		if (objectDefinition.isUnmodifiableSystemObject()) {
+			throw new ObjectFieldSystemException(
+				"Priority cannot be set for object fields of unmodifiable " +
+					"system object definitions");
+		}
+
+		if (ObjectFieldUtil.isMetadata(name)) {
+			throw new ObjectFieldSystemException(
+				"Priority cannot be set for metadata object fields");
 		}
 	}
 
