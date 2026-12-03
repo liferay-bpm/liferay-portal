@@ -3650,7 +3650,7 @@ public class CalendarBookingLocalServiceTest {
 		Assert.assertTrue(description.contains("sandbox=\"\""));
 		Assert.assertTrue(
 			description.contains(
-				"src=\"https://www.youtube.com/embed/6LjQ7Z99N74"));
+				"src=\"https://www.example.com/embed/abc"));
 	}
 
 	private void _completeWorkflow(Group group) throws Exception {
@@ -3708,19 +3708,19 @@ public class CalendarBookingLocalServiceTest {
 
 	private static final String _CKEDITOR_4_VIDEO_HTML = StringBundler.concat(
 		"<div class=\"embed-responsive embed-responsive-16by9\" ",
-		"data-embed-id=\"https://www.youtube.com/embed/6LjQ7Z99N74?rel=0\" ",
+		"data-embed-id=\"https://www.example.com/embed/abc?rel=0\" ",
 		"data-styles=\"{&quot;width&quot;:&quot;81%&quot;}\" ",
 		"style=\"width:81%\"><iframe allow=\"autoplay; encrypted-media\" ",
 		"allowfullscreen=\"\" frameborder=\"0\" height=\"315\" ",
-		"src=\"https://www.youtube.com/embed/6LjQ7Z99N74?rel=0\" ",
+		"src=\"https://www.example.com/embed/abc?rel=0\" ",
 		"width=\"560\"></iframe></div><p>&nbsp;</p>");
 
 	private static final String _CKEDITOR_5_VIDEO_HTML = StringBundler.concat(
 		"<figure class=\"media\"><div data-oembed-url=\"",
-		"https://www.youtube.com/watch?v=6LjQ7Z99N74\"><div style=\"height: ",
+		"https://www.example.com/watch?v=abc\"><div style=\"height: ",
 		"0; padding-bottom: 56.2493%; position: relative;\"><iframe ",
 		"allow=\"autoplay; encrypted-media\" allowfullscreen=\"\" ",
-		"frameborder=\"0\" src=\"https://www.youtube.com/embed/6LjQ7Z99N74\" ",
+		"frameborder=\"0\" src=\"https://www.example.com/embed/abc\" ",
 		"style=\"height: 100%; left: 0; position: absolute; top: 0; width: ",
 		"100%;\"></iframe></div></div></figure>");
 
