@@ -1198,9 +1198,39 @@ public class ObjectDefinitionResourceImpl
 					contextUser
 				).build();
 
+			com.liferay.object.model.ObjectDefinition
+				serviceBuilderObjectDefinition =
+					_objectDefinitionLocalService.getObjectDefinition(
+						objectDefinitionId);
+
 			Set<String> updateReverseObjectRelationshipNames = new HashSet<>();
 
 			for (ObjectRelationship objectRelationship : objectRelationships) {
+				if (serviceBuilderObjectDefinition.
+						isUnmodifiableSystemObject()) {
+
+					objectRelationship.setPriority(() -> null);
+				}
+
+				ObjectField objectField = objectRelationship.getObjectField();
+
+				if (objectField != null) {
+					com.liferay.object.model.ObjectDefinition
+						serviceBuilderObjectDefinition2 =
+							_objectDefinitionLocalService.
+								fetchObjectDefinitionByExternalReferenceCode(
+									objectRelationship.
+										getObjectDefinitionExternalReferenceCode2(),
+									contextCompany.getCompanyId());
+
+					if ((serviceBuilderObjectDefinition2 != null) &&
+						serviceBuilderObjectDefinition2.
+							isUnmodifiableSystemObject()) {
+
+						objectField.setPriority(() -> null);
+					}
+				}
+
 				com.liferay.object.model.ObjectRelationship
 					serviceBuilderObjectRelationship =
 						_objectRelationshipLocalService.
