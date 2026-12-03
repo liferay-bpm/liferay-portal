@@ -19,6 +19,7 @@ import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -532,12 +533,16 @@ public class ObjectRelationshipResourceTest
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					true, "LPD-110248")) {
 
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition1.getObjectDefinitionId());
+
 			ObjectRelationship objectRelationship1 = _addObjectRelationship(
-				3000);
+				maxMetadataPriority + 4000);
 			ObjectRelationship objectRelationship2 = _addObjectRelationship(
-				2000);
+				maxMetadataPriority + 3000);
 			ObjectRelationship objectRelationship3 = _addObjectRelationship(
-				2000);
+				maxMetadataPriority + 3000);
 
 			Assert.assertArrayEquals(
 				new Long[] {
@@ -560,14 +565,28 @@ public class ObjectRelationshipResourceTest
 			ObjectRelationship randomObjectRelationship =
 				randomObjectRelationship();
 
-			randomObjectRelationship.setPriority(1000);
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition1.getObjectDefinitionId());
+
+			randomObjectRelationship.setPriority(maxMetadataPriority);
+
+			AssertUtils.assertFailure(
+				Problem.ProblemException.class,
+				"Priority must be greater than " + maxMetadataPriority,
+				() ->
+					testPostObjectDefinitionByExternalReferenceCodeObjectRelationship_addObjectRelationship(
+						randomObjectRelationship));
+
+			randomObjectRelationship.setPriority(maxMetadataPriority + 2000);
 
 			ObjectRelationship postObjectRelationship =
 				testPostObjectDefinitionByExternalReferenceCodeObjectRelationship_addObjectRelationship(
 					randomObjectRelationship);
 
 			Assert.assertEquals(
-				Integer.valueOf(1000), postObjectRelationship.getPriority());
+				Integer.valueOf(maxMetadataPriority + 2000),
+				postObjectRelationship.getPriority());
 		}
 	}
 
@@ -596,29 +615,65 @@ public class ObjectRelationshipResourceTest
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					true, "LPD-110248")) {
 
+			ObjectDefinition objectDefinition =
+				_objectDefinitionLocalService.fetchObjectDefinitionByClassName(
+					TestPropsValues.getCompanyId(), User.class.getName());
+
+			ObjectRelationship randomObjectRelationship =
+				randomObjectRelationship();
+
+			randomObjectRelationship.setPriority((Integer)null);
+
+			ObjectRelationship postObjectRelationship =
+				objectRelationshipResource.
+					postObjectDefinitionByExternalReferenceCodeObjectRelationship(
+						objectDefinition.getExternalReferenceCode(),
+						randomObjectRelationship);
+
+			postObjectRelationship.setPriority(
+				postObjectRelationship.getPriority() + 1000);
+
+			AssertUtils.assertFailure(
+				Problem.ProblemException.class,
+				"Priority cannot be set for object relationships of " +
+					"unmodifiable system object definitions",
+				() -> objectRelationshipResource.putObjectRelationship(
+					postObjectRelationship.getId(), postObjectRelationship));
+
+			int maxMetadataPriority1 =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition1.getObjectDefinitionId());
+
 			ObjectRelationship objectRelationship = _addObjectRelationship(
-				1000);
+				maxMetadataPriority1 + 2000);
 
 			Assert.assertEquals(
-				Integer.valueOf(1000), objectRelationship.getPriority());
+				Integer.valueOf(maxMetadataPriority1 + 2000),
+				objectRelationship.getPriority());
 
 			ObjectField objectField = objectRelationship.getObjectField();
 
-			objectField.setPriority(3000);
+			int maxMetadataPriority2 =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition2.getObjectDefinitionId());
 
-			objectRelationship.setPriority(2000);
+			objectField.setPriority(maxMetadataPriority2 + 4000);
+
+			objectRelationship.setPriority(maxMetadataPriority1 + 3000);
 
 			objectRelationship =
 				objectRelationshipResource.putObjectRelationship(
 					objectRelationship.getId(), objectRelationship);
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectRelationship.getPriority());
+				Integer.valueOf(maxMetadataPriority1 + 3000),
+				objectRelationship.getPriority());
 
 			objectField = objectRelationship.getObjectField();
 
 			Assert.assertEquals(
-				Integer.valueOf(3000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority2 + 4000),
+				objectField.getPriority());
 
 			objectField.setPriority((Integer)null);
 
@@ -629,12 +684,14 @@ public class ObjectRelationshipResourceTest
 					objectRelationship.getId(), objectRelationship);
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectRelationship.getPriority());
+				Integer.valueOf(maxMetadataPriority1 + 3000),
+				objectRelationship.getPriority());
 
 			objectField = objectRelationship.getObjectField();
 
 			Assert.assertEquals(
-				Integer.valueOf(3000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority2 + 4000),
+				objectField.getPriority());
 		}
 	}
 
