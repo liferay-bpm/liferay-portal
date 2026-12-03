@@ -10,12 +10,14 @@ import com.liferay.object.admin.rest.client.dto.v1_0.ObjectField;
 import com.liferay.object.admin.rest.client.dto.v1_0.ObjectFieldSetting;
 import com.liferay.object.admin.rest.client.pagination.Page;
 import com.liferay.object.admin.rest.client.pagination.Pagination;
+import com.liferay.object.admin.rest.client.problem.Problem;
 import com.liferay.object.admin.rest.resource.v1_0.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.FeatureFlagTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
@@ -405,6 +407,14 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 
 	@Override
 	@Test
+	public void testPostObjectDefinitionObjectField() throws Exception {
+		super.testPostObjectDefinitionObjectField();
+
+		_testPostObjectDefinitionObjectFieldWithPriority();
+	}
+
+	@Override
+	@Test
 	public void testPutObjectField() throws Exception {
 		super.testPutObjectField();
 
@@ -603,9 +613,16 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					true, "LPD-110248")) {
 
-			ObjectField objectField1 = _addObjectField(3000);
-			ObjectField objectField2 = _addObjectField(2000);
-			ObjectField objectField3 = _addObjectField(2000);
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			ObjectField objectField1 = _addObjectField(
+				maxMetadataPriority + 4000);
+			ObjectField objectField2 = _addObjectField(
+				maxMetadataPriority + 3000);
+			ObjectField objectField3 = _addObjectField(
+				maxMetadataPriority + 3000);
 
 			Assert.assertArrayEquals(
 				new Long[] {
@@ -636,7 +653,12 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					true, "LPD-110248")) {
 
-			ObjectField objectField = _addObjectField(1000);
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			ObjectField objectField = _addObjectField(
+				maxMetadataPriority + 2000);
 
 			objectField = objectFieldResource.patchObjectField(
 				objectField.getId(),
@@ -649,18 +671,59 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				});
 
 			Assert.assertEquals(
-				Integer.valueOf(1000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 2000),
+				objectField.getPriority());
 
 			objectField = objectFieldResource.patchObjectField(
 				objectField.getId(),
 				new ObjectField() {
 					{
-						priority = 2000;
+						priority = maxMetadataPriority + 3000;
 					}
 				});
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 3000),
+				objectField.getPriority());
+		}
+	}
+
+	private void _testPostObjectDefinitionObjectFieldWithPriority()
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					true, "LPD-110248")) {
+
+			ObjectField objectField = randomObjectField();
+
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			objectField.setPriority(maxMetadataPriority);
+
+			AssertUtils.assertFailure(
+				Problem.ProblemException.class,
+				"Priority must be greater than the highest metadata object " +
+					"field priority of " + maxMetadataPriority,
+				() -> objectFieldResource.postObjectDefinitionObjectField(
+					_objectDefinition.getObjectDefinitionId(), objectField));
+
+			ObjectField randomObjectField = randomObjectField();
+
+			randomObjectField.setPriority((Integer)null);
+
+			ObjectField postObjectField1 =
+				objectFieldResource.postObjectDefinitionObjectField(
+					_objectDefinition.getObjectDefinitionId(),
+					randomObjectField);
+
+			ObjectField postObjectField2 = _addObjectField(0);
+
+			Assert.assertEquals(
+				Integer.valueOf(postObjectField1.getPriority() + 1000),
+				postObjectField2.getPriority());
 		}
 	}
 
@@ -694,18 +757,25 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					true, "LPD-110248")) {
 
-			ObjectField objectField = _addObjectField(1000);
+			int maxMetadataPriority =
+				ObjectDefinitionTestUtil.getMaxMetadataPriority(
+					_objectDefinition.getObjectDefinitionId());
+
+			ObjectField objectField = _addObjectField(
+				maxMetadataPriority + 2000);
 
 			Assert.assertEquals(
-				Integer.valueOf(1000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 2000),
+				objectField.getPriority());
 
-			objectField.setPriority(2000);
+			objectField.setPriority(maxMetadataPriority + 3000);
 
 			objectField = objectFieldResource.putObjectField(
 				objectField.getId(), objectField);
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 3000),
+				objectField.getPriority());
 
 			objectField.setPriority((Integer)null);
 
@@ -713,7 +783,8 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				objectField.getId(), objectField);
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 3000),
+				objectField.getPriority());
 
 			objectField.setPriority(0);
 
@@ -721,7 +792,8 @@ public class ObjectFieldResourceTest extends BaseObjectFieldResourceTestCase {
 				objectField.getId(), objectField);
 
 			Assert.assertEquals(
-				Integer.valueOf(2000), objectField.getPriority());
+				Integer.valueOf(maxMetadataPriority + 3000),
+				objectField.getPriority());
 		}
 	}
 
