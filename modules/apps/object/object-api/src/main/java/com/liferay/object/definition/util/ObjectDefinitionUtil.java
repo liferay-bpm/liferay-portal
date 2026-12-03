@@ -8,6 +8,7 @@ package com.liferay.object.definition.util;
 import com.liferay.batch.engine.unit.BatchEngineUnitThreadLocal;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectPortletKeys;
+import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectFieldTable;
@@ -31,6 +32,7 @@ import com.liferay.portal.util.PortalInstances;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author Alejandro Tardín
@@ -56,6 +58,34 @@ public class ObjectDefinitionUtil {
 		}
 
 		return objectDefinition.getClassName();
+	}
+
+	public static int getMaxMetadataPriority(
+		long objectDefinitionId,
+		ObjectFieldPersistence objectFieldPersistence) {
+
+		Set<String> metadataObjectFieldNames =
+			ObjectFieldUtil.getMetadataObjectFieldNames();
+
+		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
+			DSLQueryFactoryUtil.select(
+				DSLFunctionFactoryUtil.max(
+					ObjectFieldTable.INSTANCE.priority
+				).as(
+					"maxPriority"
+				)
+			).from(
+				ObjectFieldTable.INSTANCE
+			).where(
+				ObjectFieldTable.INSTANCE.objectDefinitionId.eq(
+					objectDefinitionId
+				).and(
+					ObjectFieldTable.INSTANCE.name.in(
+						metadataObjectFieldNames.toArray(new String[0]))
+				)
+			));
+
+		return GetterUtil.getInteger(objectFieldPriorities.get(0));
 	}
 
 	public static String getModifiableSystemObjectDefinitionRESTContextPath(

@@ -842,6 +842,15 @@ public class ObjectFieldLocalServiceImpl
 			throw new ObjectFieldPriorityException(
 				"Priority is not allowed for metadata object fields");
 		}
+
+		int maxMetadataPriority = ObjectDefinitionUtil.getMaxMetadataPriority(
+			objectDefinition.getObjectDefinitionId(), objectFieldPersistence);
+
+		if (priority <= maxMetadataPriority) {
+			throw new ObjectFieldPriorityException(
+				"Priority must be greater than the highest metadata object " +
+					"field priority of " + maxMetadataPriority);
+		}
 	}
 
 	@Override
