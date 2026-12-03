@@ -1640,7 +1640,9 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.fetchPriority(),
+						objectField.getName(),
+						ObjectDefinitionUtil.fetchPriority(
+							objectDefinition, objectField),
 						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
@@ -1657,7 +1659,9 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.fetchPriority(),
+						objectField.getName(),
+						ObjectDefinitionUtil.fetchPriority(
+							objectDefinition, objectField),
 						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
@@ -3112,7 +3116,8 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.getLabelMap(),
 						existingObjectField.isLocalized(),
 						existingObjectField.getName(),
-						objectField.fetchPriority(),
+						ObjectDefinitionUtil.fetchPriority(
+							objectDefinition, objectField),
 						existingObjectField.getReadOnly(),
 						existingObjectField.getReadOnlyConditionExpression(),
 						existingObjectField.isRequired(),
@@ -3157,7 +3162,9 @@ public class ObjectDefinitionLocalServiceImpl
 				objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 				objectField.getIndexedLanguageId(), objectField.getLabelMap(),
 				objectField.isLocalized(), objectField.getName(),
-				objectField.fetchPriority(), objectField.getReadOnly(),
+				ObjectDefinitionUtil.fetchPriority(
+					objectDefinition, objectField),
+				objectField.getReadOnly(),
 				objectField.getReadOnlyConditionExpression(),
 				objectField.isRequired(), objectField.isState(),
 				objectField.isSystem(), objectField.getObjectFieldSettings());

@@ -23,6 +23,7 @@ import com.liferay.object.exception.ObjectFieldLabelException;
 import com.liferay.object.exception.ObjectFieldListTypeDefinitionIdException;
 import com.liferay.object.exception.ObjectFieldLocalizedException;
 import com.liferay.object.exception.ObjectFieldNameException;
+import com.liferay.object.exception.ObjectFieldPriorityException;
 import com.liferay.object.exception.ObjectFieldReadOnlyConditionExpressionException;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.exception.ObjectFieldRelationshipTypeException;
@@ -286,6 +287,8 @@ public class ObjectFieldLocalServiceImpl
 		ObjectDefinition objectDefinition =
 			_objectDefinitionPersistence.findByPrimaryKey(
 				objectField.getObjectDefinitionId());
+
+		validatePriority(name, objectDefinition, existingObjectField, priority);
 
 		objectField.setExternalReferenceCode(externalReferenceCode);
 		objectField.setDescriptionMap(
@@ -821,6 +824,24 @@ public class ObjectFieldLocalServiceImpl
 			String name, ObjectDefinition objectDefinition,
 			ObjectField objectField, Integer priority)
 		throws PortalException {
+
+		if ((priority == null) ||
+			((objectField != null) &&
+			 (objectField.getPriority() == priority))) {
+
+			return;
+		}
+
+		if (objectDefinition.isUnmodifiableSystemObject()) {
+			throw new ObjectFieldPriorityException(
+				"Priority is not allowed for object fields of unmodifiable " +
+					"system object definitions");
+		}
+
+		if (ObjectFieldUtil.isMetadata(name)) {
+			throw new ObjectFieldPriorityException(
+				"Priority is not allowed for metadata object fields");
+		}
 	}
 
 	@Override
@@ -979,6 +1000,7 @@ public class ObjectFieldLocalServiceImpl
 			businessType, dbType, indexed, indexedAsKeyword, indexedLanguageId);
 		_validateLabel(labelMap, null);
 		_validateName(0, objectDefinition, name, system);
+		validatePriority(name, objectDefinition, null, priority);
 		validateReadOnlyAndReadOnlyConditionExpression(
 			businessType, readOnly, readOnlyConditionExpression, required);
 		validateRequired(
@@ -1702,6 +1724,8 @@ public class ObjectFieldLocalServiceImpl
 		validateRequired(
 			businessType, objectDefinition.isApproved(), oldObjectField,
 			required);
+
+		validatePriority(name, objectDefinition, oldObjectField, priority);
 
 		_validateReadOnly(oldObjectField, readOnly);
 

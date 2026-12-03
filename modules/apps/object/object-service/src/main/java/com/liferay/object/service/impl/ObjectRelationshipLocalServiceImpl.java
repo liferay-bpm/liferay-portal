@@ -25,6 +25,7 @@ import com.liferay.object.exception.ObjectRelationshipDeletionTypeException;
 import com.liferay.object.exception.ObjectRelationshipEdgeException;
 import com.liferay.object.exception.ObjectRelationshipNameException;
 import com.liferay.object.exception.ObjectRelationshipParameterObjectFieldIdException;
+import com.liferay.object.exception.ObjectRelationshipPriorityException;
 import com.liferay.object.exception.ObjectRelationshipReverseException;
 import com.liferay.object.exception.ObjectRelationshipSystemException;
 import com.liferay.object.exception.ObjectRelationshipTypeException;
@@ -1030,6 +1031,11 @@ public class ObjectRelationshipLocalServiceImpl
 			objectRelationshipPersistence.findByPrimaryKey(
 				objectRelationshipId);
 
+		_validatePriority(
+			_objectDefinitionPersistence.findByPrimaryKey(
+				objectRelationship.getObjectDefinitionId1()),
+			objectRelationship, priority);
+
 		if (objectRelationship.isSystem() &&
 			!ObjectDefinitionUtil.isInvokerBundleAllowed()) {
 
@@ -1121,7 +1127,11 @@ public class ObjectRelationshipLocalServiceImpl
 					existingObjectField.getIndexedLanguageId(),
 					objectField.getLabelMap(),
 					existingObjectField.isLocalized(),
-					existingObjectField.getName(), objectField.fetchPriority(),
+					existingObjectField.getName(),
+					ObjectDefinitionUtil.fetchPriority(
+						_objectDefinitionPersistence.findByPrimaryKey(
+							existingObjectField.getObjectDefinitionId()),
+						objectField),
 					objectField.getReadOnly(),
 					objectField.getReadOnlyConditionExpression(),
 					objectField.isRequired(), existingObjectField.isState(),
@@ -1381,6 +1391,8 @@ public class ObjectRelationshipLocalServiceImpl
 			objectDefinition1, objectDefinition2, name, parameterObjectFieldId,
 			type);
 
+		_validatePriority(objectDefinition1, null, priority);
+
 		return _addObjectRelationship(
 			externalReferenceCode, user, objectDefinition1, objectDefinition2,
 			parameterObjectFieldId, deletionType, descriptionMap, edge,
@@ -1457,7 +1469,9 @@ public class ObjectRelationshipLocalServiceImpl
 					objectField.getExternalReferenceCode(), user,
 					objectDefinition1, objectDefinition2, objectField.getName(),
 					objectFieldDescriptionMap, objectFieldLabelMap, name,
-					objectField.fetchPriority(), objectField.getReadOnly(),
+					ObjectDefinitionUtil.fetchPriority(
+						objectDefinition2, objectField),
+					objectField.getReadOnly(),
 					objectField.getReadOnlyConditionExpression(), type,
 					objectField.isRequired(), system);
 			}
@@ -2375,6 +2389,25 @@ public class ObjectRelationshipLocalServiceImpl
 						" does not belong to a one to many relationship ",
 						"object field"));
 			}
+		}
+	}
+
+	private void _validatePriority(
+			ObjectDefinition objectDefinition1,
+			ObjectRelationship objectRelationship, Integer priority)
+		throws PortalException {
+
+		if ((priority == null) ||
+			((objectRelationship != null) &&
+			 (objectRelationship.getPriority() == priority))) {
+
+			return;
+		}
+
+		if (objectDefinition1.isUnmodifiableSystemObject()) {
+			throw new ObjectRelationshipPriorityException(
+				"Priority is not allowed for object relationships of " +
+					"unmodifiable system object definitions");
 		}
 	}
 

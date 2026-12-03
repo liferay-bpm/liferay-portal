@@ -9,6 +9,7 @@ import com.liferay.batch.engine.unit.BatchEngineUnitThreadLocal;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectPortletKeys;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectField;
 import com.liferay.object.model.ObjectFieldTable;
 import com.liferay.object.model.ObjectRelationshipTable;
 import com.liferay.object.modifiable.system.ModifiableSystemObjectDefinition;
@@ -35,6 +36,18 @@ import java.util.Map;
  * @author Alejandro Tardín
  */
 public class ObjectDefinitionUtil {
+
+	public static Integer fetchPriority(
+		ObjectDefinition objectDefinition, ObjectField objectField) {
+
+		if (objectDefinition.isUnmodifiableSystemObject() ||
+			objectField.isMetadata()) {
+
+			return null;
+		}
+
+		return objectField.fetchPriority();
+	}
 
 	public static String getItemClassName(ObjectDefinition objectDefinition) {
 		if (objectDefinition.isSystem()) {
