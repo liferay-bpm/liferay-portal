@@ -2380,6 +2380,15 @@ public class ObjectRelationshipLocalServiceImpl
 				"Priority is not allowed for object relationships of " +
 					"unmodifiable system object definitions");
 		}
+
+		int maxMetadataPriority = ObjectFieldUtil.getMaxMetadataPriority(
+			objectDefinition1.getObjectDefinitionId());
+
+		if (priority <= maxMetadataPriority) {
+			throw new ObjectRelationshipPriorityException(
+				"Priority must be greater than the highest metadata object " +
+					"field priority of " + maxMetadataPriority);
+		}
 	}
 
 	private void _validateRelationshipName(String dbColumnName, String name)
