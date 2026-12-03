@@ -1198,9 +1198,20 @@ public class ObjectDefinitionResourceImpl
 					contextUser
 				).build();
 
+			com.liferay.object.model.ObjectDefinition
+				serviceBuilderObjectDefinition =
+					_objectDefinitionLocalService.getObjectDefinition(
+						objectDefinitionId);
+
 			Set<String> updateReverseObjectRelationshipNames = new HashSet<>();
 
 			for (ObjectRelationship objectRelationship : objectRelationships) {
+				if (serviceBuilderObjectDefinition.
+						isUnmodifiableSystemObject()) {
+
+					objectRelationship.setPriority(() -> null);
+				}
+
 				com.liferay.object.model.ObjectRelationship
 					serviceBuilderObjectRelationship =
 						_objectRelationshipLocalService.
