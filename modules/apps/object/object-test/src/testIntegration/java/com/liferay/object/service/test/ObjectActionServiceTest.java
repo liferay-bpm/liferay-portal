@@ -5,17 +5,28 @@
 
 package com.liferay.object.service.test;
 
+import com.liferay.account.constants.AccountConstants;
+import com.liferay.account.model.AccountEntry;
+import com.liferay.account.model.AccountRole;
+import com.liferay.account.service.AccountEntryLocalService;
+import com.liferay.account.service.AccountEntryUserRelLocalService;
+import com.liferay.account.service.AccountRoleLocalService;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.object.constants.ObjectActionExecutorConstants;
+import com.liferay.object.constants.ObjectActionKeys;
 import com.liferay.object.constants.ObjectActionTriggerConstants;
 import com.liferay.object.model.ObjectAction;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.service.ObjectActionLocalService;
 import com.liferay.object.service.ObjectActionService;
 import com.liferay.object.service.ObjectDefinitionLocalService;
+import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
+import com.liferay.object.test.util.ObjectRelationshipTestUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.RoleConstants;
@@ -26,6 +37,7 @@ import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
@@ -33,10 +45,12 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.kernel.util.UnicodePropertiesBuilder;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.security.script.management.test.util.ScriptManagementConfigurationTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
@@ -103,18 +117,135 @@ public class ObjectActionServiceTest {
 
 		_testAddObjectAction(_user);
 
-		// Webhook local network access permissions
+		// Object entry target permissions
 
 		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
 
-		RoleTestUtil.addResourcePermission(
-			role, ObjectDefinition.class.getName(),
-			ResourceConstants.SCOPE_COMPANY,
-			String.valueOf(TestPropsValues.getCompanyId()), ActionKeys.UPDATE);
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), ObjectDefinition.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_objectDefinition.getObjectDefinitionId()),
+			role.getRoleId(), new String[] {ActionKeys.UPDATE});
 
 		User user = _addUser(role);
 
 		_setUser(user);
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustBeCompanyAdmin.class,
+			StringBundler.concat(
+				"User ", user.getUserId(), " must be the company ",
+				"administrator to perform the action"),
+			() -> _addObjectEntryObjectAction(
+				_objectDefinitionLocalService.fetchSystemObjectDefinition(
+					TestPropsValues.getCompanyId(), "User")));
+
+		ObjectDefinition draftObjectDefinition =
+			ObjectDefinitionTestUtil.addCustomObjectDefinition();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", user.getUserId(), " must have UPDATE permission for ",
+				ObjectDefinition.class.getName(), StringPool.SPACE,
+				draftObjectDefinition.getObjectDefinitionId()),
+			() -> _addObjectEntryObjectAction(draftObjectDefinition));
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			TestPropsValues.getCompanyId(), ObjectDefinition.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(draftObjectDefinition.getObjectDefinitionId()),
+			role.getRoleId(), new String[] {ActionKeys.UPDATE});
+
+		_setUser(user);
+
+		_objectActionLocalService.deleteObjectAction(
+			_addObjectEntryObjectAction(draftObjectDefinition));
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", user.getUserId(),
+				" must have ADD_OBJECT_ENTRY permission for ",
+				objectDefinition.getResourceName(), StringPool.SPACE),
+			() -> _addObjectEntryObjectAction(objectDefinition));
+
+		RoleTestUtil.addResourcePermission(
+			role, objectDefinition.getResourceName(),
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()),
+			ObjectActionKeys.ADD_OBJECT_ENTRY);
+
+		_setUser(user);
+
+		_objectActionLocalService.deleteObjectAction(
+			_addObjectEntryObjectAction(objectDefinition));
+
+		AccountEntry accountEntry = _accountEntryLocalService.addAccountEntry(
+			StringPool.BLANK, TestPropsValues.getUserId(),
+			AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT,
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
+			null, null, RandomTestUtil.randomString(),
+			AccountConstants.ACCOUNT_ENTRY_TYPE_BUSINESS,
+			WorkflowConstants.STATUS_APPROVED,
+			ServiceContextTestUtil.getServiceContext());
+
+		_accountEntryUserRelLocalService.addAccountEntryUserRel(
+			accountEntry.getAccountEntryId(), user.getUserId());
+
+		ObjectDefinition accountEntryRestrictedObjectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition();
+
+		_objectDefinitionLocalService.enableAccountEntryRestricted(
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService,
+				_objectDefinitionLocalService.fetchSystemObjectDefinition(
+					TestPropsValues.getCompanyId(), "AccountEntry"),
+				accountEntryRestrictedObjectDefinition));
+
+		AccountRole accountRole = _accountRoleLocalService.addAccountRole(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			accountEntry.getAccountEntryId(), RandomTestUtil.randomString(),
+			null, null);
+
+		RoleTestUtil.addResourcePermission(
+			accountRole.getRole(),
+			accountEntryRestrictedObjectDefinition.getResourceName(),
+			ResourceConstants.SCOPE_GROUP_TEMPLATE, "0",
+			ObjectActionKeys.ADD_OBJECT_ENTRY);
+
+		_accountRoleLocalService.associateUser(
+			accountEntry.getAccountEntryId(), accountRole.getAccountRoleId(),
+			user.getUserId());
+
+		_setUser(user);
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", user.getUserId(),
+				" must have ADD_OBJECT_ENTRY permission for ",
+				accountEntryRestrictedObjectDefinition.getResourceName(),
+				StringPool.SPACE),
+			() -> _addObjectEntryObjectAction(
+				accountEntryRestrictedObjectDefinition));
+
+		RoleTestUtil.addResourcePermission(
+			role, accountEntryRestrictedObjectDefinition.getResourceName(),
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()),
+			ObjectActionKeys.ADD_OBJECT_ENTRY);
+
+		_setUser(user);
+
+		_objectActionLocalService.deleteObjectAction(
+			_addObjectEntryObjectAction(
+				accountEntryRestrictedObjectDefinition));
+
+		// Webhook local network access permissions
 
 		AssertUtils.assertFailure(
 			PrincipalException.MustBeCompanyAdmin.class,
@@ -172,6 +303,14 @@ public class ObjectActionServiceTest {
 			parametersUnicodeProperties.get("urlLocalNetworkAccessEnabled"));
 
 		_objectActionLocalService.deleteObjectAction(objectAction);
+
+		_accountEntryLocalService.deleteAccountEntry(accountEntry);
+
+		_objectDefinitionLocalService.deleteObjectDefinition(
+			accountEntryRestrictedObjectDefinition);
+		_objectDefinitionLocalService.deleteObjectDefinition(
+			draftObjectDefinition);
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
 
 		_userLocalService.deleteUser(user);
 
@@ -255,7 +394,7 @@ public class ObjectActionServiceTest {
 			).build(),
 			false);
 
-		ObjectAction objectAction2 = _updateWebhookObjectAction(
+		ObjectAction objectAction2 = _updateObjectAction(
 			objectAction1, ObjectActionExecutorConstants.KEY_WEBHOOK,
 			UnicodePropertiesBuilder.put(
 				"url", "https://onafteradd.com"
@@ -309,7 +448,7 @@ public class ObjectActionServiceTest {
 			StringBundler.concat(
 				"User ", user.getUserId(), " must be the company ",
 				"administrator to perform the action"),
-			() -> _updateWebhookObjectAction(
+			() -> _updateObjectAction(
 				objectAction3, ObjectActionExecutorConstants.KEY_WEBHOOK,
 				UnicodePropertiesBuilder.put(
 					"url", "https://standalone.com"
@@ -322,7 +461,7 @@ public class ObjectActionServiceTest {
 			StringBundler.concat(
 				"User ", user.getUserId(), " must be the company ",
 				"administrator to perform the action"),
-			() -> _updateWebhookObjectAction(
+			() -> _updateObjectAction(
 				objectAction3, ObjectActionExecutorConstants.KEY_WEBHOOK,
 				UnicodePropertiesBuilder.put(
 					"url", "https://standalone.com"
@@ -337,7 +476,7 @@ public class ObjectActionServiceTest {
 			StringBundler.concat(
 				"User ", user.getUserId(), " must be the company ",
 				"administrator to perform the action"),
-			() -> _updateWebhookObjectAction(
+			() -> _updateObjectAction(
 				objectAction3, ObjectActionExecutorConstants.KEY_WEBHOOK,
 				UnicodePropertiesBuilder.put(
 					"url", "https://onafteradd.com"
@@ -345,7 +484,7 @@ public class ObjectActionServiceTest {
 
 		// Update other fields as a regular user
 
-		ObjectAction objectAction4 = _updateWebhookObjectAction(
+		ObjectAction objectAction4 = _updateObjectAction(
 			objectAction3, ObjectActionExecutorConstants.KEY_WEBHOOK,
 			UnicodePropertiesBuilder.put(
 				"secret", RandomTestUtil.randomString()
@@ -368,7 +507,7 @@ public class ObjectActionServiceTest {
 		try (Closeable closeable =
 				ScriptManagementConfigurationTestUtil.saveWithCloseable(true)) {
 
-			ObjectAction objectAction5 = _updateWebhookObjectAction(
+			ObjectAction objectAction5 = _updateObjectAction(
 				objectAction4, ObjectActionExecutorConstants.KEY_GROOVY,
 				UnicodePropertiesBuilder.put(
 					"script", "println 'onAfterAdd'"
@@ -382,6 +521,25 @@ public class ObjectActionServiceTest {
 			Assert.assertFalse(
 				parametersUnicodeProperties.containsKey(
 					"urlLocalNetworkAccessEnabled"));
+
+			ObjectDefinition userObjectDefinition =
+				_objectDefinitionLocalService.fetchSystemObjectDefinition(
+					TestPropsValues.getCompanyId(), "User");
+
+			AssertUtils.assertFailure(
+				PrincipalException.MustBeCompanyAdmin.class,
+				StringBundler.concat(
+					"User ", user.getUserId(), " must be the company ",
+					"administrator to perform the action"),
+				() -> _updateObjectAction(
+					objectAction5,
+					ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+					UnicodePropertiesBuilder.put(
+						"objectDefinitionExternalReferenceCode",
+						userObjectDefinition.getExternalReferenceCode()
+					).put(
+						"predefinedValues", _getPredefinedValuesJSON()
+					).build()));
 
 			_objectActionLocalService.deleteObjectAction(objectAction5);
 		}
@@ -402,7 +560,7 @@ public class ObjectActionServiceTest {
 			).build(),
 			false);
 
-		ObjectAction objectAction7 = _updateWebhookObjectAction(
+		ObjectAction objectAction7 = _updateObjectAction(
 			objectAction6, ObjectActionExecutorConstants.KEY_WEBHOOK,
 			UnicodePropertiesBuilder.put(
 				"url", "https://onafteradd.com"
@@ -415,6 +573,133 @@ public class ObjectActionServiceTest {
 			"https://onafteradd.com", parametersUnicodeProperties.get("url"));
 
 		_objectActionLocalService.deleteObjectAction(objectAction7);
+
+		// Update without changing the object entry target as a regular user
+
+		String predefinedValuesJSON = _getPredefinedValuesJSON();
+		ObjectDefinition userObjectDefinition =
+			_objectDefinitionLocalService.fetchSystemObjectDefinition(
+				TestPropsValues.getCompanyId(), "User");
+
+		ObjectAction objectAction8 = _objectActionLocalService.addObjectAction(
+			RandomTestUtil.randomString(), TestPropsValues.getUserId(),
+			_objectDefinition.getObjectDefinitionId(), true, StringPool.BLANK,
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			RandomTestUtil.randomString(),
+			ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+			ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
+			UnicodePropertiesBuilder.put(
+				"objectDefinitionId",
+				String.valueOf(userObjectDefinition.getObjectDefinitionId())
+			).put(
+				"predefinedValues", predefinedValuesJSON
+			).build(),
+			false);
+
+		ObjectAction objectAction9 = _updateObjectAction(
+			objectAction8, ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+			UnicodePropertiesBuilder.put(
+				"objectDefinitionExternalReferenceCode",
+				userObjectDefinition.getExternalReferenceCode()
+			).put(
+				"objectDefinitionId",
+				String.valueOf(userObjectDefinition.getObjectDefinitionId())
+			).put(
+				"predefinedValues", predefinedValuesJSON
+			).build());
+
+		parametersUnicodeProperties =
+			objectAction9.getParametersUnicodeProperties();
+
+		Assert.assertEquals(
+			String.valueOf(userObjectDefinition.getObjectDefinitionId()),
+			parametersUnicodeProperties.get("objectDefinitionId"));
+
+		// Update only the action executor as a regular user
+
+		ObjectAction objectAction10 = _updateObjectAction(
+			objectAction9,
+			ObjectActionExecutorConstants.KEY_UPDATE_OBJECT_ENTRY,
+			UnicodePropertiesBuilder.put(
+				"objectDefinitionId",
+				String.valueOf(userObjectDefinition.getObjectDefinitionId())
+			).put(
+				"predefinedValues", predefinedValuesJSON
+			).build());
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustBeCompanyAdmin.class,
+			StringBundler.concat(
+				"User ", user.getUserId(), " must be the company ",
+				"administrator to perform the action"),
+			() -> _updateObjectAction(
+				objectAction10,
+				ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+				UnicodePropertiesBuilder.put(
+					"objectDefinitionId",
+					String.valueOf(userObjectDefinition.getObjectDefinitionId())
+				).put(
+					"predefinedValues", predefinedValuesJSON
+				).build()));
+
+		// Update the object entry target as a regular user
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", user.getUserId(),
+				" must have ADD_OBJECT_ENTRY permission for ",
+				objectDefinition.getResourceName(), StringPool.SPACE),
+			() -> _updateObjectAction(
+				objectAction10,
+				ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+				UnicodePropertiesBuilder.put(
+					"objectDefinitionId",
+					String.valueOf(objectDefinition.getObjectDefinitionId())
+				).put(
+					"predefinedValues", "[]"
+				).build()));
+
+		RoleTestUtil.addResourcePermission(
+			role, objectDefinition.getResourceName(),
+			ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()),
+			ObjectActionKeys.ADD_OBJECT_ENTRY);
+
+		_setUser(user);
+
+		ObjectAction objectAction11 = _updateObjectAction(
+			objectAction10, ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+			UnicodePropertiesBuilder.put(
+				"objectDefinitionId",
+				String.valueOf(objectDefinition.getObjectDefinitionId())
+			).put(
+				"predefinedValues", "[]"
+			).build());
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustBeCompanyAdmin.class,
+			StringBundler.concat(
+				"User ", user.getUserId(), " must be the company ",
+				"administrator to perform the action"),
+			() -> _updateObjectAction(
+				objectAction11,
+				ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+				UnicodePropertiesBuilder.put(
+					"objectDefinitionId",
+					String.valueOf(userObjectDefinition.getObjectDefinitionId())
+				).put(
+					"predefinedValues", predefinedValuesJSON
+				).build()));
+
+		_objectActionLocalService.deleteObjectAction(objectAction11);
+
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
 
 		_userLocalService.deleteUser(user);
 
@@ -433,6 +718,28 @@ public class ObjectActionServiceTest {
 			ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
 			UnicodePropertiesBuilder.put(
 				"url", RandomTestUtil.randomString()
+			).build(),
+			false);
+	}
+
+	private ObjectAction _addObjectEntryObjectAction(
+			ObjectDefinition objectDefinition)
+		throws Exception {
+
+		return _objectActionService.addObjectAction(
+			RandomTestUtil.randomString(),
+			_objectDefinition.getObjectDefinitionId(), true, StringPool.BLANK,
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+			RandomTestUtil.randomString(),
+			ObjectActionExecutorConstants.KEY_ADD_OBJECT_ENTRY,
+			ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
+			UnicodePropertiesBuilder.put(
+				"objectDefinitionId",
+				String.valueOf(objectDefinition.getObjectDefinitionId())
+			).put(
+				"predefinedValues", _getPredefinedValuesJSON()
 			).build(),
 			false);
 	}
@@ -459,6 +766,25 @@ public class ObjectActionServiceTest {
 			ObjectActionExecutorConstants.KEY_WEBHOOK,
 			ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
 			parametersUnicodeProperties, false);
+	}
+
+	private JSONObject _getPredefinedValueJSONObject(String name) {
+		return JSONUtil.put(
+			"inputAsValue", true
+		).put(
+			"name", name
+		).put(
+			"value", RandomTestUtil.randomString()
+		);
+	}
+
+	private String _getPredefinedValuesJSON() {
+		return JSONUtil.putAll(
+			_getPredefinedValueJSONObject("alternateName"),
+			_getPredefinedValueJSONObject("emailAddress"),
+			_getPredefinedValueJSONObject("familyName"),
+			_getPredefinedValueJSONObject("givenName")
+		).toString();
 	}
 
 	private void _setUser(User user) {
@@ -563,7 +889,7 @@ public class ObjectActionServiceTest {
 		}
 	}
 
-	private ObjectAction _updateWebhookObjectAction(
+	private ObjectAction _updateObjectAction(
 			ObjectAction objectAction, String objectActionExecutorKey,
 			UnicodeProperties parametersUnicodeProperties)
 		throws Exception {
@@ -579,6 +905,15 @@ public class ObjectActionServiceTest {
 			parametersUnicodeProperties);
 	}
 
+	@Inject
+	private AccountEntryLocalService _accountEntryLocalService;
+
+	@Inject
+	private AccountEntryUserRelLocalService _accountEntryUserRelLocalService;
+
+	@Inject
+	private AccountRoleLocalService _accountRoleLocalService;
+
 	private User _guestUser;
 
 	@Inject
@@ -593,8 +928,14 @@ public class ObjectActionServiceTest {
 	@Inject
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;
 
+	@Inject
+	private ObjectRelationshipLocalService _objectRelationshipLocalService;
+
 	private String _originalName;
 	private PermissionChecker _originalPermissionChecker;
+
+	@Inject
+	private ResourcePermissionLocalService _resourcePermissionLocalService;
 
 	@Inject
 	private RoleLocalService _roleLocalService;
