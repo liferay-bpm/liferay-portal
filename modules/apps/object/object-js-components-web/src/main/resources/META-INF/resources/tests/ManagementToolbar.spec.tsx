@@ -4,7 +4,7 @@
  */
 
 import '@testing-library/jest-dom';
-import {render} from '@testing-library/react';
+import {render, screen} from '@testing-library/react';
 import React from 'react';
 
 import {ManagementToolbar} from '../components/ManagementToolbar/index';
@@ -41,6 +41,21 @@ describe('ManagementToolbar', () => {
 			'title',
 			'strict-inheritance-tooltip'
 		);
+	});
+
+	it('renders its children as toolbar items', () => {
+		render(
+			<ManagementToolbar
+				{...baseProps}
+				screenNavigationCategoryKey="fields"
+			>
+				<button>Arrange Order</button>
+			</ManagementToolbar>
+		);
+
+		expect(
+			screen.getByRole('button', {name: 'Arrange Order'})
+		).toBeInTheDocument();
 	});
 
 	it('renders lock icon inside the inheritance label when inheritanceIconSymbol is lock', () => {
