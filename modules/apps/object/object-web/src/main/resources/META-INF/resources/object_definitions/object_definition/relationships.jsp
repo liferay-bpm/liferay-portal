@@ -40,6 +40,8 @@ renderResponse.setTitle(objectDefinition.getLabel(locale, true));
 			).put(
 				"creationMenu", objectDefinitionsRelationshipsDisplayContext.getCreationMenu()
 			).put(
+				"editObjectDefinitionPrioritiesURL", objectDefinitionsRelationshipsDisplayContext.getEditObjectDefinitionPrioritiesURL()
+			).put(
 				"formName", "fm"
 			).put(
 				"id", ObjectDefinitionsFDSNames.OBJECT_RELATIONSHIPS

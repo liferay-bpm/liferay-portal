@@ -7,13 +7,14 @@ import {Text} from '@clayui/core';
 import {FrontendDataSet} from '@liferay/frontend-data-set-web';
 import {stringUtils} from '@liferay/object-js-components-web';
 import {sub} from 'frontend-js-web';
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 
 import {defaultFDSDataSetProps, formatActionURL} from '../../utils/fds';
 import {getObjectFieldBusinessTypeLabel} from '../../utils/getObjectFieldBusinessTypeLabel';
 import FDSSourceDataRenderer from '../FDSPropsTransformer/FDSSourceDataRenderer';
 import LabelRenderer from '../LabelRenderer';
 import ModalDeletionNotAllowed from '../ModalDeletionNotAllowed';
+import EditObjectDefinitionPrioritiesButton from '../ObjectDefinitionPriorities/EditObjectDefinitionPrioritiesButton';
 import {ModalAddObjectField} from './ModalAddObjectField';
 import {ModalDeleteObjectField} from './ModalDeleteObjectField';
 import {handleTriggerDeleteObjectField} from './deleteObjectFieldUtil';
@@ -27,6 +28,7 @@ interface ObjectFieldItemData {
 interface FieldsProps extends IFDSTableProps {
 	baseResourceURL: string;
 	creationLanguageId: Liferay.Language.Locale;
+	editObjectDefinitionPrioritiesURL?: string;
 	hasDepotEntry?: boolean;
 }
 
@@ -35,6 +37,7 @@ export default function Fields({
 	baseResourceURL,
 	creationLanguageId,
 	creationMenu,
+	editObjectDefinitionPrioritiesURL,
 	formName,
 	hasDepotEntry,
 	id,
@@ -97,6 +100,18 @@ export default function Fields({
 			: Liferay.Language.get('no');
 	}
 
+	const inlineNotificationComponent = useMemo(
+		() =>
+			editObjectDefinitionPrioritiesURL
+				? () => (
+						<EditObjectDefinitionPrioritiesButton
+							url={editObjectDefinitionPrioritiesURL}
+						/>
+					)
+				: undefined,
+		[editObjectDefinitionPrioritiesURL]
+	);
+
 	const frontendDataSetProps = {
 		...defaultFDSDataSetProps,
 		apiURL,
@@ -110,6 +125,7 @@ export default function Fields({
 		},
 		formName,
 		id,
+		inlineNotificationComponent,
 		itemsActions: items,
 		namespace:
 			'_com_liferay_object_web_internal_object_definitions_portlet_ObjectDefinitionsPortlet_',

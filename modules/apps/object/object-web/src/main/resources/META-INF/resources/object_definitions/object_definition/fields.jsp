@@ -42,6 +42,8 @@ renderResponse.setTitle(objectDefinition.getLabel(locale, true));
 			).put(
 				"creationMenu", objectDefinitionsFieldsDisplayContext.getCreationMenu()
 			).put(
+				"editObjectDefinitionPrioritiesURL", objectDefinitionsFieldsDisplayContext.getEditObjectDefinitionPrioritiesURL()
+			).put(
 				"formName", "fm"
 			).put(
 				"hasDepotEntry", objectDefinitionsFieldsDisplayContext.hasDepotEntry()

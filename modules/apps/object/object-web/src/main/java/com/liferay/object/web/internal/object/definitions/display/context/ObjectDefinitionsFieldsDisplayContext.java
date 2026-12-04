@@ -16,9 +16,11 @@ import com.liferay.object.field.business.type.ObjectFieldBusinessTypeRegistry;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.service.ObjectFolderLocalService;
+import com.liferay.object.web.internal.object.definitions.display.context.util.ObjectDefinitionPrioritiesUtil;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.portal.kernel.editor.configuration.EditorConfiguration;
 import com.liferay.portal.kernel.editor.configuration.EditorConfigurationFactoryUtil;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.portlet.LiferayWindowState;
 import com.liferay.portal.kernel.portlet.RequestBackedPortletURLFactoryUtil;
@@ -85,6 +87,18 @@ public class ObjectDefinitionsFieldsDisplayContext
 		}
 
 		return getCountries();
+	}
+
+	public String getEditObjectDefinitionPrioritiesURL()
+		throws PortalException {
+
+		if (!hasUpdateObjectDefinitionPermission()) {
+			return null;
+		}
+
+		return ObjectDefinitionPrioritiesUtil.
+			getEditObjectDefinitionPrioritiesURL(
+				getObjectDefinition(), objectRequestHelper);
 	}
 
 	public String getEditObjectFieldURL() throws Exception {
