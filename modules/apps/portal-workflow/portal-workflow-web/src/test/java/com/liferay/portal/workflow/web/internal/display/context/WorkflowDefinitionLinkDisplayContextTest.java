@@ -19,6 +19,8 @@ import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.kernel.workflow.NoSuchWorkflowDefinitionException;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.kernel.workflow.WorkflowDefinition;
 import com.liferay.portal.kernel.workflow.WorkflowHandler;
 import com.liferay.portal.kernel.workflow.WorkflowHandlerVisibleFilter;
@@ -152,6 +154,96 @@ public class WorkflowDefinitionLinkDisplayContextTest {
 				_workflowHandler));
 	}
 
+	@Test
+	public void testGetWorkflowDefinitionLabelWithEmptyWorkflowDefinition()
+		throws Exception {
+
+		_setUpEmptyWorkflowDefinition();
+
+		String title = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_workflowDefinition.getTitle("en_US")
+		).thenReturn(
+			title
+		);
+
+		Assert.assertEquals(
+			title,
+			_workflowDefinitionLinkDisplayContext.getWorkflowDefinitionLabel(
+				_workflowHandler));
+	}
+
+	@Test
+	public void testGetWorkflowDefinitionLabelWithOlderWorkflowDefinition()
+		throws Exception {
+
+		_setUpLatestWorkflowDefinition();
+
+		String title = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_workflowDefinition.getTitle("en_US")
+		).thenReturn(
+			title
+		);
+
+		Assert.assertEquals(
+			title,
+			_workflowDefinitionLinkDisplayContext.getWorkflowDefinitionLabel(
+				_workflowHandler));
+	}
+
+	@Test
+	public void testIsWorkflowDefinitionActiveWithEmptyWorkflowDefinition()
+		throws Exception {
+
+		_setUpEmptyWorkflowDefinition();
+
+		Assert.assertFalse(_isWorkflowDefinitionActive());
+	}
+
+	@Test
+	public void testIsWorkflowDefinitionActiveWithOlderWorkflowDefinition()
+		throws Exception {
+
+		_setUpLatestWorkflowDefinition();
+
+		Assert.assertFalse(_isWorkflowDefinitionActive());
+	}
+
+	private boolean _isWorkflowDefinitionActive() throws Exception {
+		Mockito.when(
+			_workflowDefinitionLinkLocalService.fetchWorkflowDefinitionLink(
+				_COMPANY_ID, WorkflowConstants.DEFAULT_GROUP_ID, _CLASS_NAME, 0,
+				0, true)
+		).thenReturn(
+			_workflowDefinitionLink
+		);
+
+		WorkflowDefinitionLinkSearchEntry workflowDefinitionLinkSearchEntry =
+			Mockito.mock(WorkflowDefinitionLinkSearchEntry.class);
+
+		Mockito.when(
+			workflowDefinitionLinkSearchEntry.getClassName()
+		).thenReturn(
+			_CLASS_NAME
+		);
+
+		return _workflowDefinitionLinkDisplayContext.isWorkflowDefinitionActive(
+			workflowDefinitionLinkSearchEntry);
+	}
+
+	private void _setUpEmptyWorkflowDefinition() throws Exception {
+		_workflowDefinitionManagerUtilMockedStatic.when(
+			() -> WorkflowDefinitionManagerUtil.liberalGetWorkflowDefinition(
+				_COMPANY_ID, _WORKFLOW_DEFINITION_NAME,
+				_WORKFLOW_DEFINITION_VERSION)
+		).thenThrow(
+			new NoSuchWorkflowDefinitionException()
+		);
+	}
+
 	private void _setUpHttpServletRequest() {
 		ThemeDisplay themeDisplay = Mockito.mock(ThemeDisplay.class);
 
@@ -186,6 +278,32 @@ public class WorkflowDefinitionLinkDisplayContextTest {
 		);
 
 		languageUtil.setLanguage(language);
+	}
+
+	private void _setUpLatestWorkflowDefinition() {
+		WorkflowDefinition latestWorkflowDefinition = Mockito.mock(
+			WorkflowDefinition.class);
+
+		Mockito.when(
+			latestWorkflowDefinition.getVersion()
+		).thenReturn(
+			_WORKFLOW_DEFINITION_VERSION + 1
+		);
+
+		Mockito.when(
+			latestWorkflowDefinition.isActive()
+		).thenReturn(
+			true
+		);
+
+		_workflowDefinitionManagerUtilMockedStatic.when(
+			() ->
+				WorkflowDefinitionManagerUtil.
+					liberalGetLatestWorkflowDefinition(
+						_COMPANY_ID, _WORKFLOW_DEFINITION_NAME)
+		).thenReturn(
+			latestWorkflowDefinition
+		);
 	}
 
 	private void _setUpPortalUtil() {
@@ -238,6 +356,21 @@ public class WorkflowDefinitionLinkDisplayContextTest {
 	}
 
 	private void _setUpWorkflowDefinitionManagerUtil() {
+		Mockito.when(
+			_workflowDefinition.getVersion()
+		).thenReturn(
+			_WORKFLOW_DEFINITION_VERSION
+		);
+
+		_workflowDefinitionManagerUtilMockedStatic.when(
+			() ->
+				WorkflowDefinitionManagerUtil.
+					liberalGetLatestWorkflowDefinition(
+						_COMPANY_ID, _WORKFLOW_DEFINITION_NAME)
+		).thenReturn(
+			_workflowDefinition
+		);
+
 		_workflowDefinitionManagerUtilMockedStatic.when(
 			() -> WorkflowDefinitionManagerUtil.liberalGetWorkflowDefinition(
 				_COMPANY_ID, _WORKFLOW_DEFINITION_NAME,
