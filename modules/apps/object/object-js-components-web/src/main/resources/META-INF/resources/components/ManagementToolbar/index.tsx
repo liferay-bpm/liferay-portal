@@ -21,6 +21,7 @@ interface ManagementToolbarProps {
 	backURL: string;
 	badgeClassName?: string;
 	badgeLabel?: string;
+	children?: React.ReactNode;
 	className?: string;
 	enableBoxShadow?: boolean;
 	entityId: number;
@@ -49,6 +50,7 @@ export function ManagementToolbar({
 	backURL,
 	badgeClassName,
 	badgeLabel,
+	children,
 	className,
 	enableBoxShadow = true,
 	entityId,
@@ -204,6 +206,12 @@ export function ManagementToolbar({
 								</ClayButton>
 							)}
 						</ClayButton.Group>
+					</ClayManagementToolbar.ItemList>
+				)}
+
+				{children && (
+					<ClayManagementToolbar.ItemList>
+						{children}
 					</ClayManagementToolbar.ItemList>
 				)}
 			</ClayManagementToolbar>
