@@ -140,13 +140,11 @@ public class
 			Assert.assertEquals(
 				osgiJaxRsName, objectDefinition.getOSGiJaxRsName());
 
+			long deadline = System.currentTimeMillis() + 10000;
 			Set<String> expectedScopes = SetUtil.fromArray(
 				"DELETE", "GET", "PATCH", "POST", "PUT");
-
 			Set<String> scopes = _getScopes(
 				TestPropsValues.getCompanyId(), name, osgiJaxRsName);
-
-			long deadline = System.currentTimeMillis() + 10000;
 
 			while (!scopes.equals(expectedScopes) &&
 				   (System.currentTimeMillis() < deadline)) {
