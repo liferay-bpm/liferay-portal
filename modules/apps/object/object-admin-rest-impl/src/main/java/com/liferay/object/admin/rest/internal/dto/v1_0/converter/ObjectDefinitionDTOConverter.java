@@ -34,6 +34,7 @@ import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.util.comparator.ObjectFieldCreateDateComparator;
 import com.liferay.object.util.comparator.ObjectFieldPriorityComparator;
+import com.liferay.object.util.comparator.ObjectRelationshipPriorityComparator;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerList;
 import com.liferay.osgi.service.tracker.collections.list.ServiceTrackerListFactory;
 import com.liferay.petra.function.UnsafeFunction;
@@ -52,6 +53,7 @@ import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.Localization;
 import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.Portal;
@@ -70,6 +72,7 @@ import com.liferay.portal.vulcan.permission.PermissionUtil;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.portal.workflow.manager.WorkflowDefinitionManager;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -284,18 +287,36 @@ public class ObjectDefinitionDTOConverter
 							_objectRelationshipLocalService, objectLayout),
 						ObjectLayout.class));
 				setObjectRelationships(
-					() -> TransformUtil.transformToArray(
-						_objectRelationshipLocalService.getObjectRelationships(
-							serviceBuilderObjectDefinition.
-								getObjectDefinitionId(),
-							QueryUtil.ALL_POS, QueryUtil.ALL_POS),
-						objectRelationship ->
-							_objectRelationshipDTOConverter.toDTO(
-								new DefaultDTOConverterContext(
-									false, null, null, null, locale, null,
-									null),
-								objectRelationship),
-						ObjectRelationship.class));
+					() -> {
+						List<com.liferay.object.model.ObjectRelationship>
+							serviceBuilderObjectRelationships =
+								_objectRelationshipLocalService.
+									getObjectRelationships(
+										serviceBuilderObjectDefinition.
+											getObjectDefinitionId(),
+										QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+						if (FeatureFlagManagerUtil.isEnabled(
+								serviceBuilderObjectDefinition.getCompanyId(),
+								"LPD-110248")) {
+
+							serviceBuilderObjectRelationships = ListUtil.sort(
+								new ArrayList<>(
+									serviceBuilderObjectRelationships),
+								ObjectRelationshipPriorityComparator.
+									getInstance(true));
+						}
+
+						return TransformUtil.transformToArray(
+							serviceBuilderObjectRelationships,
+							objectRelationship ->
+								_objectRelationshipDTOConverter.toDTO(
+									new DefaultDTOConverterContext(
+										false, null, null, null, locale, null,
+										null),
+									objectRelationship),
+							ObjectRelationship.class);
+					});
 				setObjectValidationRules(
 					() -> TransformUtil.transformToArray(
 						_objectValidationRuleLocalService.
