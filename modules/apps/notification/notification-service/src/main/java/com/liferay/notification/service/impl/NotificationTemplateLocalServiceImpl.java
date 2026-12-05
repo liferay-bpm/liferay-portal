@@ -5,6 +5,7 @@
 
 package com.liferay.notification.service.impl;
 
+import com.liferay.notification.constants.NotificationActionKeys;
 import com.liferay.notification.constants.NotificationConstants;
 import com.liferay.notification.constants.NotificationRecipientConstants;
 import com.liferay.notification.constants.NotificationRecipientSettingConstants;
@@ -47,6 +48,8 @@ import com.liferay.portal.kernel.model.SystemEventConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.search.Indexable;
 import com.liferay.portal.kernel.search.IndexableType;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
+import com.liferay.portal.kernel.security.permission.resource.PortletResourcePermission;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.PermissionService;
 import com.liferay.portal.kernel.service.ResourceActionLocalService;
@@ -193,6 +196,13 @@ public class NotificationTemplateLocalServiceImpl
 		throws PortalException {
 
 		User user = _userLocalService.getUser(userId);
+
+		if (!_portletResourcePermission.contains(
+				_permissionCheckerFactory.create(user), null,
+				NotificationActionKeys.ADD_NOTIFICATION_TEMPLATE)) {
+
+			user = _userLocalService.getGuestUser(user.getCompanyId());
+		}
 
 		NotificationTemplate notificationTemplate = _addNotificationTemplate(
 			externalReferenceCode, user, null, externalReferenceCode, null,
@@ -663,10 +673,18 @@ public class NotificationTemplateLocalServiceImpl
 	private NotificationTypeServiceTracker _notificationTypeServiceTracker;
 
 	@Reference
+	private PermissionCheckerFactory _permissionCheckerFactory;
+
+	@Reference
 	private PermissionService _permissionService;
 
 	@Reference
 	private Portal _portal;
+
+	@Reference(
+		target = "(resource.name=" + NotificationConstants.RESOURCE_NAME_NOTIFICATION_TEMPLATE + ")"
+	)
+	private PortletResourcePermission _portletResourcePermission;
 
 	@Reference
 	private ResourceActionLocalService _resourceActionLocalService;
