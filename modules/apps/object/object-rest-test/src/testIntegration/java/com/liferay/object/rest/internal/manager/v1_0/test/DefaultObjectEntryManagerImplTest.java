@@ -129,6 +129,7 @@ import com.liferay.object.service.ObjectFilterLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.ObjectEntryFolderTestUtil;
+import com.liferay.object.test.util.ObjectEntryVersionTestUtil;
 import com.liferay.object.test.util.TreeTestUtil;
 import com.liferay.object.tree.Edge;
 import com.liferay.object.tree.Node;
@@ -9635,7 +9636,7 @@ public class DefaultObjectEntryManagerImplTest
 		_defaultObjectEntryManager.restoreObjectEntryByVersion(
 			_simpleDTOConverterContext, "A1", objectDefinitionA, null, 2);
 
-		TreeTestUtil.assertRootObjectEntryVersion(
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
 			JSONUtil.put(
 				"externalReferenceCode", "A1"
 			).put(
@@ -9673,12 +9674,12 @@ public class DefaultObjectEntryManagerImplTest
 						))
 				)
 			),
-			4, 4, objectEntry.getId(), _objectEntryVersionLocalService);
+			4, objectEntry.getId());
 
 		_defaultObjectEntryManager.restoreObjectEntryByVersion(
 			_simpleDTOConverterContext, "A1", objectDefinitionA, null, 1);
 
-		TreeTestUtil.assertRootObjectEntryVersion(
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
 			JSONUtil.put(
 				"externalReferenceCode", "A1"
 			).put(
@@ -9689,7 +9690,7 @@ public class DefaultObjectEntryManagerImplTest
 					objectRelationshipA_AA.getName(), JSONUtil.putAll()
 				)
 			),
-			5, 5, objectEntry.getId(), _objectEntryVersionLocalService);
+			5, objectEntry.getId());
 
 		TreeTestUtil.deleteObjectDefinitionHierarchy(
 			objectDefinitionLocalService,
@@ -11342,7 +11343,7 @@ public class DefaultObjectEntryManagerImplTest
 			},
 			ObjectDefinitionConstants.SCOPE_COMPANY);
 
-		TreeTestUtil.assertRootObjectEntryVersion(
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
 			JSONUtil.put(
 				"externalReferenceCode", "A1"
 			).put(
@@ -11373,7 +11374,7 @@ public class DefaultObjectEntryManagerImplTest
 						))
 				)
 			),
-			1, 1, objectEntry.getId(), _objectEntryVersionLocalService);
+			1, objectEntry.getId());
 
 		_defaultObjectEntryManager.updateObjectEntry(
 			_simpleDTOConverterContext, objectDefinitionA, objectEntry.getId(),
@@ -11403,7 +11404,7 @@ public class DefaultObjectEntryManagerImplTest
 				}
 			});
 
-		TreeTestUtil.assertRootObjectEntryVersion(
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
 			JSONUtil.put(
 				"externalReferenceCode", "A1"
 			).put(
@@ -11434,7 +11435,7 @@ public class DefaultObjectEntryManagerImplTest
 						))
 				)
 			),
-			2, 2, objectEntry.getId(), _objectEntryVersionLocalService);
+			2, objectEntry.getId());
 
 		TreeTestUtil.deleteObjectDefinitionHierarchy(
 			objectDefinitionLocalService,
@@ -11443,6 +11444,148 @@ public class DefaultObjectEntryManagerImplTest
 				objectDefinitionAAA.getName()
 			},
 			_objectEntryLocalService, _objectRelationshipLocalService);
+	}
+
+	@FeatureFlag("LPD-116183")
+	@Test
+	public void testUpdateObjectEntryWithManyToManyObjectRelationshipAndObjectEntryVersioning()
+		throws Exception {
+
+		ObjectDefinition parentObjectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				false, false, true,
+				Collections.singletonList(
+					new TextObjectFieldBuilder(
+					).labelMap(
+						RandomTestUtil.randomLocaleStringMap()
+					).name(
+						StringUtil.randomId()
+					).build()),
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectEntry parentObjectEntry =
+			_defaultObjectEntryManager.addObjectEntry(
+				_simpleDTOConverterContext, parentObjectDefinition,
+				new ObjectEntry() {
+					{
+						properties = new HashMap<>();
+					}
+				},
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectDefinition childObjectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				false, false, true,
+				Collections.singletonList(
+					new TextObjectFieldBuilder(
+					).labelMap(
+						RandomTestUtil.randomLocaleStringMap()
+					).name(
+						StringUtil.randomId()
+					).build()),
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectEntry childObjectEntry1 =
+			_defaultObjectEntryManager.addObjectEntry(
+				_simpleDTOConverterContext, childObjectDefinition,
+				new ObjectEntry() {
+					{
+						properties = new HashMap<>();
+					}
+				},
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+		ObjectEntry childObjectEntry2 =
+			_defaultObjectEntryManager.addObjectEntry(
+				_simpleDTOConverterContext, childObjectDefinition,
+				new ObjectEntry() {
+					{
+						properties = new HashMap<>();
+					}
+				},
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectRelationship objectRelationship =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE,
+				parentObjectDefinition, childObjectDefinition,
+				TestPropsValues.getUserId(),
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY);
+
+		_defaultObjectEntryManager.updateObjectEntry(
+			_simpleDTOConverterContext, parentObjectDefinition,
+			parentObjectEntry.getId(),
+			new ObjectEntry() {
+				{
+					properties = HashMapBuilder.<String, Object>put(
+						objectRelationship.getName(),
+						Collections.singletonList(
+							HashMapBuilder.<String, Object>put(
+								"externalReferenceCode",
+								childObjectEntry1.getExternalReferenceCode()
+							).build())
+					).build();
+				}
+			});
+
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					objectRelationship.getName(),
+					JSONUtil.putAll(
+						JSONUtil.put("id", parentObjectEntry.getId())))),
+			2, childObjectEntry1.getId());
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					objectRelationship.getName(),
+					JSONUtil.putAll(
+						JSONUtil.put("id", childObjectEntry1.getId())))),
+			2, parentObjectEntry.getId());
+
+		_defaultObjectEntryManager.updateObjectEntry(
+			_simpleDTOConverterContext, parentObjectDefinition,
+			parentObjectEntry.getId(),
+			new ObjectEntry() {
+				{
+					properties = HashMapBuilder.<String, Object>put(
+						objectRelationship.getName(),
+						Collections.singletonList(
+							HashMapBuilder.<String, Object>put(
+								"externalReferenceCode",
+								childObjectEntry2.getExternalReferenceCode()
+							).build())
+					).build();
+				}
+			});
+
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(objectRelationship.getName(), JSONUtil.putAll())),
+			3, childObjectEntry1.getId());
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					objectRelationship.getName(),
+					JSONUtil.putAll(
+						JSONUtil.put("id", parentObjectEntry.getId())))),
+			2, childObjectEntry2.getId());
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					objectRelationship.getName(),
+					JSONUtil.putAll(
+						JSONUtil.put("id", childObjectEntry2.getId())))),
+			3, parentObjectEntry.getId());
+
+		objectDefinitionLocalService.deleteObjectDefinition(
+			parentObjectDefinition.getObjectDefinitionId());
+		objectDefinitionLocalService.deleteObjectDefinition(
+			childObjectDefinition.getObjectDefinitionId());
 	}
 
 	@Test
