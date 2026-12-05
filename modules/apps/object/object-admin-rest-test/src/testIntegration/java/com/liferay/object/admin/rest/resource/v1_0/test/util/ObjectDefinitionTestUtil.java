@@ -68,4 +68,9 @@ public class ObjectDefinitionTestUtil {
 			Collections.emptyList());
 	}
 
+	public static int getMaxMetadataPriority(long objectDefinitionId) {
+		return com.liferay.object.test.util.ObjectDefinitionTestUtil.
+			getMaxMetadataPriority(objectDefinitionId);
+	}
+
 }
