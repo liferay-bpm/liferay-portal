@@ -23,6 +23,7 @@ import com.liferay.object.exception.ObjectFieldLabelException;
 import com.liferay.object.exception.ObjectFieldListTypeDefinitionIdException;
 import com.liferay.object.exception.ObjectFieldLocalizedException;
 import com.liferay.object.exception.ObjectFieldNameException;
+import com.liferay.object.exception.ObjectFieldPriorityException;
 import com.liferay.object.exception.ObjectFieldReadOnlyConditionExpressionException;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.exception.ObjectFieldRelationshipTypeException;
@@ -36,6 +37,7 @@ import com.liferay.object.field.business.type.ObjectFieldBusinessTypeRegistry;
 import com.liferay.object.field.setting.util.ObjectFieldSettingUtil;
 import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.internal.definition.security.permission.resource.util.ObjectDefinitionResourcePermissionUtil;
+import com.liferay.object.internal.definition.util.ObjectDefinitionPriorityUtil;
 import com.liferay.object.internal.field.setting.contributor.DefaultObjectFieldSettingContributor;
 import com.liferay.object.internal.field.setting.contributor.FiltersObjectFieldSettingsContributor;
 import com.liferay.object.internal.field.setting.contributor.ObjectFieldSettingContributor;
@@ -150,8 +152,8 @@ public class ObjectFieldLocalServiceImpl
 			Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
@@ -162,8 +164,9 @@ public class ObjectFieldLocalServiceImpl
 			objectDefinitionId, businessType,
 			_getDBColumnName(objectDefinitionId, name, false), null, dbType,
 			descriptionMap, indexed, indexedAsKeyword, indexedLanguageId,
-			labelMap, localized, name, readOnly, readOnlyConditionExpression,
-			required, state, false, objectFieldSettings);
+			labelMap, localized, name, priority, readOnly,
+			readOnlyConditionExpression, required, state, false,
+			objectFieldSettings);
 	}
 
 	@Indexable(type = IndexableType.REINDEX)
@@ -175,8 +178,8 @@ public class ObjectFieldLocalServiceImpl
 			Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
@@ -204,15 +207,16 @@ public class ObjectFieldLocalServiceImpl
 				externalReferenceCode, userId, listTypeDefinitionId,
 				objectDefinitionId, businessType, dbType, descriptionMap,
 				indexed, indexedAsKeyword, indexedLanguageId, labelMap,
-				localized, name, readOnly, readOnlyConditionExpression,
-				required, state, objectFieldSettings);
+				localized, name, priority, readOnly,
+				readOnlyConditionExpression, required, state,
+				objectFieldSettings);
 		}
 
 		return _updateObjectField(
 			externalReferenceCode, existingObjectField.getObjectFieldId(),
 			listTypeDefinitionId, businessType, dbType, descriptionMap, indexed,
 			indexedAsKeyword, indexedLanguageId, labelMap, localized, name,
-			readOnly, readOnlyConditionExpression, required, state,
+			priority, readOnly, readOnlyConditionExpression, required, state,
 			objectFieldSettings);
 	}
 
@@ -241,8 +245,8 @@ public class ObjectFieldLocalServiceImpl
 			String dbType, Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
@@ -254,8 +258,8 @@ public class ObjectFieldLocalServiceImpl
 				externalReferenceCode, userId, listTypeDefinitionId,
 				objectDefinitionId, businessType, dbColumnName, dbTableName,
 				dbType, descriptionMap, indexed, indexedAsKeyword,
-				indexedLanguageId, labelMap, localized, name, readOnly,
-				readOnlyConditionExpression, required, state,
+				indexedLanguageId, labelMap, localized, name, priority,
+				readOnly, readOnlyConditionExpression, required, state,
 				objectFieldSettings);
 		}
 
@@ -266,8 +270,9 @@ public class ObjectFieldLocalServiceImpl
 				externalReferenceCode, existingObjectField.getObjectFieldId(),
 				listTypeDefinitionId, businessType, dbType, descriptionMap,
 				indexed, indexedAsKeyword, indexedLanguageId, labelMap,
-				localized, name, readOnly, readOnlyConditionExpression,
-				required, state, objectFieldSettings);
+				localized, name, priority, readOnly,
+				readOnlyConditionExpression, required, state,
+				objectFieldSettings);
 		}
 
 		ObjectField objectField = (ObjectField)existingObjectField.clone();
@@ -284,6 +289,9 @@ public class ObjectFieldLocalServiceImpl
 			_objectDefinitionPersistence.findByPrimaryKey(
 				objectField.getObjectDefinitionId());
 
+		_validatePriority(
+			objectDefinition, existingObjectField, name, priority);
+
 		objectField.setExternalReferenceCode(externalReferenceCode);
 		objectField.setDescriptionMap(
 			_getDescriptionMap(descriptionMap, name, objectDefinition, true),
@@ -291,6 +299,10 @@ public class ObjectFieldLocalServiceImpl
 		objectField.setIndexedAsKeyword(indexedAsKeyword);
 		objectField.setIndexedLanguageId(indexedLanguageId);
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
+
+		if (priority != null) {
+			objectField.setPriority(priority);
+		}
 
 		objectField = objectFieldPersistence.update(objectField);
 
@@ -312,8 +324,8 @@ public class ObjectFieldLocalServiceImpl
 			String dbType, Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
@@ -346,8 +358,9 @@ public class ObjectFieldLocalServiceImpl
 			externalReferenceCode, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbColumnName, dbTableName, dbType,
 			descriptionMap, indexed, indexedAsKeyword, indexedLanguageId,
-			labelMap, localized, name, readOnly, readOnlyConditionExpression,
-			required, state, true, objectFieldSettings);
+			labelMap, localized, name, priority, readOnly,
+			readOnlyConditionExpression, required, state, true,
+			objectFieldSettings);
 	}
 
 	@Indexable(type = IndexableType.DELETE)
@@ -726,9 +739,9 @@ public class ObjectFieldLocalServiceImpl
 			String dbType, Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state, boolean system,
-			List<ObjectFieldSetting> objectFieldSettings)
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
+			boolean system, List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
 		if (system) {
@@ -736,8 +749,8 @@ public class ObjectFieldLocalServiceImpl
 				externalReferenceCode, userId, listTypeDefinitionId,
 				objectDefinitionId, businessType, dbColumnName, dbTableName,
 				dbType, descriptionMap, indexed, indexedAsKeyword,
-				indexedLanguageId, labelMap, localized, name, readOnly,
-				readOnlyConditionExpression, required, state,
+				indexedLanguageId, labelMap, localized, name, priority,
+				readOnly, readOnlyConditionExpression, required, state,
 				objectFieldSettings);
 		}
 
@@ -745,7 +758,7 @@ public class ObjectFieldLocalServiceImpl
 			externalReferenceCode, objectFieldId, userId, listTypeDefinitionId,
 			objectDefinitionId, businessType, dbType, descriptionMap, indexed,
 			indexedAsKeyword, indexedLanguageId, labelMap, localized, name,
-			readOnly, readOnlyConditionExpression, required, state,
+			priority, readOnly, readOnlyConditionExpression, required, state,
 			objectFieldSettings);
 	}
 
@@ -938,9 +951,9 @@ public class ObjectFieldLocalServiceImpl
 			String dbType, Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state, boolean system,
-			List<ObjectFieldSetting> objectFieldSettings)
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
+			boolean system, List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
 		ObjectDefinition objectDefinition =
@@ -964,6 +977,7 @@ public class ObjectFieldLocalServiceImpl
 			businessType, dbType, indexed, indexedAsKeyword, indexedLanguageId);
 		_validateLabel(labelMap, null);
 		_validateName(0, objectDefinition, name, system);
+		_validatePriority(objectDefinition, null, name, priority);
 		validateReadOnlyAndReadOnlyConditionExpression(
 			businessType, readOnly, readOnlyConditionExpression, required);
 		validateRequired(
@@ -1005,6 +1019,14 @@ public class ObjectFieldLocalServiceImpl
 		objectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
 		objectField.setLocalized(localized);
 		objectField.setName(name);
+
+		if (priority == null) {
+			priority = ObjectDefinitionPriorityUtil.getNextPriority(
+				objectDefinitionId, objectFieldPersistence,
+				_objectRelationshipPersistence);
+		}
+
+		objectField.setPriority(priority);
 		objectField.setReadOnly(
 			_getReadOnly(
 				businessType, objectDefinition.isDefaultStorageType(), name,
@@ -1642,8 +1664,8 @@ public class ObjectFieldLocalServiceImpl
 			Map<Locale, String> descriptionMap, boolean indexed,
 			boolean indexedAsKeyword, String indexedLanguageId,
 			Map<Locale, String> labelMap, boolean localized, String name,
-			String readOnly, String readOnlyConditionExpression,
-			boolean required, boolean state,
+			Integer priority, String readOnly,
+			String readOnlyConditionExpression, boolean required, boolean state,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws PortalException {
 
@@ -1684,6 +1706,8 @@ public class ObjectFieldLocalServiceImpl
 			businessType, objectDefinition.isApproved(), oldObjectField,
 			required);
 
+		_validatePriority(objectDefinition, oldObjectField, name, priority);
+
 		_validateReadOnly(oldObjectField, readOnly);
 
 		if (Validator.isNotNull(newObjectField.getRelationshipType())) {
@@ -1719,6 +1743,11 @@ public class ObjectFieldLocalServiceImpl
 				businessType, dbType, indexed, indexedAsKeyword,
 				indexedLanguageId));
 		newObjectField.setLabelMap(labelMap, LocaleUtil.getSiteDefault());
+
+		if (priority != null) {
+			newObjectField.setPriority(priority);
+		}
+
 		newObjectField.setReadOnly(
 			_getReadOnly(
 				businessType, objectDefinition.isDefaultStorageType(), name,
@@ -2139,6 +2168,40 @@ public class ObjectFieldLocalServiceImpl
 					"Object field cannot be required because the " +
 						"relationship deletion type is disassociate"),
 				"required", true);
+		}
+	}
+
+	private void _validatePriority(
+			ObjectDefinition objectDefinition, ObjectField objectField,
+			String name, Integer priority)
+		throws PortalException {
+
+		if ((priority == null) ||
+			((objectField != null) &&
+			 (objectField.getPriority() == priority))) {
+
+			return;
+		}
+
+		if (objectDefinition.isUnmodifiableSystemObject()) {
+			throw new ObjectFieldSystemException(
+				"Priority cannot be set for object fields of unmodifiable " +
+					"system object definitions");
+		}
+
+		if (ObjectFieldUtil.isMetadata(name)) {
+			throw new ObjectFieldSystemException(
+				"Priority cannot be set for metadata object fields");
+		}
+
+		int maxMetadataPriority =
+			ObjectDefinitionPriorityUtil.getMaxMetadataPriority(
+				objectDefinition.getObjectDefinitionId(),
+				objectFieldPersistence);
+
+		if (priority <= maxMetadataPriority) {
+			throw new ObjectFieldPriorityException(
+				"Priority must be greater than " + maxMetadataPriority);
 		}
 	}
 

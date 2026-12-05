@@ -369,6 +369,7 @@ public class ObjectDefinitionResourceImpl
 							objectField.getBusinessTypeAsString(),
 							ObjectFieldConstants.BUSINESS_TYPE_RELATIONSHIP)),
 				objectField -> ObjectFieldUtil.toObjectField(
+					contextCompany.getCompanyId(),
 					objectDefinition.getDefaultLanguageId(), _groupLocalService,
 					_listTypeDefinitionLocalService, objectField,
 					_objectFieldLocalService, _objectFieldSettingLocalService,
@@ -670,6 +671,7 @@ public class ObjectDefinitionResourceImpl
 							objectDefinition.getObjectDefinitionSettings(),
 							_objectDefinitionSettingLocalService),
 						ObjectFieldUtil.toObjectFields(
+							contextCompany.getCompanyId(),
 							objectDefinition.getDefaultLanguageId(),
 							_groupLocalService, _listTypeDefinitionLocalService,
 							_objectFieldLocalService,
@@ -760,6 +762,7 @@ public class ObjectDefinitionResourceImpl
 							objectDefinition.getObjectDefinitionSettings(),
 							_objectDefinitionSettingLocalService),
 						ObjectFieldUtil.toObjectFields(
+							contextCompany.getCompanyId(),
 							objectDefinition.getDefaultLanguageId(),
 							_groupLocalService, _listTypeDefinitionLocalService,
 							_objectFieldLocalService,
@@ -1195,9 +1198,20 @@ public class ObjectDefinitionResourceImpl
 					contextUser
 				).build();
 
+			com.liferay.object.model.ObjectDefinition
+				serviceBuilderObjectDefinition =
+					_objectDefinitionLocalService.getObjectDefinition(
+						objectDefinitionId);
+
 			Set<String> updateReverseObjectRelationshipNames = new HashSet<>();
 
 			for (ObjectRelationship objectRelationship : objectRelationships) {
+				if (serviceBuilderObjectDefinition.
+						isUnmodifiableSystemObject()) {
+
+					objectRelationship.setPriority(() -> null);
+				}
+
 				com.liferay.object.model.ObjectRelationship
 					serviceBuilderObjectRelationship =
 						_objectRelationshipLocalService.
@@ -1397,9 +1411,10 @@ public class ObjectDefinitionResourceImpl
 				serviceBuilderObjectDefinition1.getObjectDefinitionId(),
 				serviceBuilderObjectDefinition2.getObjectDefinitionId(),
 				ObjectFieldUtil.toObjectField(
-					defaultLanguageId, _groupLocalService,
-					_listTypeDefinitionLocalService, objectField,
-					_objectFieldLocalService, _objectFieldSettingLocalService,
+					contextCompany.getCompanyId(), defaultLanguageId,
+					_groupLocalService, _listTypeDefinitionLocalService,
+					objectField, _objectFieldLocalService,
+					_objectFieldSettingLocalService,
 					_objectFilterLocalService));
 		}
 	}
@@ -1517,6 +1532,16 @@ public class ObjectDefinitionResourceImpl
 				contextCompany.getCompanyId(), contextUser.getUserId());
 
 		return objectFolder.getObjectFolderId();
+	}
+
+	private Integer _getPriority(Integer priority) {
+		if (FeatureFlagManagerUtil.isEnabled(
+				contextCompany.getCompanyId(), "LPD-110248")) {
+
+			return priority;
+		}
+
+		return null;
 	}
 
 	private boolean _isAccumulateError() {
@@ -1650,19 +1675,24 @@ public class ObjectDefinitionResourceImpl
 			long objectDefinitionId, ObjectField[] objectFields)
 		throws Exception {
 
-		for (com.liferay.object.model.ObjectField serviceBuilderObjectField :
-				transformToList(
-					ArrayUtil.filter(
-						objectFields,
-						objectField -> StringUtil.equals(
-							objectField.getBusinessTypeAsString(),
-							ObjectFieldConstants.BUSINESS_TYPE_AGGREGATION)),
-					objectField -> ObjectFieldUtil.toObjectField(
-						defaultLanguageId, _groupLocalService,
-						_listTypeDefinitionLocalService, objectField,
-						_objectFieldLocalService,
-						_objectFieldSettingLocalService,
-						_objectFilterLocalService))) {
+		if (objectFields == null) {
+			return;
+		}
+
+		for (ObjectField objectField : objectFields) {
+			if (!StringUtil.equals(
+					objectField.getBusinessTypeAsString(),
+					ObjectFieldConstants.BUSINESS_TYPE_AGGREGATION)) {
+
+				continue;
+			}
+
+			com.liferay.object.model.ObjectField serviceBuilderObjectField =
+				ObjectFieldUtil.toObjectField(
+					contextCompany.getCompanyId(), defaultLanguageId,
+					_groupLocalService, _listTypeDefinitionLocalService,
+					objectField, _objectFieldLocalService,
+					_objectFieldSettingLocalService, _objectFilterLocalService);
 
 			_objectFieldLocalService.updateObjectField(
 				serviceBuilderObjectField.getExternalReferenceCode(),
@@ -1678,6 +1708,7 @@ public class ObjectDefinitionResourceImpl
 				serviceBuilderObjectField.getLabelMap(),
 				serviceBuilderObjectField.isLocalized(),
 				serviceBuilderObjectField.getName(),
+				_getPriority(objectField.getPriority()),
 				serviceBuilderObjectField.getReadOnly(),
 				serviceBuilderObjectField.getReadOnlyConditionExpression(),
 				serviceBuilderObjectField.isRequired(),
