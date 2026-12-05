@@ -6,7 +6,9 @@
 package com.liferay.portal.reports.engine.console.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.document.library.kernel.exception.NoSuchFileException;
 import com.liferay.petra.io.unsync.UnsyncByteArrayInputStream;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -14,6 +16,7 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
@@ -38,7 +41,9 @@ import com.liferay.portal.reports.engine.console.model.Entry;
 import com.liferay.portal.reports.engine.console.service.DefinitionLocalServiceUtil;
 import com.liferay.portal.reports.engine.console.service.EntryLocalServiceUtil;
 import com.liferay.portal.reports.engine.console.service.EntryServiceUtil;
+import com.liferay.portal.test.mail.MailServiceTestUtil;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.test.rule.SynchronousMailTestRule;
 
 import java.io.File;
 import java.io.IOException;
@@ -70,7 +75,8 @@ public class EntryServiceTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new AggregateTestRule(
 			new LiferayIntegrationTestRule(),
-			SynchronousDestinationTestRule.INSTANCE);
+			SynchronousDestinationTestRule.INSTANCE,
+			SynchronousMailTestRule.INSTANCE);
 
 	@BeforeClass
 	public static void setUpClass() throws IOException {
@@ -102,6 +108,78 @@ public class EntryServiceTest {
 	@After
 	public void tearDown() throws PortalException {
 		PermissionThreadLocal.setPermissionChecker(_originalPermissionChecker);
+	}
+
+	@Test
+	public void testDeleteAttachment() throws Exception {
+		PermissionThreadLocal.setPermissionChecker(_adminPermissionChecker);
+
+		Entry entry1 = _addEntry();
+
+		String[] attachmentsFileNames = entry1.getAttachmentsFileNames();
+
+		Entry entry2 = _addEntry();
+
+		NoSuchFileException noSuchFileException = Assert.assertThrows(
+			NoSuchFileException.class,
+			() -> EntryServiceUtil.deleteAttachment(
+				entry2.getEntryId(), attachmentsFileNames[0]));
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"Entry ", entry2.getEntryId(), " does not have the attachment ",
+				attachmentsFileNames[0]),
+			noSuchFileException.getMessage());
+
+		EntryServiceUtil.deleteAttachment(
+			entry1.getEntryId(), attachmentsFileNames[0]);
+
+		Assert.assertEquals(0, entry1.getAttachmentsFileNames().length);
+	}
+
+	@Test
+	public void testGetAttachmentAsStream() throws Exception {
+		PermissionThreadLocal.setPermissionChecker(_adminPermissionChecker);
+
+		Entry entry1 = _addEntry();
+
+		String[] attachmentsFileNames = entry1.getAttachmentsFileNames();
+
+		Entry entry2 = _addEntry();
+
+		NoSuchFileException noSuchFileException = Assert.assertThrows(
+			NoSuchFileException.class,
+			() -> EntryServiceUtil.getAttachmentAsStream(
+				entry2.getEntryId(), attachmentsFileNames[0]));
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"Entry ", entry2.getEntryId(), " does not have the attachment ",
+				attachmentsFileNames[0]),
+			noSuchFileException.getMessage());
+
+		PermissionThreadLocal.setPermissionChecker(_guestPermissionChecker);
+
+		Assert.assertThrows(
+			PrincipalException.MustHavePermission.class,
+			() -> EntryServiceUtil.getAttachmentAsStream(
+				entry1.getEntryId(), attachmentsFileNames[0]));
+
+		PermissionThreadLocal.setPermissionChecker(_adminPermissionChecker);
+
+		byte[] bytes = RandomTestUtil.randomBytes();
+		String reportName = RandomTestUtil.randomString();
+
+		EntryLocalServiceUtil.updateEntry(
+			entry1.getEntryId(), reportName, bytes);
+
+		Assert.assertArrayEquals(
+			bytes,
+			FileUtil.getBytes(
+				EntryServiceUtil.getAttachmentAsStream(
+					entry1.getEntryId(),
+					entry1.getAttachmentsDir() + StringPool.SLASH +
+						reportName)));
 	}
 
 	@Test
@@ -142,6 +220,37 @@ public class EntryServiceTest {
 		List<Entry> entries = getEntries(_guestPermissionChecker, 0, 5);
 
 		Assert.assertEquals(entries.toString(), 5, entries.size());
+	}
+
+	@Test
+	public void testSendEmails() throws Exception {
+		PermissionThreadLocal.setPermissionChecker(_adminPermissionChecker);
+
+		Entry entry1 = _addEntry();
+
+		String[] attachmentsFileNames = entry1.getAttachmentsFileNames();
+
+		Entry entry2 = _addEntry();
+
+		NoSuchFileException noSuchFileException = Assert.assertThrows(
+			NoSuchFileException.class,
+			() -> EntryServiceUtil.sendEmails(
+				entry2.getEntryId(), attachmentsFileNames[0],
+				new String[] {RandomTestUtil.randomString() + "@liferay.com"},
+				false));
+
+		Assert.assertEquals(
+			StringBundler.concat(
+				"Entry ", entry2.getEntryId(), " does not have the attachment ",
+				attachmentsFileNames[0]),
+			noSuchFileException.getMessage());
+
+		EntryServiceUtil.sendEmails(
+			entry1.getEntryId(), attachmentsFileNames[0],
+			new String[] {RandomTestUtil.randomString() + "@liferay.com"},
+			false);
+
+		Assert.assertEquals(1, MailServiceTestUtil.getInboxSize());
 	}
 
 	protected List<Entry> getEntries(
@@ -242,6 +351,22 @@ public class EntryServiceTest {
 
 		_guestPermissionChecker = PermissionCheckerFactoryUtil.create(
 			guestUser);
+	}
+
+	private Entry _addEntry() throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext();
+
+		serviceContext.setModelPermissions(
+			ModelPermissionsFactory.create(
+				_ENTRY_GROUP_PERMISSIONS, null, Entry.class.getName()));
+
+		return EntryLocalServiceUtil.addEntry(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			_definition.getDefinitionId(), "txt", false, null, null, false,
+			StringPool.BLANK, StringPool.BLANK, StringPool.BLANK,
+			StringPool.BLANK, StringPool.BLANK, RandomTestUtil.randomString(),
+			StringPool.BLANK, serviceContext);
 	}
 
 	private static final String[] _ENTRY_GROUP_PERMISSIONS = {
