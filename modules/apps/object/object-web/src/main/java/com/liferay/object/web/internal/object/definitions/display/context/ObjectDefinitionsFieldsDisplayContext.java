@@ -8,6 +8,7 @@ package com.liferay.object.web.internal.object.definitions.display.context;
 import com.liferay.depot.constants.DepotConstants;
 import com.liferay.depot.service.DepotEntryLocalService;
 import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
+import com.liferay.frontend.taglib.clay.servlet.taglib.util.CreationMenu;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.DropdownItem;
 import com.liferay.list.type.service.ListTypeDefinitionService;
 import com.liferay.map.util.MapProviderHelperUtil;
@@ -17,11 +18,13 @@ import com.liferay.object.field.business.type.ObjectFieldBusinessTypeRegistry;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
 import com.liferay.object.service.ObjectFolderLocalService;
+import com.liferay.object.web.internal.object.definitions.display.context.util.ArrangeOrderUtil;
 import com.liferay.object.web.internal.object.definitions.display.context.util.ObjectFieldUtil;
 import com.liferay.object.web.internal.util.ObjectFieldBusinessTypeUtil;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.portal.kernel.editor.configuration.EditorConfiguration;
 import com.liferay.portal.kernel.editor.configuration.EditorConfigurationFactoryUtil;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.portlet.LiferayWindowState;
@@ -96,6 +99,18 @@ public class ObjectDefinitionsFieldsDisplayContext
 		}
 
 		return getCountries();
+	}
+
+	@Override
+	public CreationMenu getCreationMenu() throws PortalException {
+		CreationMenu creationMenu = super.getCreationMenu();
+
+		if (hasUpdateObjectDefinitionPermission()) {
+			ArrangeOrderUtil.addDropdownItem(
+				creationMenu, getObjectDefinition(), objectRequestHelper);
+		}
+
+		return creationMenu;
 	}
 
 	public String getEditObjectFieldURL() throws Exception {

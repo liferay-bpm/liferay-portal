@@ -1,0 +1,15 @@
+@import 'atlas-custom-properties/_variables';
+
+.lfr-object__arrange-order {
+	margin: 1.5rem;
+
+	&-description {
+		color: $secondary;
+	}
+
+	.orderable-table-sheet {
+		border-width: 0;
+		margin: 0;
+		padding: 0;
+	}
+}
