@@ -24,9 +24,11 @@ import com.liferay.petra.function.UnsafeBiConsumer;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.WorkflowDefinitionLink;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
@@ -34,17 +36,20 @@ import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -90,6 +95,7 @@ public class ObjectDefinitionServiceTest {
 		_testAddObjectDefinition(
 			(objectFolderId, user) -> _testAddCustomObjectDefinition(
 				objectFolderId, ObjectDefinitionConstants.SCOPE_COMPANY, user));
+		_testAddCustomObjectDefinitionWithWorkflowDefinitionLinks();
 	}
 
 	@Test
@@ -134,8 +140,111 @@ public class ObjectDefinitionServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-116166")
+	public void testAddOrUpdateWorkflowDefinitionLinks() throws Exception {
+
+		// Can add a site link with UPDATE permission on the site
+
+		ObjectDefinition objectDefinition = _addCustomObjectDefinition(
+			ObjectDefinitionConstants.SCOPE_SITE);
+
+		WorkflowDefinitionLink workflowDefinitionLink1 =
+			_createWorkflowDefinitionLink(WorkflowConstants.DEFAULT_GROUP_ID);
+
+		Group group1 = GroupTestUtil.addGroup();
+
+		WorkflowDefinitionLink workflowDefinitionLink2 =
+			_createWorkflowDefinitionLink(group1.getGroupId());
+
+		_objectDefinitionLocalService.addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition,
+			Arrays.asList(workflowDefinitionLink1, workflowDefinitionLink2));
+
+		_setResourcePermissions(
+			ObjectDefinition.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectDefinition.getObjectDefinitionId()),
+			RoleConstants.USER, new String[] {ActionKeys.UPDATE});
+
+		Group group2 = GroupTestUtil.addGroup();
+
+		_setResourcePermissions(
+			Group.class.getName(), ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(group2.getGroupId()), RoleConstants.USER,
+			new String[] {ActionKeys.UPDATE});
+
+		WorkflowDefinitionLink workflowDefinitionLink3 =
+			_createWorkflowDefinitionLink(group2.getGroupId());
+
+		_addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition, workflowDefinitionLink1, workflowDefinitionLink2,
+			workflowDefinitionLink3);
+
+		// Can keep the existing links
+
+		_addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition, workflowDefinitionLink1, workflowDefinitionLink2,
+			workflowDefinitionLink3);
+
+		// Can remove the default link
+
+		_addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition, workflowDefinitionLink2, workflowDefinitionLink3);
+
+		// Can set the default link
+
+		WorkflowDefinitionLink workflowDefinitionLink4 =
+			_createWorkflowDefinitionLink(WorkflowConstants.DEFAULT_GROUP_ID);
+
+		_addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition, workflowDefinitionLink2, workflowDefinitionLink3,
+			workflowDefinitionLink4);
+
+		// Cannot add a site link without UPDATE permission on the site
+
+		Group group3 = GroupTestUtil.addGroup();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group3.getGroupId()),
+			() -> _addOrUpdateWorkflowDefinitionLinks(
+				objectDefinition, workflowDefinitionLink2,
+				workflowDefinitionLink3, workflowDefinitionLink4,
+				_createWorkflowDefinitionLink(group3.getGroupId())));
+
+		// Cannot remove a site link without UPDATE permission on the site
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group1.getGroupId()),
+			() -> _addOrUpdateWorkflowDefinitionLinks(
+				objectDefinition, workflowDefinitionLink3,
+				workflowDefinitionLink4));
+
+		// Cannot replace a site link without UPDATE permission on the site
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group1.getGroupId()),
+			() -> _addOrUpdateWorkflowDefinitionLinks(
+				objectDefinition,
+				_createWorkflowDefinitionLink(group1.getGroupId()),
+				workflowDefinitionLink3, workflowDefinitionLink4));
+	}
+
+	@Test
 	public void testAddSystemObjectDefinition() throws Exception {
 		_testAddObjectDefinition(this::_testAddSystemObjectDefinition);
+		_testAddSystemObjectDefinitionWithWorkflowDefinitionLinks();
 	}
 
 	@Test
@@ -348,11 +457,13 @@ public class ObjectDefinitionServiceTest {
 	@Test
 	public void testUpdateCustomObjectDefinition() throws Exception {
 		_testUpdateObjectDefinition(this::_testUpdateCustomObjectDefinition);
+		_testUpdateCustomObjectDefinitionWithWorkflowDefinitionLinks();
 	}
 
 	@Test
 	public void testUpdateSystemObjectDefinition() throws Exception {
 		_testUpdateObjectDefinition(this::_testUpdateSystemObjectDefinition);
+		_testUpdateSystemObjectDefinitionWithWorkflowDefinitionLinks();
 	}
 
 	@Test
@@ -433,6 +544,25 @@ public class ObjectDefinitionServiceTest {
 		return user;
 	}
 
+	private ObjectDefinition _addCustomObjectDefinition(String scope)
+		throws Exception {
+
+		return _objectDefinitionLocalService.addCustomObjectDefinition(
+			null, _adminUser.getUserId(), 0, null, null, true, false, true,
+			false, true, false, false, false, false, null,
+			RandomTestUtil.randomLocaleStringMap(),
+			ObjectDefinitionTestUtil.getRandomName(), null, null,
+			RandomTestUtil.randomLocaleStringMap(), true, scope,
+			ObjectDefinitionConstants.STORAGE_TYPE_DEFAULT,
+			Collections.emptyList(),
+			Collections.singletonList(
+				ObjectFieldUtil.createObjectField(
+					ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+					ObjectFieldConstants.DB_TYPE_STRING,
+					RandomTestUtil.randomString(), StringUtil.randomId())),
+			Collections.emptyList(), new ServiceContext());
+	}
+
 	private ObjectDefinition _addCustomObjectDefinition(User user)
 		throws Exception {
 
@@ -448,6 +578,32 @@ public class ObjectDefinitionServiceTest {
 
 		return ObjectDefinitionTestUtil.addCustomObjectDefinition(
 			ObjectDefinitionTestUtil.getRandomName(), user.getUserId());
+	}
+
+	private void _addOrUpdateWorkflowDefinitionLinks(
+			ObjectDefinition objectDefinition,
+			WorkflowDefinitionLink... workflowDefinitionLinks)
+		throws Exception {
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user)) {
+
+			_objectDefinitionService.addOrUpdateWorkflowDefinitionLinks(
+				objectDefinition.getObjectDefinitionId(),
+				Arrays.asList(workflowDefinitionLinks));
+		}
+	}
+
+	private WorkflowDefinitionLink _createWorkflowDefinitionLink(long groupId) {
+		WorkflowDefinitionLink workflowDefinitionLink =
+			_workflowDefinitionLinkLocalService.createWorkflowDefinitionLink(0);
+
+		workflowDefinitionLink.setGroupId(groupId);
+		workflowDefinitionLink.setUserId(_adminUser.getUserId());
+		workflowDefinitionLink.setWorkflowDefinitionName(
+			RandomTestUtil.randomString());
+
+		return workflowDefinitionLink;
 	}
 
 	private long _getRoleId(String roleName) throws Exception {
@@ -478,7 +634,8 @@ public class ObjectDefinitionServiceTest {
 	}
 
 	private void _testAddCustomObjectDefinition(
-			long objectFolderId, String scope, User user)
+			long objectFolderId, String scope, User user,
+			WorkflowDefinitionLink... workflowDefinitionLinks)
 		throws Exception {
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
@@ -499,11 +656,40 @@ public class ObjectDefinitionServiceTest {
 							ObjectFieldConstants.DB_TYPE_STRING,
 							RandomTestUtil.randomString(),
 							StringUtil.randomId())),
-					Collections.emptyList(), new ServiceContext());
+					Arrays.asList(workflowDefinitionLinks),
+					new ServiceContext());
 
 			_objectDefinitionLocalService.publishCustomObjectDefinition(
 				user.getUserId(), objectDefinition.getObjectDefinitionId());
 		}
+	}
+
+	private void _testAddCustomObjectDefinitionWithWorkflowDefinitionLinks()
+		throws Exception {
+
+		// Cannot add a site link without UPDATE permission on the site
+
+		_setResourcePermissions(
+			ObjectConstants.RESOURCE_NAME, ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()), RoleConstants.USER,
+			new String[] {ObjectActionKeys.ADD_OBJECT_DEFINITION});
+
+		Group group = GroupTestUtil.addGroup();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group.getGroupId()),
+			() -> _testAddCustomObjectDefinition(
+				0, ObjectDefinitionConstants.SCOPE_COMPANY, _user,
+				_createWorkflowDefinitionLink(group.getGroupId())));
+
+		_removeResourcePermission(
+			ObjectConstants.RESOURCE_NAME, ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()), RoleConstants.USER,
+			ObjectActionKeys.ADD_OBJECT_DEFINITION);
 	}
 
 	private void _testAddObjectDefinition(
@@ -557,7 +743,9 @@ public class ObjectDefinitionServiceTest {
 			() -> unsafeBiConsumer.accept(0L, _user));
 	}
 
-	private void _testAddSystemObjectDefinition(long objectFolderId, User user)
+	private void _testAddSystemObjectDefinition(
+			long objectFolderId, User user,
+			WorkflowDefinitionLink... workflowDefinitionLinks)
 		throws Exception {
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
@@ -578,8 +766,35 @@ public class ObjectDefinitionServiceTest {
 						ObjectFieldConstants.BUSINESS_TYPE_TEXT,
 						ObjectFieldConstants.DB_TYPE_STRING,
 						RandomTestUtil.randomString(), StringUtil.randomId())),
-				Collections.emptyList());
+				Arrays.asList(workflowDefinitionLinks));
 		}
+	}
+
+	private void _testAddSystemObjectDefinitionWithWorkflowDefinitionLinks()
+		throws Exception {
+
+		// Cannot add a site link without UPDATE permission on the site
+
+		_setResourcePermissions(
+			ObjectConstants.RESOURCE_NAME, ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()), RoleConstants.USER,
+			new String[] {ObjectActionKeys.ADD_OBJECT_DEFINITION});
+
+		Group group = GroupTestUtil.addGroup();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group.getGroupId()),
+			() -> _testAddSystemObjectDefinition(
+				0, _user, _createWorkflowDefinitionLink(group.getGroupId())));
+
+		_removeResourcePermission(
+			ObjectConstants.RESOURCE_NAME, ResourceConstants.SCOPE_COMPANY,
+			String.valueOf(TestPropsValues.getCompanyId()), RoleConstants.USER,
+			ObjectActionKeys.ADD_OBJECT_DEFINITION);
 	}
 
 	private void _testDeleteObjectDefinition(
@@ -636,6 +851,46 @@ public class ObjectDefinitionServiceTest {
 				Collections.emptyList(), Collections.emptyList(),
 				Collections.emptyList(), new ServiceContext());
 		}
+	}
+
+	private void _testUpdateCustomObjectDefinitionWithWorkflowDefinitionLinks()
+		throws Exception {
+
+		// Can keep the existing links
+
+		ObjectDefinition objectDefinition = _addCustomObjectDefinition(
+			ObjectDefinitionConstants.SCOPE_SITE);
+
+		Group group1 = GroupTestUtil.addGroup();
+
+		WorkflowDefinitionLink workflowDefinitionLink =
+			_createWorkflowDefinitionLink(group1.getGroupId());
+
+		_objectDefinitionLocalService.addOrUpdateWorkflowDefinitionLinks(
+			objectDefinition,
+			Collections.singletonList(workflowDefinitionLink));
+
+		_setResourcePermissions(
+			ObjectDefinition.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectDefinition.getObjectDefinitionId()),
+			RoleConstants.USER, new String[] {ActionKeys.UPDATE});
+
+		_updateCustomObjectDefinition(objectDefinition, workflowDefinitionLink);
+
+		// Cannot add a site link without UPDATE permission on the site
+
+		Group group2 = GroupTestUtil.addGroup();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group2.getGroupId()),
+			() -> _updateCustomObjectDefinition(
+				objectDefinition, workflowDefinitionLink,
+				_createWorkflowDefinitionLink(group2.getGroupId())));
 	}
 
 	private void _testUpdateObjectDefinition(
@@ -751,7 +1006,8 @@ public class ObjectDefinitionServiceTest {
 	}
 
 	private void _testUpdateSystemObjectDefinition(
-			ObjectDefinition objectDefinition, long objectFolderId, User user)
+			ObjectDefinition objectDefinition, long objectFolderId, User user,
+			WorkflowDefinitionLink... workflowDefinitionLinks)
 		throws Exception {
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
@@ -762,8 +1018,35 @@ public class ObjectDefinitionServiceTest {
 				objectDefinition.getObjectDefinitionId(), objectFolderId,
 				objectDefinition.getTitleObjectFieldId(),
 				Collections.emptyList(), Collections.emptyList(),
-				Collections.emptyList());
+				Arrays.asList(workflowDefinitionLinks));
 		}
+	}
+
+	private void _testUpdateSystemObjectDefinitionWithWorkflowDefinitionLinks()
+		throws Exception {
+
+		// Cannot add a site link without UPDATE permission on the site
+
+		ObjectDefinition objectDefinition = _addCustomObjectDefinition(
+			ObjectDefinitionConstants.SCOPE_SITE);
+
+		_setResourcePermissions(
+			ObjectDefinition.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectDefinition.getObjectDefinitionId()),
+			RoleConstants.USER, new String[] {ActionKeys.UPDATE});
+
+		Group group = GroupTestUtil.addGroup();
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", Group.class.getName(), StringPool.SPACE,
+				group.getGroupId()),
+			() -> _testUpdateSystemObjectDefinition(
+				objectDefinition, 0, _user,
+				_createWorkflowDefinitionLink(group.getGroupId())));
 	}
 
 	private void _testUpdateTitleObjectFieldId(
@@ -791,6 +1074,27 @@ public class ObjectDefinitionServiceTest {
 		}
 	}
 
+	private void _updateCustomObjectDefinition(
+			ObjectDefinition objectDefinition,
+			WorkflowDefinitionLink... workflowDefinitionLinks)
+		throws Exception {
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user)) {
+
+			_objectDefinitionService.updateCustomObjectDefinition(
+				null, objectDefinition.getObjectDefinitionId(), 0, 0, 0, 0,
+				false, objectDefinition.isActive(), null, null, true, false,
+				true, false, true, false, false, false, false, false, null,
+				RandomTestUtil.randomLocaleStringMap(),
+				ObjectDefinitionTestUtil.getRandomName(), null, null, false,
+				RandomTestUtil.randomLocaleStringMap(),
+				objectDefinition.getScope(), objectDefinition.getStatus(),
+				Collections.emptyList(), Collections.emptyList(),
+				Arrays.asList(workflowDefinitionLinks), new ServiceContext());
+		}
+	}
+
 	private User _adminUser;
 
 	@Inject
@@ -812,5 +1116,9 @@ public class ObjectDefinitionServiceTest {
 	private RoleLocalService _roleLocalService;
 
 	private User _user;
+
+	@Inject
+	private WorkflowDefinitionLinkLocalService
+		_workflowDefinitionLinkLocalService;
 
 }
