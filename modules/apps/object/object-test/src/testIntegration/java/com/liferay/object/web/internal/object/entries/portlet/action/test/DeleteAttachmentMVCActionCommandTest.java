@@ -141,7 +141,8 @@ public class DeleteAttachmentMVCActionCommandTest {
 			new MockHttpServletRequest();
 
 		mockHttpServletRequest.addParameter(
-			"fileEntryId", String.valueOf(fileEntry.getFileEntryId()));
+			"groupId", String.valueOf(fileEntry.getGroupId()));
+		mockHttpServletRequest.addParameter("uuid", fileEntry.getUuid());
 		mockHttpServletRequest.setAttribute(
 			WebKeys.THEME_DISPLAY,
 			new ThemeDisplay() {

@@ -43,7 +43,9 @@ function AttachmentField({fileEntryId}: {fileEntryId: string}) {
 			fileEntryProperties={{
 				contentURL: '',
 				fileEntryId,
+				groupId: '1',
 				title: `${fileEntryId}.pdf`,
+				uuid: `uuid-${fileEntryId}`,
 			}}
 			fileSource="userComputer"
 			handleDelete={() => {}}
@@ -121,6 +123,23 @@ describe('Attachment', () => {
 		(Liferay.detach as jest.Mock).mockImplementation(defaultDetach);
 		(Liferay.fire as jest.Mock).mockReset();
 		(Liferay.on as jest.Mock).mockReset();
+	});
+
+	it('deletes the pending upload by its group ID and UUID', () => {
+		render(<AttachmentField fileEntryId="1" />);
+
+		unloadPage();
+
+		const deleteRequests = (fetch as jest.Mock).mock.calls.filter(
+			([resource]) => String(resource).includes('/delete/')
+		);
+
+		expect(deleteRequests).toHaveLength(1);
+
+		const [[, {body}]] = deleteRequests;
+
+		expect(body.get('_portletNamespace1_groupId')).toBe('1');
+		expect(body.get('_portletNamespace1_uuid')).toBe('uuid-1');
 	});
 
 	it('deletes the pending upload of every Attachment field when the page unloads', () => {
