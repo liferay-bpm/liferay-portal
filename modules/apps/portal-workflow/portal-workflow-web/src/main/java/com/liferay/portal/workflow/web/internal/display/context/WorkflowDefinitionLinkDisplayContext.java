@@ -342,11 +342,8 @@ public class WorkflowDefinitionLinkDisplayContext {
 			return true;
 		}
 
-		WorkflowDefinition workflowDefinition =
-			WorkflowDefinitionManagerUtil.liberalGetWorkflowDefinition(
-				_workflowDefinitionLinkRequestHelper.getCompanyId(),
-				workflowDefinitionLink.getWorkflowDefinitionName(),
-				workflowDefinitionLink.getWorkflowDefinitionVersion());
+		WorkflowDefinition workflowDefinition = _getWorkflowDefinition(
+			workflowDefinitionLink);
 
 		return workflowDefinition.isActive();
 	}
@@ -477,11 +474,8 @@ public class WorkflowDefinitionLinkDisplayContext {
 			_getWorkflowDefinitionLink(workflowHandler.getClassName());
 
 		if (workflowDefinitionLink != null) {
-			WorkflowDefinition workflowDefinition =
-				WorkflowDefinitionManagerUtil.liberalGetWorkflowDefinition(
-					_workflowDefinitionLinkRequestHelper.getCompanyId(),
-					workflowDefinitionLink.getWorkflowDefinitionName(),
-					workflowDefinitionLink.getWorkflowDefinitionVersion());
+			WorkflowDefinition workflowDefinition = _getWorkflowDefinition(
+				workflowDefinitionLink);
 
 			if (!workflowDefinition.isActive()) {
 				return workflowDefinition.getTitle(
@@ -554,6 +548,27 @@ public class WorkflowDefinitionLinkDisplayContext {
 		PortletDisplay portletDisplay = themeDisplay.getPortletDisplay();
 
 		return portletDisplay.getPortletName();
+	}
+
+	private WorkflowDefinition _getWorkflowDefinition(
+			WorkflowDefinitionLink workflowDefinitionLink)
+		throws PortalException {
+
+		WorkflowDefinition latestWorkflowDefinition =
+			WorkflowDefinitionManagerUtil.liberalGetLatestWorkflowDefinition(
+				_workflowDefinitionLinkRequestHelper.getCompanyId(),
+				workflowDefinitionLink.getWorkflowDefinitionName());
+
+		if (latestWorkflowDefinition.getVersion() ==
+				workflowDefinitionLink.getWorkflowDefinitionVersion()) {
+
+			return latestWorkflowDefinition;
+		}
+
+		return WorkflowDefinitionManagerUtil.liberalGetWorkflowDefinition(
+			_workflowDefinitionLinkRequestHelper.getCompanyId(),
+			workflowDefinitionLink.getWorkflowDefinitionName(),
+			workflowDefinitionLink.getWorkflowDefinitionVersion());
 	}
 
 	private WorkflowDefinitionLink _getWorkflowDefinitionLink(
