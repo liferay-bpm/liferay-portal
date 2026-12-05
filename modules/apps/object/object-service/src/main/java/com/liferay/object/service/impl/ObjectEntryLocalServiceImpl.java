@@ -828,7 +828,8 @@ public class ObjectEntryLocalServiceImpl
 				objectDefinition.getObjectDefinitionId());
 
 		for (ObjectField objectField : objectFields) {
-			if (!ObjectFieldUtil.isReadOnly(
+			if (ObjectFieldUtil.isImmutable(objectField) ||
+				!ObjectFieldUtil.isReadOnly(
 					_ddmExpressionFactory, objectEntry, objectField, userId)) {
 
 				continue;
@@ -8697,6 +8698,15 @@ public class ObjectEntryLocalServiceImpl
 				objectDefinition, values);
 		}
 
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		List<ObjectField> objectFields = objectFieldBag.getObjectFields();
+
+		if (!move) {
+			ObjectFieldUtil.validateImmutableObjectFields(
+				objectEntry.getValues(), objectFields, values);
+		}
+
 		_contributeValues(
 			objectEntry.getGroupId(), objectDefinition, userId, values);
 
@@ -8708,10 +8718,6 @@ public class ObjectEntryLocalServiceImpl
 		}
 
 		Map<ObjectField, Set<DLFileEntry>> dlFileEntriesMap = new HashMap<>();
-
-		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
-
-		List<ObjectField> objectFields = objectFieldBag.getObjectFields();
 
 		_validateValues(
 			objectEntry.getDefaultLanguageId(), dlFileEntriesMap,
@@ -9563,8 +9569,9 @@ public class ObjectEntryLocalServiceImpl
 		throws PortalException {
 
 		if (!objectField.isRequired() ||
-			(serviceContext.getWorkflowAction() ==
-				WorkflowConstants.ACTION_SAVE_DRAFT)) {
+			((serviceContext.getWorkflowAction() ==
+				WorkflowConstants.ACTION_SAVE_DRAFT) &&
+			 !ObjectFieldUtil.isImmutable(objectField))) {
 
 			return;
 		}
