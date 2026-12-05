@@ -11,6 +11,7 @@ import com.liferay.object.constants.ObjectEntryFolderConstants;
 import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.constants.ObjectValidationRuleConstants;
 import com.liferay.object.constants.ObjectValidationRuleSettingConstants;
+import com.liferay.object.entry.util.ObjectEntryPayloadUtil;
 import com.liferay.object.exception.NoSuchObjectValidationRuleException;
 import com.liferay.object.exception.ObjectValidationRuleEngineException;
 import com.liferay.object.exception.ObjectValidationRuleNameException;
@@ -59,6 +60,9 @@ import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.SystemProperties;
 import com.liferay.portal.security.script.management.test.rule.ScriptManagementConfigurationTestRule;
 import com.liferay.portal.security.script.management.test.util.ScriptManagementConfigurationTestUtil;
+import com.liferay.portal.test.log.LogCapture;
+import com.liferay.portal.test.log.LogEntry;
+import com.liferay.portal.test.log.LoggerTestUtil;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -1106,46 +1110,62 @@ public class ObjectValidationRuleLocalServiceTest {
 
 		String externalReferenceCode = RandomTestUtil.randomString();
 
-		try {
-			_objectEntryLocalService.addObjectEntry(
-				0, TestPropsValues.getUserId(),
-				_objectDefinition.getObjectDefinitionId(),
-				ObjectEntryFolderConstants.
-					PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
-				null,
-				HashMapBuilder.<String, Serializable>put(
-					"externalReferenceCode", externalReferenceCode
-				).put(
-					"textObjectField", RandomTestUtil.randomString()
-				).build(),
-				ServiceContextTestUtil.getServiceContext());
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
 
-			Assert.fail();
+		PermissionThreadLocal.setPermissionChecker(null);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				ObjectEntryPayloadUtil.class.getName(), LoggerTestUtil.ERROR)) {
+
+			try {
+				_objectEntryLocalService.addObjectEntry(
+					0, TestPropsValues.getUserId(),
+					_objectDefinition.getObjectDefinitionId(),
+					ObjectEntryFolderConstants.
+						PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
+					null,
+					HashMapBuilder.<String, Serializable>put(
+						"externalReferenceCode", externalReferenceCode
+					).put(
+						"textObjectField", RandomTestUtil.randomString()
+					).build(),
+					ServiceContextTestUtil.getServiceContext());
+
+				Assert.fail();
+			}
+			catch (ModelListenerException modelListenerException) {
+				ObjectValidationRuleEngineException
+					objectValidationRuleEngineException =
+						(ObjectValidationRuleEngineException)
+							modelListenerException.getCause();
+
+				List<ObjectValidationRuleResult> objectValidationRuleResults =
+					objectValidationRuleEngineException.
+						getObjectValidationRuleResults();
+
+				ObjectValidationRuleResult objectValidationRuleResult =
+					objectValidationRuleResults.get(0);
+
+				Assert.assertEquals(
+					objectValidationRule.getExternalReferenceCode(),
+					objectValidationRuleResult.getExternalReferenceCode());
+				Assert.assertEquals(
+					externalReferenceCode,
+					objectValidationRuleResult.
+						getObjectEntryExternalReferenceCode());
+
+				Assert.assertEquals(
+					objectValidationRuleResults.toString(), 1,
+					objectValidationRuleResults.size());
+			}
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 0, logEntries.size());
 		}
-		catch (ModelListenerException modelListenerException) {
-			ObjectValidationRuleEngineException
-				objectValidationRuleEngineException =
-					(ObjectValidationRuleEngineException)
-						modelListenerException.getCause();
-
-			List<ObjectValidationRuleResult> objectValidationRuleResults =
-				objectValidationRuleEngineException.
-					getObjectValidationRuleResults();
-
-			ObjectValidationRuleResult objectValidationRuleResult =
-				objectValidationRuleResults.get(0);
-
-			Assert.assertEquals(
-				objectValidationRule.getExternalReferenceCode(),
-				objectValidationRuleResult.getExternalReferenceCode());
-			Assert.assertEquals(
-				externalReferenceCode,
-				objectValidationRuleResult.
-					getObjectEntryExternalReferenceCode());
-
-			Assert.assertEquals(
-				objectValidationRuleResults.toString(), 1,
-				objectValidationRuleResults.size());
+		finally {
+			PermissionThreadLocal.setPermissionChecker(permissionChecker);
 		}
 	}
 

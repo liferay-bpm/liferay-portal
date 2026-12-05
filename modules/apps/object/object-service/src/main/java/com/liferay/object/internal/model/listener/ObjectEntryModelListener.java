@@ -64,6 +64,9 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.search.Indexer;
 import com.liferay.portal.kernel.search.IndexerRegistryUtil;
 import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
+import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -780,15 +783,30 @@ public class ObjectEntryModelListener extends BaseModelListener<ObjectEntry> {
 					objectEntry.getObjectDefinitionId(), true);
 
 			if (count > 0) {
-				_objectValidationRuleLocalService.validate(
-					objectEntry, objectEntry.getObjectDefinitionId(),
-					ObjectEntryPayloadUtil.getPayloadJSONObject(
-						_dtoConverterRegistry, _jsonFactory, null,
-						_objectDefinitionLocalService.getObjectDefinition(
-							objectEntry.getObjectDefinitionId()),
-						objectEntry, originalObjectEntry, null,
-						_userLocalService.getUser(userId)),
-					userId);
+				PermissionChecker permissionChecker =
+					PermissionThreadLocal.getPermissionChecker();
+
+				try {
+					User user = _userLocalService.getUser(userId);
+
+					if (permissionChecker == null) {
+						PermissionThreadLocal.setPermissionChecker(
+							_permissionCheckerFactory.create(user));
+					}
+
+					_objectValidationRuleLocalService.validate(
+						objectEntry, objectEntry.getObjectDefinitionId(),
+						ObjectEntryPayloadUtil.getPayloadJSONObject(
+							_dtoConverterRegistry, _jsonFactory, null,
+							_objectDefinitionLocalService.getObjectDefinition(
+								objectEntry.getObjectDefinitionId()),
+							objectEntry, originalObjectEntry, null, user),
+						userId);
+				}
+				finally {
+					PermissionThreadLocal.setPermissionChecker(
+						permissionChecker);
+				}
 			}
 		}
 		catch (PortalException portalException) {
@@ -844,6 +862,9 @@ public class ObjectEntryModelListener extends BaseModelListener<ObjectEntry> {
 	@Reference
 	private ObjectViewFilterColumnLocalService
 		_objectViewFilterColumnLocalService;
+
+	@Reference
+	private PermissionCheckerFactory _permissionCheckerFactory;
 
 	private ServiceTrackerList<RelevantObjectEntryModelListener>
 		_relevantObjectEntryModelListeners;
