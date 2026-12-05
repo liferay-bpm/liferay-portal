@@ -801,7 +801,7 @@ public class ObjectRelatedModelsProviderTest {
 			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
 			ObjectFieldConstants.DB_TYPE_STRING, null, false, false, null,
 			LocalizedMapUtil.getLocalizedMap("Able"), false, "able", null, null,
-			false, false, Collections.emptyList());
+			null, false, false, Collections.emptyList());
 
 		_objectDefinition3.setTitleObjectFieldId(
 			objectField.getObjectFieldId());
@@ -826,7 +826,7 @@ public class ObjectRelatedModelsProviderTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		ObjectEntry objectEntry1 = _addObjectEntry(
@@ -908,7 +908,7 @@ public class ObjectRelatedModelsProviderTest {
 				objectDefinition2.getObjectDefinitionId(), 0, deletionType,
 				null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false, relationshipType, null);
+				StringUtil.randomId(), null, false, relationshipType, null);
 
 		if (!StringUtil.equals(
 				relationshipType,

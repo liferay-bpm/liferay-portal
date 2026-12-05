@@ -28,6 +28,7 @@ import com.liferay.object.exception.ObjectRelationshipDeletionTypeException;
 import com.liferay.object.exception.ObjectRelationshipEdgeException;
 import com.liferay.object.exception.ObjectRelationshipNameException;
 import com.liferay.object.exception.ObjectRelationshipParameterObjectFieldIdException;
+import com.liferay.object.exception.ObjectRelationshipPriorityException;
 import com.liferay.object.exception.ObjectRelationshipReverseException;
 import com.liferay.object.exception.ObjectRelationshipSystemException;
 import com.liferay.object.exception.ObjectRelationshipTypeException;
@@ -205,6 +206,7 @@ public class ObjectRelationshipLocalServiceTest {
 		_testAddObjectRelationshipOneToOne(
 			_objectDefinition1, _objectDefinition2);
 		_testAddObjectRelationshipWithObjectField();
+		_testAddObjectRelationshipWithPriority();
 		_testCreateManyToManyObjectRelationshipTable(_objectDefinition1, false);
 		_testCreateManyToManyObjectRelationshipTable(_objectDefinition1, true);
 
@@ -230,8 +232,8 @@ public class ObjectRelationshipLocalServiceTest {
 				depotObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectDefinitionScopeException.class,
 			"An object definition scoped by depot can only be related to " +
@@ -242,8 +244,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		_objectDefinitionLocalService.deleteObjectDefinition(
 			depotObjectDefinition);
@@ -255,8 +257,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
-				null);
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		AssertUtils.assertFailure(
 			DuplicateObjectRelationshipException.class,
@@ -270,8 +272,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		ObjectDefinition userObjectDefinition =
 			_objectDefinitionLocalService.fetchObjectDefinitionByClassName(
@@ -286,7 +288,7 @@ public class ObjectRelationshipLocalServiceTest {
 				userObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, true,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		int expectedAvailableLength = 16;
@@ -304,7 +306,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"a" + StringUtil.randomString(40), false,
+				"a" + StringUtil.randomString(40), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		String objectFieldName1 = "a" + RandomTestUtil.randomString();
@@ -346,7 +348,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				objectFieldName1, false,
+				objectFieldName1, null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipNameException.class,
@@ -361,7 +363,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				objectFieldName2, false,
+				objectFieldName2, null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipNameException.class,
@@ -376,7 +378,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				objectFieldName1, false,
+				objectFieldName1, null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipNameException.class,
@@ -391,7 +393,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				objectFieldName2, false,
+				objectFieldName2, null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		ObjectDefinition objectDefinition =
@@ -410,8 +412,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipNameException.class,
 			StringBundler.concat(
@@ -425,8 +427,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		AssertUtils.assertFailure(
 			ObjectRelationshipNameException.class,
@@ -441,8 +443,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"able", false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null));
+				"able", null, false,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		_objectRelationshipLocalService.deleteObjectRelationship(
 			objectRelationship);
@@ -458,7 +460,7 @@ public class ObjectRelationshipLocalServiceTest {
 				RandomTestUtil.randomLong(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipParameterObjectFieldIdException.class,
@@ -472,7 +474,7 @@ public class ObjectRelationshipLocalServiceTest {
 				RandomTestUtil.randomLong(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipSystemException.class, false,
@@ -483,7 +485,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), true,
+				StringUtil.randomId(), null, true,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 	}
 
@@ -534,7 +536,7 @@ public class ObjectRelationshipLocalServiceTest {
 				depotObjectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		DepotEntry depotEntry1 = _depotEntryLocalService.addDepotEntry(
@@ -612,7 +614,7 @@ public class ObjectRelationshipLocalServiceTest {
 				siteObjectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectEntry objectEntry3 = _objectEntryLocalService.addObjectEntry(
@@ -653,7 +655,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		AssertUtils.assertFailure(
@@ -668,7 +670,7 @@ public class ObjectRelationshipLocalServiceTest {
 				RandomTestUtil.randomLong(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 		AssertUtils.assertFailure(
 			ObjectRelationshipTypeException.class,
@@ -679,7 +681,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_unmodifiableSystemObjectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null));
 
 		_testAddObjectRelationshipManyToMany(
@@ -766,7 +768,7 @@ public class ObjectRelationshipLocalServiceTest {
 						false,
 						LocalizedMapUtil.getLocalizedMap(
 							RandomTestUtil.randomString()),
-						StringUtil.randomId(), false,
+						StringUtil.randomId(), null, false,
 						ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 				_objectRelationshipLocalService.deleteObjectRelationship(
@@ -782,7 +784,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), true,
+				StringUtil.randomId(), null, true,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		AssertUtils.assertFailure(
@@ -849,7 +851,7 @@ public class ObjectRelationshipLocalServiceTest {
 			objectDefinition2.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			StringUtil.randomId(), false,
+			StringUtil.randomId(), null, false,
 			ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		_objectRelationshipLocalService.
@@ -903,7 +905,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		relatedInfoItemCollectionProvider = serviceTrackerMap.getService(
@@ -927,7 +929,7 @@ public class ObjectRelationshipLocalServiceTest {
 				childObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		Assert.assertNull(
@@ -966,7 +968,7 @@ public class ObjectRelationshipLocalServiceTest {
 			childObjectDefinition.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			StringUtil.randomId(), false,
+			StringUtil.randomId(), null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		Assert.assertNull(
@@ -1020,7 +1022,7 @@ public class ObjectRelationshipLocalServiceTest {
 					LocaleUtil.US, RandomTestUtil.randomString()
 				).build(),
 				false, LocalizedMapUtil.getLocalizedMap("Able"),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		Assert.assertEquals(
@@ -1037,7 +1039,7 @@ public class ObjectRelationshipLocalServiceTest {
 				externalReferenceCode,
 				objectRelationship1.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
-				false, LocalizedMapUtil.getLocalizedMap("Baker"), null);
+				false, LocalizedMapUtil.getLocalizedMap("Baker"), null, null);
 
 		Assert.assertEquals(
 			externalReferenceCode,
@@ -1067,7 +1069,7 @@ public class ObjectRelationshipLocalServiceTest {
 				externalReferenceCode,
 				reverseObjectRelationship.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
-				false, LocalizedMapUtil.getLocalizedMap("Able"), null);
+				false, LocalizedMapUtil.getLocalizedMap("Able"), null, null);
 
 		Assert.assertEquals(
 			externalReferenceCode,
@@ -1101,7 +1103,7 @@ public class ObjectRelationshipLocalServiceTest {
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
 				true,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				null));
+				null, null));
 
 		AssertUtils.assertFailure(
 			ObjectRelationshipDeletionTypeException.MustHaveCascadeDeletionType.
@@ -1113,7 +1115,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectRelationship2.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, true,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				null));
+				null, null));
 
 		TreeTestUtil.deleteObjectDefinitionHierarchy(
 			_objectDefinitionLocalService, new String[] {"C_A", "C_AA"},
@@ -1126,7 +1128,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap("Able"), StringUtil.randomId(),
-				false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
+				null, false, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
+				null);
 
 		AssertUtils.assertFailure(
 			ObjectRelationshipEdgeException.class,
@@ -1141,7 +1144,8 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap("Able"), StringUtil.randomId(),
-				false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+				null, false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
+				null);
 
 		AssertUtils.assertFailure(
 			ObjectRelationshipEdgeException.class,
@@ -1161,7 +1165,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectRelationship5.getParameterObjectFieldId(),
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, true,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				null));
+				null, null));
 
 		ObjectRelationship objectRelationship6 =
 			_objectRelationshipLocalService.addObjectRelationship(
@@ -1170,7 +1174,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectField objectField2 = _objectFieldLocalService.updateRequired(
@@ -1183,7 +1187,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectRelationship6.getExternalReferenceCode(),
 				objectRelationship6.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
-				false, objectRelationship6.getLabelMap(), null);
+				false, objectRelationship6.getLabelMap(), null, null);
 
 		objectField2 = _objectFieldLocalService.fetchObjectField(
 			objectRelationship6.getObjectFieldId2());
@@ -1197,18 +1201,23 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap("Able"), StringUtil.randomId(),
-				true, ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
+				null, true, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
+				null);
 
 		systemObjectRelationship =
 			_objectRelationshipLocalService.updateObjectRelationship(
 				systemObjectRelationship.getExternalReferenceCode(),
 				systemObjectRelationship.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE, null,
-				false, LocalizedMapUtil.getLocalizedMap("Able"), null);
+				false, LocalizedMapUtil.getLocalizedMap("Able"), null, null);
 
 		Assert.assertEquals(
 			ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE,
 			systemObjectRelationship.getDeletionType());
+
+		// Priority
+
+		_testUpdateObjectRelationshipWithPriority();
 
 		// Requests from forbidden bundles can only update the label
 
@@ -1222,7 +1231,8 @@ public class ObjectRelationshipLocalServiceTest {
 					systemObjectRelationship.getExternalReferenceCode(),
 					systemObjectRelationship.getObjectRelationshipId(), 0,
 					ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null,
-					false, LocalizedMapUtil.getLocalizedMap("Baker"), null);
+					false, LocalizedMapUtil.getLocalizedMap("Baker"), null,
+					null);
 		}
 		finally {
 			SystemProperties.set("liferay.mode", liferayMode);
@@ -1593,7 +1603,7 @@ public class ObjectRelationshipLocalServiceTest {
 			_objectDefinition2.getObjectDefinitionId(), 0,
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			objectRelationshipName, false,
+			objectRelationshipName, null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectField objectField = _objectFieldLocalService.getObjectField(
@@ -1609,7 +1619,7 @@ public class ObjectRelationshipLocalServiceTest {
 			objectField.getObjectFieldId(),
 			ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-			StringUtil.randomId(), false,
+			StringUtil.randomId(), null, false,
 			ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 	}
 
@@ -1664,7 +1674,7 @@ public class ObjectRelationshipLocalServiceTest {
 			objectRelationship.getExternalReferenceCode(),
 			objectRelationship.getObjectRelationshipId(), 0,
 			objectRelationship.getDeletionType(), null, true,
-			objectRelationship.getLabelMap(), null);
+			objectRelationship.getLabelMap(), null, null);
 	}
 
 	private boolean _hasColumn(String tableName, String columnName)
@@ -1714,8 +1724,8 @@ public class ObjectRelationshipLocalServiceTest {
 				objectDefinition2.getObjectDefinitionId(), 0, deletionType,
 				null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				name, system, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null);
+				name, null, system,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		Map<String, String> pkObjectFieldDBColumnNames =
 			ObjectRelationshipUtil.getPKObjectFieldDBColumnNames(
@@ -1771,8 +1781,8 @@ public class ObjectRelationshipLocalServiceTest {
 				objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				name, system, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
-				null);
+				name, null, system,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		String objectFieldNamePrefix = "r_" + name + "_";
 
@@ -1917,7 +1927,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				RandomTestUtil.randomLocaleStringMap(),
-				"a" + RandomTestUtil.randomString(), false,
+				"a" + RandomTestUtil.randomString(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
 				new ObjectFieldBuilder(
 				).externalReferenceCode(
@@ -1939,7 +1949,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				objectRelationshipName, false,
+				objectRelationshipName, null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		AssertUtils.assertFailure(
@@ -1956,7 +1966,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"a" + RandomTestUtil.randomString(), false,
+				"a" + RandomTestUtil.randomString(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
 				new ObjectFieldBuilder(
 				).externalReferenceCode(
@@ -1985,7 +1995,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition2.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				name, false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
+				name, null, false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY,
 				new ObjectFieldBuilder(
 				).externalReferenceCode(
 					RandomTestUtil.randomString()
@@ -2036,6 +2046,111 @@ public class ObjectRelationshipLocalServiceTest {
 			objectRelationship);
 	}
 
+	private void _testAddObjectRelationshipWithPriority() throws Exception {
+		int maxMetadataPriority =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition1.getObjectDefinitionId());
+
+		AssertUtils.assertFailure(
+			ObjectRelationshipPriorityException.class,
+			"Priority must be greater than " + maxMetadataPriority,
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), maxMetadataPriority, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
+
+		ObjectDefinition userObjectDefinition =
+			_objectDefinitionLocalService.fetchObjectDefinitionByClassName(
+				TestPropsValues.getCompanyId(), User.class.getName());
+
+		AssertUtils.assertFailure(
+			ObjectRelationshipSystemException.class,
+			"Priority cannot be set for object relationships of unmodifiable " +
+				"system object definitions",
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				userObjectDefinition.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), RandomTestUtil.randomInt(), false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
+
+		ObjectRelationship objectRelationship1 =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService, _objectDefinition1,
+				_objectDefinition2);
+
+		ObjectRelationship objectRelationship2 =
+			_objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), objectRelationship1.getPriority() + 2000,
+				false, ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+
+		Assert.assertEquals(
+			objectRelationship1.getPriority() + 2000,
+			objectRelationship2.getPriority());
+
+		ObjectRelationship objectRelationship3 =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService, _objectDefinition1,
+				_objectDefinition2);
+
+		Assert.assertEquals(
+			objectRelationship2.getPriority() + 1000,
+			objectRelationship3.getPriority());
+
+		ObjectField objectField2 = _objectFieldLocalService.getObjectField(
+			objectRelationship2.getObjectFieldId2());
+		ObjectField objectField3 = _objectFieldLocalService.getObjectField(
+			objectRelationship3.getObjectFieldId2());
+
+		Assert.assertEquals(
+			objectField2.getPriority() + 1000, objectField3.getPriority());
+
+		ObjectField objectField4 = new ObjectFieldBuilder(
+		).labelMap(
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+		).name(
+			"a_" + RandomTestUtil.randomString()
+		).build();
+
+		objectField4.setPriority(objectField3.getPriority() + 2000);
+
+		ObjectRelationship objectRelationship4 =
+			_objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_objectDefinition1.getObjectDefinitionId(),
+				_objectDefinition2.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), null, false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, objectField4);
+
+		objectField4 = _objectFieldLocalService.getObjectField(
+			objectRelationship4.getObjectFieldId2());
+
+		Assert.assertEquals(
+			objectField3.getPriority() + 2000, objectField4.getPriority());
+
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship1);
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship2);
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship3);
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship4);
+	}
+
 	private void _testCreateManyToManyObjectRelationshipTable(
 			ObjectDefinition objectDefinition, boolean system)
 		throws Exception {
@@ -2057,8 +2172,8 @@ public class ObjectRelationshipLocalServiceTest {
 				relatedObjectDefinition.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				name, system, ObjectRelationshipConstants.TYPE_MANY_TO_MANY,
-				null);
+				name, null, system,
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY, null);
 
 		Assert.assertEquals(
 			StringPool.BLANK, objectRelationship.getDBTableName());
@@ -2136,7 +2251,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		long parameterObjectFieldId = RandomTestUtil.randomLong();
@@ -2152,7 +2267,7 @@ public class ObjectRelationshipLocalServiceTest {
 				parameterObjectFieldId,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		List<ObjectField> objectFields =
@@ -2174,7 +2289,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectField1.getObjectFieldId(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		objectFields = _objectFieldLocalService.getObjectFields(
@@ -2193,7 +2308,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectField2.getObjectFieldId(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		ObjectRelationship objectRelationship =
@@ -2203,7 +2318,7 @@ public class ObjectRelationshipLocalServiceTest {
 				_objectDefinition1.getObjectDefinitionId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_ONE, null);
 
 		AssertUtils.assertFailure(
@@ -2220,7 +2335,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectRelationship.getObjectFieldId2(),
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		_objectRelationshipLocalService.deleteObjectRelationship(
@@ -2246,7 +2361,7 @@ public class ObjectRelationshipLocalServiceTest {
 				).build(),
 				false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				StringUtil.randomId(), false,
+				StringUtil.randomId(), null, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
 
 		ObjectField objectField = _objectFieldLocalService.getObjectField(
@@ -2271,7 +2386,7 @@ public class ObjectRelationshipLocalServiceTest {
 				objectRelationship.getExternalReferenceCode(),
 				objectRelationship.getObjectRelationshipId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_PREVENT,
-				descriptionMap, false, objectRelationship.getLabelMap(),
+				descriptionMap, false, objectRelationship.getLabelMap(), null,
 				newObjectField);
 
 		if (MapUtil.isNotEmpty(descriptionMap)) {
@@ -2286,6 +2401,68 @@ public class ObjectRelationshipLocalServiceTest {
 
 		Assert.assertEquals(
 			description, objectField.getDescription(LocaleUtil.US));
+	}
+
+	private void _testUpdateObjectRelationshipWithPriority() throws Exception {
+		ObjectRelationship objectRelationship =
+			ObjectRelationshipTestUtil.addObjectRelationship(
+				_objectRelationshipLocalService, _objectDefinition1,
+				_objectDefinition2);
+
+		ObjectField objectField = new TextObjectFieldBuilder(
+		).labelMap(
+			LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString())
+		).build();
+
+		int maxMetadataPriority2 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition2.getObjectDefinitionId());
+
+		objectField.setPriority(maxMetadataPriority2 + 3000);
+
+		int maxMetadataPriority1 =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				_objectDefinition1.getObjectDefinitionId());
+
+		objectRelationship =
+			_objectRelationshipLocalService.updateObjectRelationship(
+				objectRelationship.getExternalReferenceCode(),
+				objectRelationship.getObjectRelationshipId(), 0,
+				objectRelationship.getDeletionType(), null, false,
+				objectRelationship.getLabelMap(), maxMetadataPriority1 + 2000,
+				objectField);
+
+		Assert.assertEquals(
+			maxMetadataPriority1 + 2000, objectRelationship.getPriority());
+
+		objectField = _objectFieldLocalService.getObjectField(
+			objectRelationship.getObjectFieldId2());
+
+		Assert.assertEquals(
+			maxMetadataPriority2 + 3000, objectField.getPriority());
+
+		objectRelationship =
+			_objectRelationshipLocalService.updateObjectRelationship(
+				objectRelationship.getExternalReferenceCode(),
+				objectRelationship.getObjectRelationshipId(), 0,
+				objectRelationship.getDeletionType(), null, false,
+				objectRelationship.getLabelMap(), null,
+				new TextObjectFieldBuilder(
+				).labelMap(
+					objectField.getLabelMap()
+				).build());
+
+		Assert.assertEquals(
+			maxMetadataPriority1 + 2000, objectRelationship.getPriority());
+
+		objectField = _objectFieldLocalService.getObjectField(
+			objectRelationship.getObjectFieldId2());
+
+		Assert.assertEquals(
+			maxMetadataPriority2 + 3000, objectField.getPriority());
+
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			objectRelationship);
 	}
 
 	@Inject
