@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+
+<workflow-definition
+	xmlns="urn:liferay.com:liferay-workflow_7.4.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="urn:liferay.com:liferay-workflow_7.4.0 http://www.liferay.com/dtd/liferay-workflow-definition_7_4_0.xsd"
+>
+	<fork>
+		<name>fork</name>
+		<labels>
+			<label language-id="en_US">Fork</label>
+		</labels>
+		<transitions>
+			<transition>
+				<name>end</name>
+				<target>end</target>
+				<default>true</default>
+			</transition>
+		</transitions>
+	</fork>
+	<state>
+		<name>start</name>
+		<initial>true</initial>
+		<labels>
+			<label language-id="en_US">Start</label>
+		</labels>
+		<transitions>
+			<transition>
+				<name>fork</name>
+				<target>fork</target>
+				<default>true</default>
+			</transition>
+		</transitions>
+	</state>
+	<state>
+		<name>end</name>
+		<labels>
+			<label language-id="en_US">End</label>
+		</labels>
+	</state>
+</workflow-definition>
