@@ -58,7 +58,6 @@ import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.mail.MailMessage;
 import com.liferay.portal.test.mail.MailServiceTestUtil;
 import com.liferay.portal.test.rule.FeatureFlag;
-import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
@@ -508,26 +507,12 @@ public class CalendarBookingLocalServiceTest {
 		Assert.assertTrue(secondChildCalendarBooking.isDenied());
 	}
 
-	@FeatureFlags(
-		featureFlags = {
-			@FeatureFlag(value = "LPD-11235"), @FeatureFlag(value = "LPD-31212")
-		}
-	)
+	@FeatureFlag("LPD-11235")
 	@Test
 	public void testAddCalendarBookingWithVideoDescriptionWithCKEditor4()
 		throws Exception {
 
-		_testAddCalendarBookingWithVideoDescription(
-			StringBundler.concat(
-				"<div class=\"embed-responsive embed-responsive-16by9\" ",
-				"data-embed-id=",
-				"\"https://www.youtube.com/embed/6LjQ7Z99N74?rel=0\" ",
-				"data-styles=\"{&quot;width&quot;:&quot;81%&quot;}",
-				"\" style=\"width:81%\"><iframe allow=\"autoplay; ",
-				"encrypted-media\" allowfullscreen=\"\" frameborder=\"0\" ",
-				"height=\"315\" src=",
-				"\"https://www.youtube.com/embed/6LjQ7Z99N74?rel=0\" ",
-				"width=\"560\"></iframe></div><p>&nbsp;</p>"));
+		_testAddCalendarBookingWithVideoDescription(_CKEDITOR_4_VIDEO_HTML);
 	}
 
 	@FeatureFlag(enable = false, value = "LPD-11235")
@@ -535,16 +520,18 @@ public class CalendarBookingLocalServiceTest {
 	public void testAddCalendarBookingWithVideoDescriptionWithCKEditor5()
 		throws Exception {
 
-		_testAddCalendarBookingWithVideoDescription(
-			StringBundler.concat(
-				"<figure class=\"media\"><div data-oembed-url=\"",
-				"https://www.youtube.com/watch?v=6LjQ7Z99N74\">",
-				"<div style=\"height: 0; padding-bottom: 56.2493%; position: ",
-				"relative;\"><iframe allow=\"autoplay; encrypted-media\" ",
-				"allowfullscreen=\"\" frameborder=\"0\" ",
-				"src=\"https://www.youtube.com/embed/6LjQ7Z99N74\" ",
-				"style=\"height: 100%; left: 0; position: absolute; top: 0; ",
-				"width: 100%;\"></iframe></div></div></figure>"));
+		_testAddCalendarBookingWithVideoDescription(_CKEDITOR_5_VIDEO_HTML);
+	}
+
+	@FeatureFlag("LPD-31212")
+	@Test
+	public void testAddCalendarBookingWithVideoDescriptionWithValidationsDisabled()
+		throws Exception {
+
+		_testAddCalendarBookingWithVideoDescriptionWithValidationsDisabled(
+			_CKEDITOR_4_VIDEO_HTML);
+		_testAddCalendarBookingWithVideoDescriptionWithValidationsDisabled(
+			_CKEDITOR_5_VIDEO_HTML);
 	}
 
 	@Test
@@ -3023,6 +3010,28 @@ public class CalendarBookingLocalServiceTest {
 		Assert.assertFalse(titleMap.containsKey(LocaleUtil.GERMANY));
 	}
 
+	@FeatureFlag(enable = false, value = "LPD-11235")
+	@Test
+	public void testUpdateCalendarBookingWithVideoDescriptionWithCKEditor5()
+		throws Exception {
+
+		CalendarBooking calendarBooking = _addCalendarBooking(
+			RandomTestUtil.randomString());
+
+		calendarBooking = _calendarBookingLocalService.updateCalendarBooking(
+			_user.getUserId(), calendarBooking.getCalendarBookingId(),
+			calendarBooking.getCalendarId(), new long[0],
+			calendarBooking.getTitleMap(),
+			HashMapBuilder.put(
+				LocaleUtil.getDefault(), _CKEDITOR_5_VIDEO_HTML + _SCRIPT_HTML
+			).build(),
+			RandomTestUtil.randomString(), calendarBooking.getStartTime(),
+			calendarBooking.getEndTime(), false, null, 0, null, 0, null,
+			createServiceContext());
+
+		_assertVideoDescription(calendarBooking);
+	}
+
 	@Test
 	public void testUpdateChildCalendarBookingPreservesStatus()
 		throws Exception {
@@ -3614,6 +3623,35 @@ public class CalendarBookingLocalServiceTest {
 			"Single Approver", 1);
 	}
 
+	private CalendarBooking _addCalendarBooking(String description)
+		throws Exception {
+
+		ServiceContext serviceContext = createServiceContext();
+
+		Calendar calendar = CalendarTestUtil.addCalendar(_user, serviceContext);
+
+		long startTime = System.currentTimeMillis();
+
+		return CalendarBookingTestUtil.addCalendarBooking(
+			_user, calendar, new long[0],
+			RandomTestUtil.randomLocaleStringMap(),
+			HashMapBuilder.put(
+				LocaleUtil.getDefault(), description
+			).build(),
+			startTime, startTime + (Time.HOUR * 10), null, (int)startTime,
+			NotificationType.EMAIL, 0, NotificationType.EMAIL, serviceContext);
+	}
+
+	private void _assertVideoDescription(CalendarBooking calendarBooking) {
+		String description = calendarBooking.getDescription(
+			LocaleUtil.getDefault());
+
+		Assert.assertFalse(description.contains("<script"));
+		Assert.assertTrue(description.contains("sandbox=\"\""));
+		Assert.assertTrue(
+			description.contains("src=\"https://www.example.com/embed/abc"));
+	}
+
 	private void _completeWorkflow(Group group) throws Exception {
 		for (WorkflowTask workflowTask : _getWorkflowTasks()) {
 			workflowTask = _workflowTaskManager.assignWorkflowTaskToUser(
@@ -3651,34 +3689,43 @@ public class CalendarBookingLocalServiceTest {
 	private void _testAddCalendarBookingWithVideoDescription(String html)
 		throws Exception {
 
-		ServiceContext serviceContext = createServiceContext();
+		_assertVideoDescription(_addCalendarBooking(html + _SCRIPT_HTML));
+	}
 
-		Calendar calendar = CalendarTestUtil.addCalendar(_user, serviceContext);
+	private void
+			_testAddCalendarBookingWithVideoDescriptionWithValidationsDisabled(
+				String html)
+		throws Exception {
 
-		long startTime = System.currentTimeMillis();
-
-		CalendarBooking calendarBooking =
-			CalendarBookingTestUtil.addCalendarBooking(
-				_user, calendar, new long[0],
-				RandomTestUtil.randomLocaleStringMap(),
-				HashMapBuilder.create(
-					HashMapBuilder.put(
-						LocaleUtil.getDefault(),
-						html + "<script type=\"text/javascript\">alert('xss " +
-							"vulnerability test');</script>"
-					).build()
-				).build(),
-				startTime, startTime + (Time.HOUR * 10), null, (int)startTime,
-				NotificationType.EMAIL, 0, NotificationType.EMAIL,
-				serviceContext);
-
-		String sanitizedVulnerability =
-			"<script type=\"text/javascript\">;</script>";
+		CalendarBooking calendarBooking = _addCalendarBooking(
+			html + _SCRIPT_HTML);
 
 		Assert.assertEquals(
-			html + sanitizedVulnerability,
+			html + "<script type=\"text/javascript\">;</script>",
 			calendarBooking.getDescription(LocaleUtil.getDefault()));
 	}
+
+	private static final String _CKEDITOR_4_VIDEO_HTML = StringBundler.concat(
+		"<div class=\"embed-responsive embed-responsive-16by9\" ",
+		"data-embed-id=\"https://www.example.com/embed/abc?rel=0\" ",
+		"data-styles=\"{&quot;width&quot;:&quot;81%&quot;}\" ",
+		"style=\"width:81%\"><iframe allow=\"autoplay; encrypted-media\" ",
+		"allowfullscreen=\"\" frameborder=\"0\" height=\"315\" ",
+		"src=\"https://www.example.com/embed/abc?rel=0\" ",
+		"width=\"560\"></iframe></div><p>&nbsp;</p>");
+
+	private static final String _CKEDITOR_5_VIDEO_HTML = StringBundler.concat(
+		"<figure class=\"media\"><div data-oembed-url=\"",
+		"https://www.example.com/watch?v=abc\"><div style=\"height: 0; ",
+		"padding-bottom: 56.2493%; position: relative;\"><iframe ",
+		"allow=\"autoplay; encrypted-media\" allowfullscreen=\"\" ",
+		"frameborder=\"0\" src=\"https://www.example.com/embed/abc\" ",
+		"style=\"height: 100%; left: 0; position: absolute; top: 0; width: ",
+		"100%;\"></iframe></div></div></figure>");
+
+	private static final String _SCRIPT_HTML =
+		"<script type=\"text/javascript\">alert('xss vulnerability " +
+			"test');</script>";
 
 	private static final TimeZone _losAngelesTimeZone = TimeZone.getTimeZone(
 		"America/Los_Angeles");
