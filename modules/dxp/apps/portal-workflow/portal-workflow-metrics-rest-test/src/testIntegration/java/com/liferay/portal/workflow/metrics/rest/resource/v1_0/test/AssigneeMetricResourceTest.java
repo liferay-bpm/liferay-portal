@@ -19,6 +19,7 @@ import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -470,6 +471,74 @@ public class AssigneeMetricResourceTest
 					}
 				}),
 			(List<AssigneeMetric>)page.getItems());
+
+		User user = UserTestUtil.addUser(
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(), "Mariã",
+			"更新", new long[] {TestPropsValues.getGroupId()});
+
+		_addNodeMetric(
+			new Assignee() {
+				{
+					id = user.getUserId();
+				}
+			},
+			() -> _workflowMetricsRESTTestHelper.addInstance(
+				testGroup.getCompanyId(), false, _process.getId()),
+			_process.getId(),
+			new NodeMetric() {
+				{
+					durationAvg = 0L;
+					instanceCount = 1L;
+					node = new Node() {
+						{
+							id = RandomTestUtil.nextLong();
+							label = RandomTestUtil.randomString();
+							name = RandomTestUtil.randomString();
+						}
+					};
+					onTimeInstanceCount = 0L;
+					overdueInstanceCount = 1L;
+				}
+			});
+
+		page = assigneeMetricResource.postProcessAssigneeMetricsPage(
+			_process.getId(), Pagination.of(1, 10), "overdueTaskCount:desc",
+			new AssigneeMetricBulkSelection() {
+				{
+					completed = false;
+					keywords = "更新";
+				}
+			});
+
+		Assert.assertEquals(1, page.getTotalCount());
+
+		AssigneeMetric assigneeMetric4 = page.fetchFirstItem();
+
+		Assignee assignee4 = assigneeMetric4.getAssignee();
+
+		Assert.assertEquals(Long.valueOf(user.getUserId()), assignee4.getId());
+		Assert.assertEquals("Mariã 更新", assignee4.getName());
+
+		user.setLastName("Updateln");
+
+		_userLocalService.updateUser(user);
+
+		page = assigneeMetricResource.postProcessAssigneeMetricsPage(
+			_process.getId(), Pagination.of(1, 10), "overdueTaskCount:desc",
+			new AssigneeMetricBulkSelection() {
+				{
+					completed = false;
+					keywords = "Mariã";
+				}
+			});
+
+		Assert.assertEquals(1, page.getTotalCount());
+
+		assigneeMetric4 = page.fetchFirstItem();
+
+		assignee4 = assigneeMetric4.getAssignee();
+
+		Assert.assertEquals("Mariã Updateln", assignee4.getName());
 	}
 
 	@Rule
