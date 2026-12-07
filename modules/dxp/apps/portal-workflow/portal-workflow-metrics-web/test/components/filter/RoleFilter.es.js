@@ -13,8 +13,8 @@ import {MockRouter} from '../../mock/MockRouter.es';
 const query = '?filters.roleIds%5B0%5D=2';
 
 const items = [
-	{id: 1, name: 'Admin'},
 	{id: 2, name: 'User'},
+	{id: 1, name: 'Admin'},
 ];
 
 const wrapper = ({children}) => (
@@ -39,7 +39,7 @@ describe('The role filter component should', () => {
 		});
 	});
 
-	it('Be rendered with filter item names', () => {
+	it('Be rendered with filter item names sorted alphabetically', () => {
 		const filterItems = document.querySelectorAll('.dropdown-item');
 
 		expect(filterItems[0].innerHTML).toContain('Admin');
