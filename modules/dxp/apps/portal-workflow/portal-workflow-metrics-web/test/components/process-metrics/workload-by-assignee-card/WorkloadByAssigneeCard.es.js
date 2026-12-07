@@ -59,4 +59,14 @@ describe('The workload by assignee card should', () => {
 		expect(assigneeName1).toBeTruthy();
 		expect(assigneeName2).toBeTruthy();
 	});
+
+	it('Request the 10 assignees with the most overdue tasks', () => {
+		const [assigneeMetricsURL] = fetch.mock.calls
+			.map(([url]) => String(url))
+			.filter((url) => url.includes('/assignees/metrics'));
+
+		expect(assigneeMetricsURL).toContain('page=1');
+		expect(assigneeMetricsURL).toContain('pageSize=10');
+		expect(assigneeMetricsURL).toContain('sort=overdueTaskCount%3Adesc');
+	});
 });

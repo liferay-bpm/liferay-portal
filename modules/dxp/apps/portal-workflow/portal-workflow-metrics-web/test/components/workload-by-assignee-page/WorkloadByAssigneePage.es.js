@@ -4,7 +4,7 @@
  */
 
 import '@testing-library/jest-dom';
-import {act, cleanup, render} from '@testing-library/react';
+import {act, cleanup, render, screen} from '@testing-library/react';
 import React from 'react';
 
 import WorkloadByAssigneePage from '../../../src/main/resources/META-INF/resources/js/components/workload-by-assignee-page/WorkloadByAssigneePage.es';
@@ -62,5 +62,11 @@ describe('The workload by assignee page body should', () => {
 
 		expect(rows[1]).toHaveTextContent('User 1');
 		expect(rows[2]).toHaveTextContent('User 2');
+	});
+
+	it('Be rendered with search field "search-for-assignee-name"', () => {
+		expect(
+			screen.getByPlaceholderText('search-for-assignee-name')
+		).toBeInTheDocument();
 	});
 });

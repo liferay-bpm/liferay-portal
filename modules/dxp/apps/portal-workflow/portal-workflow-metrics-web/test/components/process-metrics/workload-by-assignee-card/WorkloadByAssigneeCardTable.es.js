@@ -120,4 +120,18 @@ describe('The workload by assignee table should', () => {
 			stringify(container.querySelectorAll('.task-count-value'))
 		).toEqual('');
 	});
+
+	test('Be rendered without percentages when the tab is Total', () => {
+		const {container} = render(
+			<WorkloadByAssigneeCard.Body.Table
+				currentTab="total"
+				items={items}
+			/>,
+			{wrapper: MockRouter}
+		);
+
+		expect(
+			container.querySelectorAll('.task-count-percentage')
+		).toHaveLength(0);
+	});
 });

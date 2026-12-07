@@ -13,8 +13,8 @@ import {MockRouter} from '../../mock/MockRouter.es';
 const query = '?filters.taskNames%5B0%5D=update';
 
 const items = [
-	{label: 'Review', name: 'review'},
 	{label: 'Update', name: 'update'},
+	{label: 'Review', name: 'review'},
 ];
 
 const wrapper = ({children}) => (
@@ -30,9 +30,13 @@ describe('The process step filter component should', () => {
 			ok: true,
 		});
 
-		render(<ProcessStepFilter processId={12345} />, {
-			wrapper,
-		});
+		render(
+			<ProcessStepFilter
+				options={{withAllSteps: true}}
+				processId={12345}
+			/>,
+			{wrapper}
+		);
 
 		await act(async () => {
 			jest.runAllTimers();
@@ -42,8 +46,9 @@ describe('The process step filter component should', () => {
 	it('Be rendered with filter item names', () => {
 		const filterItems = document.querySelectorAll('.dropdown-item');
 
-		expect(filterItems[0].innerHTML).toContain('Review');
-		expect(filterItems[1].innerHTML).toContain('Update');
+		expect(filterItems[0].innerHTML).toContain('all-steps');
+		expect(filterItems[1].innerHTML).toContain('Review');
+		expect(filterItems[2].innerHTML).toContain('Update');
 	});
 
 	it('Be rendered with active option "Update"', () => {
