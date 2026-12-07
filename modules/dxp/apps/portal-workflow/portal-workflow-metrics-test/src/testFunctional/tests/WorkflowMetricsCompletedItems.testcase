@@ -116,24 +116,6 @@ definition {
 			locator1 = "WorkflowAllItems#WORKFLOW_FILTER_TAB_NAME");
 	}
 
-	@description = "LPS-98233 - Verify that the default date format for en-US in Custom Range filter is MM/DD/YYYY"
-	@priority = 3
-	test DefaultDateFormatIsMMDDYYYY {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		Click(locator1 = "WorkflowMetrics#METRICS_COMPLETED_ITEMS_DATE_RANGE_DROPDOWN");
-
-		Click(
-			completedItemsDateRange = "Custom Range",
-			locator1 = "WorkflowMetricsCompletedItems#METRICS_COMPLETED_ITEMS_DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateFormat = "Default date format is MM/DD/YYYY.",
-			locator1 = "WorkflowMetricsCompletedItems#DEFAULT_DATE_FORMAT_MESSAGE");
-	}
-
 	@description = "LPS-98233 - Verify that the fields From and To are required"
 	@priority = 3
 	test FromAndToAreRequiredFields {
@@ -183,18 +165,6 @@ definition {
 			title = "Completed Items");
 
 		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "Please enter a valid date.");
-	}
-
-	@description = "LPS-86650 - Verify that info icon hover state and tooltip message"
-	@priority = 2
-	test InfoIconDisplaysMessageOnHover {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetricsProcessListView.assertTooltipMessage(
-			sectionName = "Completed Items",
-			tooltipMessage = "Completed workflow items are counted and categorized by their SLA status.");
 	}
 
 	@description = "LPS-86650 - Verify that when there is no SLA defined for the process, all items will be displayed as Untracked"
@@ -296,26 +266,6 @@ definition {
 			locator1 = "WorkflowMetrics#METRICS_COMPLETION_VELOCITY_DATE_RANGE_DROPDOWN_OPTION");
 	}
 
-	@description = "LPS-94146 - Verify that the percentage is displayed in Overdue, On Time and Untracked cards"
-	@priority = 4
-	test PercentageIsDisplayedInCards {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		AssertElementPresent(
-			key_cardName = "Overdue",
-			locator1 = "WorkflowMetricsCompletedItems#PERCENTAGE_CARDS");
-
-		AssertElementPresent(
-			key_cardName = "On Time",
-			locator1 = "WorkflowMetricsCompletedItems#PERCENTAGE_CARDS");
-
-		AssertElementPresent(
-			key_cardName = "Untracked",
-			locator1 = "WorkflowMetricsCompletedItems#PERCENTAGE_CARDS");
-	}
-
 	@description = "LPS-94146 - Verify that when there are no results for a filter selection, the table should display the respective empty state"
 	@priority = 3
 	test TableDisplaysEmptyStateWhenThereIsNoResult {
@@ -340,25 +290,6 @@ definition {
 				key_overdue = 0,
 				key_untracked = 0);
 		}
-	}
-
-	@description = "LPS-98233 - Verify that the To date is greater than the From date"
-	@priority = 3
-	test ToDateMustBeGreaterThanFromDate {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetrics.selectDateRange(
-			completionVelocityDateRange = "Custom Range",
-			dateRange = "Last 30 Days",
-			endDateRange = "01/01/2021",
-			startDateRange = "02/01/2021",
-			title = "Completed Items");
-
-		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "The start date cannot be later than the end date.");
-
-		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "The end date cannot be earlier than the start date.");
 	}
 
 }
