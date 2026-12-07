@@ -411,7 +411,8 @@ public class ObjectDefinitionLocalServiceImpl
 					newObjectField.getDBType(),
 					newObjectField.getDescriptionMap(), false, false, "",
 					newObjectField.getLabelMap(), newObjectField.isLocalized(),
-					newObjectField.getName(), newObjectField.getReadOnly(),
+					newObjectField.getName(), null,
+					newObjectField.getReadOnly(),
 					newObjectField.getReadOnlyConditionExpression(),
 					newObjectField.isRequired(), newObjectField.isState(),
 					newObjectField.getObjectFieldSettings());
@@ -1639,7 +1640,9 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.getReadOnly(),
+						objectField.getName(),
+						_getPriority(objectDefinition, objectField),
+						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
 						objectField.getObjectFieldSettings());
@@ -1655,7 +1658,8 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.isIndexedAsKeyword(),
 						objectField.getIndexedLanguageId(),
 						objectField.getLabelMap(), objectField.isLocalized(),
-						objectField.getName(), objectField.getReadOnly(),
+						objectField.getName(), objectField.fetchPriority(),
+						objectField.getReadOnly(),
 						objectField.getReadOnlyConditionExpression(),
 						objectField.isRequired(), objectField.isState(),
 						objectField.getObjectFieldSettings());
@@ -1973,7 +1977,7 @@ public class ObjectDefinitionLocalServiceImpl
 			objectField.getDBType(), objectField.getDescriptionMap(),
 			objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 			objectField.getIndexedLanguageId(), objectField.getLabelMap(),
-			objectField.isLocalized(), objectField.getName(),
+			objectField.isLocalized(), objectField.getName(), null,
 			objectField.getReadOnly(),
 			objectField.getReadOnlyConditionExpression(),
 			objectField.isRequired(), objectField.isState(),
@@ -2437,6 +2441,18 @@ public class ObjectDefinitionLocalServiceImpl
 		}
 
 		return "c_" + pkObjectFieldName;
+	}
+
+	private Integer _getPriority(
+		ObjectDefinition objectDefinition, ObjectField objectField) {
+
+		if (objectDefinition.isUnmodifiableSystemObject() ||
+			objectField.isMetadata()) {
+
+			return null;
+		}
+
+		return objectField.fetchPriority();
 	}
 
 	private String _getUniqueClassName(
@@ -3109,6 +3125,7 @@ public class ObjectDefinitionLocalServiceImpl
 						objectField.getLabelMap(),
 						existingObjectField.isLocalized(),
 						existingObjectField.getName(),
+						_getPriority(objectDefinition, objectField),
 						existingObjectField.getReadOnly(),
 						existingObjectField.getReadOnlyConditionExpression(),
 						existingObjectField.isRequired(),
@@ -3153,6 +3170,7 @@ public class ObjectDefinitionLocalServiceImpl
 				objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 				objectField.getIndexedLanguageId(), objectField.getLabelMap(),
 				objectField.isLocalized(), objectField.getName(),
+				_getPriority(objectDefinition, objectField),
 				objectField.getReadOnly(),
 				objectField.getReadOnlyConditionExpression(),
 				objectField.isRequired(), objectField.isState(),
