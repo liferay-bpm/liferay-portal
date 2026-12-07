@@ -14,7 +14,7 @@ String languageId = LanguageUtil.getLanguageId(request);
 <div class="calendar-asset-full-content">
 
 	<%
-	String description = calendarBooking.getDescription(languageId);
+	String description = CalendarUtil.getDescription(calendarBooking, LocaleUtil.fromLanguageId(languageId));
 	%>
 
 	<c:if test="<%= Validator.isNotNull(description) %>">
