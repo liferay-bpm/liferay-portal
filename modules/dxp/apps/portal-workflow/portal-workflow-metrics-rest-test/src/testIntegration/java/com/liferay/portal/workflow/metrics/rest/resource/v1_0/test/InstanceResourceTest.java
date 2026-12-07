@@ -260,6 +260,31 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 			new String[] {"Completed", "Pending"},
 			instances -> assertEqualsIgnoringOrder(
 				Arrays.asList(instance1, instance2, instance3), instances));
+
+		_deleteInstances();
+
+		Instance instance4 = randomInstance();
+
+		instance4.setCompleted(true);
+		instance4.setDateCompletion(
+			new Date(System.currentTimeMillis() / Time.SECOND * Time.SECOND));
+
+		testGetProcessInstancesPage_addInstance(_process.getId(), instance4);
+
+		Page<Instance> instancesPage = instanceResource.getProcessInstancesPage(
+			_process.getId(), null, null, null, null, new String[] {"OnTime"},
+			new String[] {"Completed"}, null, Pagination.of(1, 2), null);
+
+		Assert.assertEquals(0, instancesPage.getTotalCount());
+
+		instancesPage = instanceResource.getProcessInstancesPage(
+			_process.getId(), null, null, null, null,
+			new String[] {"Untracked"}, new String[] {"Completed"}, null,
+			Pagination.of(1, 2), null);
+
+		assertEqualsIgnoringOrder(
+			Collections.singletonList(instance4),
+			(List<Instance>)instancesPage.getItems());
 	}
 
 	@Override
