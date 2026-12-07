@@ -4,7 +4,7 @@
  */
 
 import '@testing-library/jest-dom';
-import {cleanup, render} from '@testing-library/react';
+import {cleanup, render, within} from '@testing-library/react';
 import React from 'react';
 
 import WorkloadByAssigneePage from '../../../src/main/resources/META-INF/resources/js/components/workload-by-assignee-page/WorkloadByAssigneePage.es';
@@ -79,5 +79,36 @@ describe('The workload by assignee page table should', () => {
 
 		expect(rows[1]).toHaveTextContent('15');
 		expect(rows[2]).toHaveTextContent('10');
+	});
+
+	test('Be rendered with the "User 2" avatar image', () => {
+		const {getAllByRole} = render(
+			<WorkloadByAssigneePage.Body.Table items={items} />,
+			{wrapper: MockRouter}
+		);
+
+		rows = getAllByRole('row');
+
+		expect(within(rows[2]).getByRole('img')).toHaveAttribute(
+			'src',
+			'path/to/image.jpg'
+		);
+	});
+
+	test('Link the assignee names to their pending items', () => {
+		const {getByRole} = render(
+			<WorkloadByAssigneePage.Body.Table
+				items={items}
+				processId={12345}
+			/>,
+			{wrapper: MockRouter}
+		);
+
+		expect(getByRole('link', {name: 'User 1'})).toHaveAttribute(
+			'href',
+			expect.stringContaining(
+				'/instance/12345/20/1/dateOverdue:asc?backPath=%2F1%2F20%2Ftitle%253Aasc%3FbackPath%3D%252F&filters.assigneeIds%5B0%5D=1&filters.statuses%5B0%5D=Pending'
+			)
+		);
 	});
 });
