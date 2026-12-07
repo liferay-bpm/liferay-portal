@@ -117,8 +117,8 @@ public class CalendarUtilTest {
 	public void testGetDescription() throws Exception {
 		String description = _getDescription(_DESCRIPTION);
 
-		Assert.assertFalse(description.contains("<script"));
 		Assert.assertTrue(description.contains("<iframe"));
+		Assert.assertFalse(description.contains("<script"));
 	}
 
 	@FeatureFlag("LPD-31212")
