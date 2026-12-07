@@ -17,12 +17,14 @@ import com.liferay.dynamic.data.lists.model.DDLRecordVersion;
 import com.liferay.dynamic.data.lists.service.DDLRecordLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
+import com.liferay.dynamic.data.mapping.model.DDMFormFieldType;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.model.LocalizedValue;
 import com.liferay.dynamic.data.mapping.model.Value;
 import com.liferay.dynamic.data.mapping.storage.DDMFormFieldValue;
 import com.liferay.dynamic.data.mapping.storage.DDMFormValues;
 import com.liferay.dynamic.data.mapping.storage.StorageType;
+import com.liferay.dynamic.data.mapping.storage.constants.FieldConstants;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormValuesTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestHelper;
@@ -31,6 +33,7 @@ import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
@@ -263,6 +266,33 @@ public class DDLRecordServiceTest {
 	}
 
 	@Test
+	public void testAddRecordWithTextHTMLField() throws Exception {
+		DDMForm ddmForm = createDDMForm();
+
+		ddmForm.addDDMFormField(_createTextHTMLDDMFormField("Content"));
+
+		DDLRecordSet recordSet = addRecordSet(ddmForm);
+
+		DDMFormValues ddmFormValues = createDDMFormValues(ddmForm);
+
+		String html = "<p>" + RandomTestUtil.randomString() + "</p>";
+
+		ddmFormValues.addDDMFormFieldValue(
+			createLocalizedDDMFormFieldValue(
+				"Content", html + "<script>alert(1)</script>"));
+
+		DDLRecordTestHelper recordTestHelper = new DDLRecordTestHelper(
+			_group, recordSet);
+
+		DDLRecord record = recordTestHelper.addRecord(
+			ddmFormValues, WorkflowConstants.ACTION_PUBLISH);
+
+		record = DDLRecordLocalServiceUtil.getRecord(record.getRecordId());
+
+		assertRecordFieldValue(record, "Content", html);
+	}
+
+	@Test
 	public void testAddRecordWithUnlocalizedAndUnrepeatableTextField()
 		throws Exception {
 
@@ -411,6 +441,36 @@ public class DDLRecordServiceTest {
 		Assert.assertNotEquals(record.getVersion(), updatedRecord.getVersion());
 	}
 
+	@Test
+	public void testUpdateRecordWithTextHTMLField() throws Exception {
+		DDMForm ddmForm = createDDMForm();
+
+		ddmForm.addDDMFormField(_createTextHTMLDDMFormField("Content"));
+
+		DDLRecordSet recordSet = addRecordSet(ddmForm);
+
+		DDMFormValues ddmFormValues = createDDMFormValues(ddmForm);
+
+		String html = "<p>" + RandomTestUtil.randomString() + "</p>";
+
+		ddmFormValues.addDDMFormFieldValue(
+			createLocalizedDDMFormFieldValue(
+				"Content", html + "<script>alert(1)</script>"));
+
+		DDLRecordTestHelper recordTestHelper = new DDLRecordTestHelper(
+			_group, recordSet);
+
+		DDLRecord record = recordTestHelper.addRecord();
+
+		updateRecord(
+			record.getRecordId(), ddmFormValues,
+			WorkflowConstants.ACTION_PUBLISH);
+
+		record = DDLRecordLocalServiceUtil.getRecord(record.getRecordId());
+
+		assertRecordFieldValue(record, "Content", html);
+	}
+
 	protected DDLRecordSet addRecordSet(DDMForm ddmForm) throws Exception {
 		return addRecordSet(ddmForm, StorageType.DEFAULT.toString());
 	}
@@ -541,6 +601,20 @@ public class DDLRecordServiceTest {
 			TestPropsValues.getUserId(), recordId, false,
 			DDLRecordConstants.DISPLAY_INDEX_DEFAULT, ddmFormValues,
 			DDLRecordTestUtil.getServiceContext(workflowAction));
+	}
+
+	private DDMFormField _createTextHTMLDDMFormField(String name) {
+		DDMFormField ddmFormField = new DDMFormField(
+			name, DDMFormFieldType.TEXT_HTML);
+
+		ddmFormField.setDataType(FieldConstants.HTML);
+		ddmFormField.setLocalizable(true);
+
+		LocalizedValue label = ddmFormField.getLabel();
+
+		label.addString(LocaleUtil.US, name);
+
+		return ddmFormField;
 	}
 
 	private static Group _group;
