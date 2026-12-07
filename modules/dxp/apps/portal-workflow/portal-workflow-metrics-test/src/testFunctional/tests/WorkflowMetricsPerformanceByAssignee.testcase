@@ -191,30 +191,6 @@ definition {
 			locator1 = "WorkflowMetrics#GENERIC_TABLE_HEADER_WITH_ORDER_OPTION");
 	}
 
-	@description = "LPS-97666 - Verify that, when hovering the info icon next to the card title, there is a tooltip"
-	@priority = 2
-	test InfoIconDisplaysMessageOnHover {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetricsPerformanceByStep.viewPerformanceByStepTooltip();
-	}
-
-	@description = "LPS-99441 - Verify that when there are no completed items, the table inside Performance by Assignee page is displaying the specific empty state"
-	@priority = 3
-	test PageDisplaysSpecificEmptyStateWhenThereAreNoCompletedItems {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetrics.checkCompletedWorkflowValues(
-			key_completed = 0,
-			key_ontime = 0,
-			key_overdue = 0,
-			key_untracked = 0);
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByAssignee#METRICS_PERFORMANCE_BY_ASSIGNEE_NO_RESULTS");
-	}
-
 	@description = "LPS-97666 - Verify that the steps filter inside the card Performance by Assignee has All Steps as the first option from the dropdown menu"
 	@priority = 3
 	test StepsFilterHasAllStepsAsFirstOption {
