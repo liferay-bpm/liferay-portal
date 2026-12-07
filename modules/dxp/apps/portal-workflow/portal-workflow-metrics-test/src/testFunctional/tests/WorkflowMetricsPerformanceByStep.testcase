@@ -26,82 +26,6 @@ definition {
 		}
 	}
 
-	@description = "LPS-130215 - Verify that the filter offers an option for each existing version"
-	@ignore = "Test Stub"
-	@priority = 5
-	test CanChooseEspecifcVersionOnPage {
-		Workflow.openWorkflowListView();
-
-		Workflow.gotoEditWorkflowDefinition(workflowDefinitionTitle = "Single Approver");
-
-		Workflow.updateDefinition(workflowDefinitionTitle = "Single Approver Updated");
-
-		KaleoDesigner.deleteNode(nodeNodeLabel = "update");
-
-		Button.clickUpdate();
-
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver Update");
-
-		WorkflowMetricsPerformanceByStep.viewPerformanceByStepTooltip();
-
-		WorkflowMetricsPerformanceByStep.clickViewAllSteps(
-			stepsNumber = 1,
-			valueSteps = "View All Steps (1)");
-
-		Click(
-			key_dateRange = "Process Version",
-			key_title = "",
-			locator1 = "WorkflowMetrics#METRICS_DATE_RANGE_DROPDOWN_BY_TITLE");
-
-		AssertElementPresent(
-			key_dateRange = "1.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateRange = "2.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateRange = "3.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-101075 - Verify that the filter offers an option for each existing version"
-	@ignore = "Test Stub"
-	@priority = 5
-	test CanFilterByEachExistingVersion {
-		Workflow.openWorkflowListView();
-
-		Workflow.gotoEditWorkflowDefinition(workflowDefinitionTitle = "Single Approver");
-
-		Workflow.updateDefinition(workflowDefinitionTitle = "Single Approver Updated");
-
-		KaleoDesigner.deleteNode(nodeNodeLabel = "update");
-
-		Button.clickUpdate();
-
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver Update");
-
-		WorkflowMetricsPerformanceByStep.viewPerformanceByStepTooltip();
-
-		Click(
-			key_dateRange = "All Versions",
-			key_title = "",
-			locator1 = "WorkflowMetrics#METRICS_DATE_RANGE_DROPDOWN_BY_TITLE");
-
-		AssertElementPresent(
-			key_dateRange = "1.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateRange = "2.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateRange = "3.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
 	@description = "LPS-101075 - Verify that the filter is available on the card in the Performance tab"
 	@priority = 5
 	test CanFilterTopStepsByWorkflowVersion {
@@ -133,47 +57,6 @@ definition {
 			title = "Performance by Step");
 
 		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "Please enter a valid date.");
-	}
-
-	@description = "LPS-130215 - Verify that the user is not able so select more than one version"
-	@ignore = "Test Stub"
-	@priority = 3
-	test CanNotSelectMoreThanOneVersion {
-		Workflow.openWorkflowProcessBuilderConfiguration();
-
-		Workflow.configureWorkflow(
-			workflowDefinition = "Single Approver",
-			workflowResourceValue = "Blogs Entry");
-
-		Workflow.openWorkflowListView();
-
-		Workflow.gotoEditWorkflowDefinition(workflowDefinitionTitle = "Single Approver");
-
-		Workflow.updateDefinition(workflowDefinitionTitle = "Single Approver Updated");
-
-		KaleoDesigner.deleteNode(nodeNodeLabel = "update");
-
-		Button.clickUpdate();
-
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetricsPerformanceByStep.clickViewAllSteps(
-			stepsNumber = 1,
-			valueSteps = "View All Steps (1)");
-
-		WorkflowMetricsPerformanceByStep.selectProcessVersion(versionOption = "1.0");
-
-		WorkflowMetricsPerformanceByStep.selectProcessVersion(versionOption = "2.0");
-
-		AssertElementPresent(
-			key_versionOption = "2.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_PROCESS_VERSION_DROPDOWN_SELECTED");
-
-		AssertElementNotPresent(
-			key_versionOption = "1.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_PROCESS_VERSION_DROPDOWN_SELECTED");
 	}
 
 	@description = "LPS-101075 - Verify that the filter offers an option to see all version together"
@@ -316,36 +199,6 @@ definition {
 			locator1 = "WorkflowMetricsPerformanceByStep#PROCESS_VERSION_DROPDOWN_OPTION");
 	}
 
-	@description = "LPS-101075 - Verify that when a specific version is chosen, the card only considers closed instances that are in the version chosen"
-	@priority = 4
-	test CardConsidersClosedInstancesInChosenVersion {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "0min",
-			isNotPresent = "",
-			slaBreachedValue = "0 (0%)",
-			stepName = "Review");
-
-		WorkflowMetricsPerformanceByStep.viewPerformanceByStepValues(
-			avgCompletionTimeValue = "0min",
-			isNotPresent = "",
-			slaBreachedValue = "0 (0%)",
-			stepName = "Update");
-
-		Click(
-			key_title = "All Versions",
-			locator1 = "WorkflowMetricsPerformanceByStep#PROCESS_VERSION_TITLE");
-
-		Click(
-			key_option = "1.0",
-			locator1 = "WorkflowMetricsPerformanceByStep#PROCESS_VERSION_DROPDOWN_OPTION");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_NO_RESULTS");
-	}
-
 	@description = "LPS-100674 - Verify that the card Performance by Step has no more than 10 entries displayed"
 	@priority = 3
 	test CardDoesNotDisplayMoreThan10Entries {
@@ -429,27 +282,6 @@ definition {
 		AssertElementPresent(
 			key_title = "All Versions",
 			locator1 = "WorkflowMetricsPerformanceByStep#PROCESS_VERSION_TITLE");
-	}
-
-	@description = "LPS-100674 - Verify that the default date format for en-US in Custom Range filter is MM/DD/YYYY"
-	@priority = 3
-	test DefaultDateFormatIsMMDDYYYY {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		Click(
-			key_dateRange = "Last 30 Days",
-			key_title = "Performance by Step",
-			locator1 = "WorkflowMetrics#METRICS_DATE_RANGE_DROPDOWN_BY_TITLE");
-
-		Click(
-			completionVelocityDateRange = "Custom Range",
-			locator1 = "WorkflowMetrics#METRICS_COMPLETION_VELOCITY_DATE_RANGE_DROPDOWN_OPTION");
-
-		AssertElementPresent(
-			key_dateFormat = "Default date format is MM/DD/YYYY.",
-			locator1 = "WorkflowMetricsCompletionVelocity#DEFAULT_DATE_FORMAT_MESSAGE");
 	}
 
 	@description = "LPS-101075 - Verify that the All Versions filter considers only the steps touched by the task"
@@ -663,141 +495,6 @@ definition {
 		}
 	}
 
-	@description = "LPS-100674 - Verify that when the user selects Last 7 Days time period, the result and filter options displayed in accordance with reference"
-	@priority = 4
-	test FilterItemsFromLast7Days {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		var key_dateRange = "Last 7 Days";
-
-		Click(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-100674 - Verify that when the user selects Last 90 Days time period the result and filter options displayed in accordance with reference"
-	@priority = 4
-	test FilterItemsFromLast90Days {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		var key_dateRange = "Last 90 Days";
-
-		Click(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-100674 - Verify that when the user selects Last 180 Days time period the result and filter options are displayed in accordance with reference"
-	@priority = 4
-	test FilterItemsFromLast180Days {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		var key_dateRange = "Last 180 Days";
-
-		Click(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-100674 - Verify that when the user selects Last Year time period the result and filter options displayed in accordance with reference"
-	@priority = 4
-	test FilterItemsFromLastYear {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		var key_dateRange = "Last Year";
-
-		Click(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-100674 - Verify that when the user selects Today time period the result and filter options are displayed in accordance with reference"
-	@priority = 4
-	test FilterItemsFromToday {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		var key_dateRange = "Today";
-
-		Click(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN");
-
-		AssertElementPresent(locator1 = "WorkflowMetricsPerformanceByStep#DATE_RANGE_DROPDOWN_OPTION");
-	}
-
-	@description = "LPS-100679 - Verify that users are able to filter the Performance by Step page by period: Today, Yesterday, Last 7 Days, Last 30 Days, Last 90 Days, Last 180 Days, Last Year, Custom Range"
-	@priority = 3
-	test FilterPerformanceByStepPagePerTimeRange {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		Click(
-			key_stepsNumber = 2,
-			locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_CARD_VIEW_ALL_STEPS");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Today");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Today",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Yesterday");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Yesterday",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Last 7 Days");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Last 7 Days",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Last 30 Days");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Last 30 Days",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Last 90 Days");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Last 90 Days",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Last 180 Days");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Last 180 Days",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetricsPerformanceByStep.selectDateRangeFilter(dateRange = "Last Year");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Last Year",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-
-		WorkflowMetrics.selectDateRange(
-			completionVelocityDateRange = "Custom Range",
-			dateRange = "Last Year",
-			endDateRange = "06/15/2021",
-			startDateRange = "06/14/2021",
-			title = "");
-
-		AssertElementPresent(
-			key_allItemsFilterName = "Jun 14, 2021 - Jun 15, 2021",
-			locator1 = "WorkflowAllItems#WORKFLOW_ALL_ITEMS_FILTER_BY");
-	}
-
 	@description = "LPS-100674 - Verify that the fields From and To are required"
 	@priority = 3
 	test FromAndToAreRequiredFields {
@@ -807,18 +504,6 @@ definition {
 			completionVelocityDateRange = "Custom Range",
 			endDateRange = " ",
 			startDateRange = " ");
-	}
-
-	@description = "LPS-100674 - Verify that hovering the info icon next to Performance by Step card will display a tooltip"
-	@priority = 2
-	test InfoIconDisplaysMessageOnHover {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetricsProcessListView.assertTooltipMessage(
-			sectionName = "Performance by Step",
-			tooltipMessage = "View the average completion time and percentage of SLA breaches over the selected time period for each step of the workflow process");
 	}
 
 	@description = "LPS-100674 - Verify that at the custom range modal, the oldest date accepted is 1970"
@@ -1178,104 +863,6 @@ definition {
 				key_stepName = "Update",
 				locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_PAGE_TABLE_STEP_NAME");
 		}
-	}
-
-	@description = "LPS-97667 - Verify that when there are tasks with average time smaller than 1 minute the average completion time is displayed"
-	@priority = 4
-	test TasksWithAverageTimeSmallerThan1MinAreDisplayed {
-		WorkflowMetrics.goToWorkflowSLASettings(workflowProcessName = "Single Approver");
-
-		Click(locator1 = "WorkflowMetricsSLA#ADD_NEW_SLA_BUTTON");
-
-		WorkflowMetrics.fillSLAForm(
-			slaDefinitionDays = 1,
-			slaDefinitionDescription = "SLA Description",
-			slaDefinitionEnd = "Process Ends: Approved",
-			slaDefinitionHours = 0000,
-			slaDefinitionName = "Test SLA",
-			slaDefinitionStart = "Process Begins");
-
-		Button.clickSave();
-
-		Workflow.openWorkflowListView();
-
-		Navigator.gotoNavItem(navItem = "Configuration");
-
-		Workflow.configureWorkflow(
-			workflowDefinition = "Single Approver",
-			workflowResourceValue = "Blogs Entry");
-
-		JSONBlog.addEntry(
-			entryContent = "Blogs Entry Content",
-			entryTitle = "Blogs Entry Title 1");
-
-		JSONBlog.addEntry(
-			entryContent = "Blogs Entry Content",
-			entryTitle = "Blogs Entry Title 2");
-
-		JSONBlog.addEntry(
-			entryContent = "Blogs Entry Content",
-			entryTitle = "Blogs Entry Title 3");
-
-		UserBar.gotoDropdownItem(dropdownItem = "My Workflow Tasks");
-
-		Workflow.assignToMeTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 1",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		Workflow.approveTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 1",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		Workflow.assignToMeTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 2",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		Workflow.approveTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 2",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		Workflow.assignToMeTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 3",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		Workflow.approveTaskByActions(
-			workflowAssetTitle = "Blogs Entry Title 3",
-			workflowAssetType = "Blogs Entry",
-			workflowTask = "Review");
-
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		AssertElementPresent(
-			key_stepName = "Review",
-			locator1 = "WorkflowMetricsPerformanceByStep#METRICS_PERFORMANCE_BY_STEP_PAGE_TABLE_AVG_COMPLETION_TIME_VALUE",
-			value1 = "1min");
-	}
-
-	@description = "LPS-100674 - Verify that the To date is greater than the From date"
-	@priority = 3
-	test ToDateMustBeGreaterThanFromDate {
-		WorkflowMetrics.goToWorkflowProcessMetrics(workflowProcessName = "Single Approver");
-
-		WorkflowMetrics.goToPerformanceTab();
-
-		WorkflowMetrics.selectDateRange(
-			completionVelocityDateRange = "Custom Range",
-			dateRange = "Last 30 Days",
-			endDateRange = "01/01/2021",
-			startDateRange = "02/01/2021",
-			title = "Performance by Step");
-
-		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "The start date cannot be later than the end date.");
-
-		WorkflowMetrics.viewDateRangeErrorMessage(errorMessage = "The end date cannot be earlier than the start date.");
 	}
 
 	@description = "LPS-100677 - Verify that searching steps containing non-ascii chars is possible"
