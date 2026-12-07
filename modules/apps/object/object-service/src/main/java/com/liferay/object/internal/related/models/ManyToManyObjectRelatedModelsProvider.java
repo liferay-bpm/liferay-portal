@@ -24,10 +24,10 @@ import java.util.Objects;
  * @author Marco Leo
  * @author Brian Wing Shun Chan
  */
-public class ObjectEntryMtoMObjectRelatedModelsProviderImpl
-	extends BaseObjectEntryObjectRelatedModelsProviderImpl {
+public class ManyToManyObjectRelatedModelsProvider
+	extends BaseObjectRelatedModelsProvider {
 
-	public ObjectEntryMtoMObjectRelatedModelsProviderImpl(
+	public ManyToManyObjectRelatedModelsProvider(
 		ObjectDefinition objectDefinition,
 		ObjectEntryService objectEntryService,
 		ObjectRelationshipLocalService objectRelationshipLocalService) {

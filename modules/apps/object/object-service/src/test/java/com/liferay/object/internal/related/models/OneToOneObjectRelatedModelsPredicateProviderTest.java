@@ -18,8 +18,8 @@ import org.junit.Rule;
 /**
  * @author Carolina Barbosa
  */
-public class ObjectEntry1to1ObjectRelatedModelsPredicateProviderImplTest
-	extends BaseObjectRelatedModelsPredicateProviderImplTestCase {
+public class OneToOneObjectRelatedModelsPredicateProviderTest
+	extends BaseObjectRelatedModelsPredicateProviderTestCase {
 
 	@ClassRule
 	@Rule
@@ -33,18 +33,17 @@ public class ObjectEntry1to1ObjectRelatedModelsPredicateProviderImplTest
 			ObjectRelationship objectRelationship)
 		throws Exception {
 
-		ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl
-			objectEntry1to1ObjectRelatedModelsPredicateProviderImpl =
-				new ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl(
+		OneToOneObjectRelatedModelsPredicateProvider
+			oneToOneObjectRelatedModelsPredicateProvider =
+				new OneToOneObjectRelatedModelsPredicateProvider(
 					objectDefinition, objectFieldLocalService);
 
 		return String.valueOf(
-			objectEntry1to1ObjectRelatedModelsPredicateProviderImpl.
-				getPredicate(
-					groupIds, objectRelationship,
-					ObjectEntryTable.INSTANCE.externalReferenceCode.eq(
-						RandomTestUtil.randomString()),
-					objectDefinition));
+			oneToOneObjectRelatedModelsPredicateProvider.getPredicate(
+				groupIds, objectRelationship,
+				ObjectEntryTable.INSTANCE.externalReferenceCode.eq(
+					RandomTestUtil.randomString()),
+				objectDefinition));
 	}
 
 }

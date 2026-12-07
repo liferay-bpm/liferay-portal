@@ -20,11 +20,10 @@ import com.liferay.portal.kernel.security.permission.InlineSQLHelper;
  * @author Marco Leo
  * @author Brian Wing Shun Chan
  */
-public class SystemObject1toMObjectRelatedModelsProviderImpl
-	<T extends BaseModel<T>>
-		extends BaseSystemObjectRelatedModelsProviderImpl<T> {
+public class OneToManySystemObjectRelatedModelsProvider<T extends BaseModel<T>>
+	extends BaseSystemObjectRelatedModelsProvider<T> {
 
-	public SystemObject1toMObjectRelatedModelsProviderImpl(
+	public OneToManySystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectEntryLocalService objectEntryLocalService,

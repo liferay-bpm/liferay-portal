@@ -29,10 +29,10 @@ import java.util.Collection;
 /**
  * @author Luis Miguel Barcos
  */
-public abstract class BaseObjectEntryObjectRelatedModelsPredicateProviderImpl
+public abstract class BaseObjectRelatedModelsPredicateProvider
 	implements ObjectRelatedModelsPredicateProvider {
 
-	public BaseObjectEntryObjectRelatedModelsPredicateProviderImpl(
+	public BaseObjectRelatedModelsPredicateProvider(
 		ObjectDefinition objectDefinition,
 		ObjectFieldLocalService objectFieldLocalService) {
 

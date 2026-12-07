@@ -26,11 +26,10 @@ import java.util.List;
 /**
  * @author Carolina Barbosa
  */
-public class SystemObject1to1ObjectRelatedModelsProviderImpl
-	<T extends BaseModel<T>>
-		extends BaseSystemObjectRelatedModelsProviderImpl<T> {
+public class OneToOneSystemObjectRelatedModelsProvider<T extends BaseModel<T>>
+	extends BaseSystemObjectRelatedModelsProvider<T> {
 
-	public SystemObject1to1ObjectRelatedModelsProviderImpl(
+	public OneToOneSystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectEntryLocalService objectEntryLocalService,

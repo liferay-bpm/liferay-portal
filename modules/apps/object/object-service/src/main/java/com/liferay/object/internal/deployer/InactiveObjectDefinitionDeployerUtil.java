@@ -5,9 +5,9 @@
 
 package com.liferay.object.internal.deployer;
 
-import com.liferay.object.internal.related.models.ObjectEntry1to1ObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntry1toMObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntryMtoMObjectRelatedModelsProviderImpl;
+import com.liferay.object.internal.related.models.ManyToManyObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToManyObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToOneObjectRelatedModelsProvider;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.related.models.ObjectRelatedModelsProviderRegistryUtil;
 import com.liferay.object.service.ObjectEntryService;
@@ -34,17 +34,17 @@ public class InactiveObjectDefinitionDeployerUtil {
 		return ListUtil.fromArray(
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				bundleContext, objectDefinition,
-				new ObjectEntryMtoMObjectRelatedModelsProviderImpl(
+				new ManyToManyObjectRelatedModelsProvider(
 					objectDefinition, objectEntryService,
 					objectRelationshipLocalService)),
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				bundleContext, objectDefinition,
-				new ObjectEntry1toMObjectRelatedModelsProviderImpl(
+				new OneToManyObjectRelatedModelsProvider(
 					objectDefinition, objectEntryService,
 					objectFieldLocalService, objectRelationshipLocalService)),
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				bundleContext, objectDefinition,
-				new ObjectEntry1to1ObjectRelatedModelsProviderImpl(
+				new OneToOneObjectRelatedModelsProvider(
 					objectDefinition, objectEntryService,
 					objectFieldLocalService, objectRelationshipLocalService)));
 	}

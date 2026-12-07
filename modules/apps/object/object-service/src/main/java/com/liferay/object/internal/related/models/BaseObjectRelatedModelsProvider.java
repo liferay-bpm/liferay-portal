@@ -17,10 +17,10 @@ import com.liferay.portal.kernel.service.ServiceContext;
 /**
  * @author Tejesh Boggavarapu
  */
-public abstract class BaseObjectEntryObjectRelatedModelsProviderImpl
+public abstract class BaseObjectRelatedModelsProvider
 	implements ObjectRelatedModelsProvider<ObjectEntry> {
 
-	public BaseObjectEntryObjectRelatedModelsProviderImpl(
+	public BaseObjectRelatedModelsProvider(
 		ObjectDefinition objectDefinition,
 		ObjectEntryService objectEntryService,
 		ObjectRelationshipLocalService objectRelationshipLocalService) {
