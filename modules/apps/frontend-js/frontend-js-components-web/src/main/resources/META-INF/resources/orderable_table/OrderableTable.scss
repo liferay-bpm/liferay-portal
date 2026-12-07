@@ -53,6 +53,13 @@
 		}
 	}
 
+	.orderable-table-lock {
+		color: $secondary;
+		display: inline-flex;
+		justify-content: center;
+		width: 24px;
+	}
+
 	.orderable-table-row-clickable {
 		cursor: pointer;
 	}
