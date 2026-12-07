@@ -42,6 +42,7 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.TimeZoneUtil;
+import com.liferay.portal.test.rule.FeatureFlag;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.test.rule.SynchronousMailTestRule;
@@ -50,6 +51,7 @@ import java.lang.reflect.Method;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TimeZone;
 
@@ -109,6 +111,22 @@ public class CalendarUtilTest {
 	@After
 	public void tearDown() {
 		PermissionThreadLocal.setPermissionChecker(_permissionChecker);
+	}
+
+	@Test
+	public void testGetDescription() throws Exception {
+		String description = _getDescription(_DESCRIPTION);
+
+		Assert.assertFalse(description.contains("<script"));
+		Assert.assertTrue(description.contains("<iframe"));
+	}
+
+	@FeatureFlag("LPD-31212")
+	@Test
+	public void testGetDescriptionWhenValidationsAreDisabled()
+		throws Exception {
+
+		Assert.assertEquals(_DESCRIPTION, _getDescription(_DESCRIPTION));
 	}
 
 	@Test
@@ -439,6 +457,26 @@ public class CalendarUtilTest {
 
 		return ListUtil.fromArray(calendarBookings);
 	}
+
+	private String _getDescription(String description) throws Exception {
+		Calendar calendar = CalendarTestUtil.addCalendar(_user);
+
+		CalendarBooking calendarBooking =
+			CalendarBookingTestUtil.addRegularCalendarBooking(
+				_user, calendar, createServiceContext());
+
+		calendarBooking.setDescription(description, LocaleUtil.getDefault());
+
+		Method method = _calendarUtilClass.getMethod(
+			"getDescription", CalendarBooking.class, Locale.class);
+
+		return (String)method.invoke(
+			null, calendarBooking, LocaleUtil.getDefault());
+	}
+
+	private static final String _DESCRIPTION =
+		"<iframe src=\"https://www.example.com/embed/abc\"></iframe>" +
+			"<script>alert(1);</script>";
 
 	private static Class<?> _calendarUtilClass;
 
