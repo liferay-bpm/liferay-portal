@@ -104,12 +104,15 @@ export default function ArrangeOrder({
 					]}
 					getItemId={({id}) => id}
 					items={rows}
+					lockedItemTitle={Liferay.Language.get(
+						'clear-the-search-to-arrange-the-order'
+					)}
+					movableWhileSearching={false}
 					noItemsDescription={Liferay.Language.get(
 						'sorry,-no-results-were-found'
 					)}
 					noItemsTitle={Liferay.Language.get('no-results-found')}
 					onOrderChange={() => {}}
-					showSearch={false}
 				/>
 			</div>
 		</SidePanelContent>
