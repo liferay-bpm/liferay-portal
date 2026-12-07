@@ -43,11 +43,10 @@ import java.util.Objects;
 /**
  * @author Marcela Cunha
  */
-public class SystemObjectMtoMObjectRelatedModelsProviderImpl
-	<T extends BaseModel<T>>
-		implements ObjectRelatedModelsProvider<T> {
+public class ManyToManySystemObjectRelatedModelsProvider<T extends BaseModel<T>>
+	implements ObjectRelatedModelsProvider<T> {
 
-	public SystemObjectMtoMObjectRelatedModelsProviderImpl(
+	public ManyToManySystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectFieldLocalService objectFieldLocalService,

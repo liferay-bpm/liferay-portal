@@ -12,10 +12,10 @@ import com.liferay.object.service.ObjectFieldLocalService;
 /**
  * @author Carolina Barbosa
  */
-public class ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl
-	extends BaseObjectEntryObjectRelatedModelsPredicateProviderImpl {
+public class OneToOneObjectRelatedModelsPredicateProvider
+	extends BaseObjectRelatedModelsPredicateProvider {
 
-	public ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl(
+	public OneToOneObjectRelatedModelsPredicateProvider(
 		ObjectDefinition objectDefinition,
 		ObjectFieldLocalService objectFieldLocalService) {
 

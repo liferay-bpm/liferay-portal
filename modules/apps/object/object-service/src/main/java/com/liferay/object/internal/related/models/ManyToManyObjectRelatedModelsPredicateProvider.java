@@ -24,10 +24,10 @@ import com.liferay.portal.kernel.exception.PortalException;
 /**
  * @author Luis Miguel Barcos
  */
-public class ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl
-	extends BaseObjectEntryObjectRelatedModelsPredicateProviderImpl {
+public class ManyToManyObjectRelatedModelsPredicateProvider
+	extends BaseObjectRelatedModelsPredicateProvider {
 
-	public ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl(
+	public ManyToManyObjectRelatedModelsPredicateProvider(
 		ObjectDefinition objectDefinition,
 		ObjectFieldLocalService objectFieldLocalService) {
 

@@ -51,11 +51,11 @@ import java.util.Objects;
 /**
  * @author Carolina Barbosa
  */
-public abstract class BaseSystemObjectRelatedModelsProviderImpl
+public abstract class BaseSystemObjectRelatedModelsProvider
 	<T extends BaseModel<T>>
 		implements ObjectRelatedModelsProvider<T> {
 
-	public BaseSystemObjectRelatedModelsProviderImpl(
+	public BaseSystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectEntryLocalService objectEntryLocalService,

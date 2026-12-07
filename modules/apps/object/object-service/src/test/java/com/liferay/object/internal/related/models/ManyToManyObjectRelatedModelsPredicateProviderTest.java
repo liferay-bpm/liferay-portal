@@ -26,8 +26,8 @@ import org.junit.Test;
 /**
  * @author Jhosseph Gonzalez
  */
-public class ObjectEntryMtoMObjectRelatedModelsPredicateProviderImplTest
-	extends BaseObjectRelatedModelsPredicateProviderImplTestCase {
+public class ManyToManyObjectRelatedModelsPredicateProviderTest
+	extends BaseObjectRelatedModelsPredicateProviderTestCase {
 
 	@ClassRule
 	@Rule
@@ -93,18 +93,17 @@ public class ObjectEntryMtoMObjectRelatedModelsPredicateProviderImplTest
 			ObjectDefinition relatedObjectDefinition)
 		throws Exception {
 
-		ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl
-			objectEntryMtoMObjectRelatedModelsPredicateProviderImpl =
-				new ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl(
+		ManyToManyObjectRelatedModelsPredicateProvider
+			manyToManyObjectRelatedModelsPredicateProvider =
+				new ManyToManyObjectRelatedModelsPredicateProvider(
 					objectDefinition, objectFieldLocalService);
 
 		return String.valueOf(
-			objectEntryMtoMObjectRelatedModelsPredicateProviderImpl.
-				getPredicate(
-					groupIds, objectRelationship,
-					ObjectEntryTable.INSTANCE.externalReferenceCode.eq(
-						RandomTestUtil.randomString()),
-					relatedObjectDefinition));
+			manyToManyObjectRelatedModelsPredicateProvider.getPredicate(
+				groupIds, objectRelationship,
+				ObjectEntryTable.INSTANCE.externalReferenceCode.eq(
+					RandomTestUtil.randomString()),
+				relatedObjectDefinition));
 	}
 
 }

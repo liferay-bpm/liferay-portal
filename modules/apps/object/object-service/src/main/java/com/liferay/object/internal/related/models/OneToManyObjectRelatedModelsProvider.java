@@ -15,6 +15,7 @@ import com.liferay.object.service.ObjectEntryService;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.petra.sql.dsl.expression.Predicate;
+import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.search.Sort;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -22,7 +23,6 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 
 import java.io.Serializable;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,10 +30,10 @@ import java.util.Objects;
  * @author Marco Leo
  * @author Brian Wing Shun Chan
  */
-public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
-	extends BaseObjectEntryObjectRelatedModelsProviderImpl {
+public class OneToManyObjectRelatedModelsProvider
+	extends BaseObjectRelatedModelsProvider {
 
-	public ObjectEntry1to1ObjectRelatedModelsProviderImpl(
+	public OneToManyObjectRelatedModelsProvider(
 		ObjectDefinition objectDefinition,
 		ObjectEntryService objectEntryService,
 		ObjectFieldLocalService objectFieldLocalService,
@@ -57,39 +57,37 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 				objectRelationshipId);
 
 		List<ObjectEntry> relatedModels = getRelatedModels(
-			groupId, objectRelationshipId, null, false, primaryKey, null, 0, 1,
-			null);
+			groupId, objectRelationshipId, null, false, primaryKey, null,
+			QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
 		if (relatedModels.isEmpty()) {
 			return;
 		}
 
-		ObjectEntry objectEntry = relatedModels.get(0);
-
 		if (Objects.equals(
 				deletionType,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE)) {
 
-			deleteObjectEntry(objectEntry);
+			for (ObjectEntry objectEntry : relatedModels) {
+				deleteObjectEntry(objectEntry);
+			}
 		}
 		else if (Objects.equals(
 					deletionType,
 					ObjectRelationshipConstants.DELETION_TYPE_DISASSOCIATE)) {
 
-			objectEntryService.partialUpdateObjectEntry(
-				objectEntry.getObjectEntryId(),
-				objectEntry.getObjectEntryFolderId(),
-				HashMapBuilder.<String, Serializable>put(
-					() -> {
-						ObjectField objectField =
-							_objectFieldLocalService.getObjectField(
-								objectRelationship.getObjectFieldId2());
+			ObjectField objectField = _objectFieldLocalService.getObjectField(
+				objectRelationship.getObjectFieldId2());
 
-						return objectField.getName();
-					},
-					0
-				).build(),
-				new ServiceContext());
+			for (ObjectEntry objectEntry : relatedModels) {
+				objectEntryService.partialUpdateObjectEntry(
+					objectEntry.getObjectEntryId(),
+					objectEntry.getObjectEntryFolderId(),
+					HashMapBuilder.<String, Serializable>put(
+						objectField.getName(), 0
+					).build(),
+					new ServiceContext());
+			}
 		}
 		else if (Objects.equals(
 					deletionType,
@@ -138,7 +136,7 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 
 	@Override
 	public String getObjectRelationshipType() {
-		return ObjectRelationshipConstants.TYPE_ONE_TO_ONE;
+		return ObjectRelationshipConstants.TYPE_ONE_TO_MANY;
 	}
 
 	@Override
@@ -148,13 +146,9 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 			int end, Sort[] sorts)
 		throws PortalException {
 
-		if (start > 0) {
-			return Collections.emptyList();
-		}
-
 		return objectEntryService.getRelatedObjectEntries(
 			groupId, objectRelationshipId, predicate, preferApproved,
-			primaryKey, true, search, 0, 1, sorts);
+			primaryKey, true, search, start, end, sorts);
 	}
 
 	@Override
@@ -163,11 +157,8 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 			long primaryKey, String search)
 		throws PortalException {
 
-		List<ObjectEntry> relatedModels = getRelatedModels(
-			groupId, objectRelationshipId, predicate, false, primaryKey, search,
-			0, 1, null);
-
-		return relatedModels.size();
+		return objectEntryService.getRelatedObjectEntriesCount(
+			groupId, objectRelationshipId, predicate, primaryKey, true, search);
 	}
 
 	@Override
@@ -198,9 +189,13 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 			long primaryKey, String deletionType)
 		throws PortalException {
 
+		ObjectRelationship objectRelationship =
+			objectRelationshipLocalService.getObjectRelationship(
+				objectRelationshipId);
+
 		List<ObjectEntry> relatedModels = getRelatedModels(
-			groupId, objectRelationshipId, null, false, primaryKey, null, 0, 1,
-			null);
+			groupId, objectRelationshipId, null, false, primaryKey, null,
+			QueryUtil.ALL_POS, QueryUtil.ALL_POS, null);
 
 		if (relatedModels.isEmpty()) {
 			return;
@@ -210,15 +205,15 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 				deletionType,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE)) {
 
-			moveObjectEntryToTrash(relatedModels.getFirst());
+			for (ObjectEntry objectEntry : relatedModels) {
+				moveObjectEntryToTrash(objectEntry);
+			}
 		}
 		else if (Objects.equals(
 					deletionType,
 					ObjectRelationshipConstants.DELETION_TYPE_PREVENT)) {
 
-			throw new RequiredObjectRelationshipException(
-				objectRelationshipLocalService.getObjectRelationship(
-					objectRelationshipId));
+			throw new RequiredObjectRelationshipException(objectRelationship);
 		}
 	}
 
@@ -235,15 +230,13 @@ public class ObjectEntry1to1ObjectRelatedModelsProviderImpl
 			return;
 		}
 
-		List<ObjectEntry> relatedModels = getRelatedModels(
-			groupId, objectRelationshipId, null, false, primaryKey, null, 0, 1,
-			null);
+		for (ObjectEntry objectEntry :
+				getRelatedModels(
+					groupId, objectRelationshipId, null, false, primaryKey,
+					null, QueryUtil.ALL_POS, QueryUtil.ALL_POS, null)) {
 
-		if (relatedModels.isEmpty()) {
-			return;
+			restoreObjectEntryFromTrash(objectEntry);
 		}
-
-		restoreObjectEntryFromTrash(relatedModels.getFirst());
 	}
 
 	private final ObjectFieldLocalService _objectFieldLocalService;
