@@ -14,6 +14,7 @@ import '@testing-library/jest-dom';
 
 describe('The PerformanceByStepPage component having data should', () => {
 	let getAllByRole;
+	let getAllByText;
 	let rows;
 
 	const items = [
@@ -74,10 +75,16 @@ describe('The PerformanceByStepPage component having data should', () => {
 		);
 
 		getAllByRole = renderResult.getAllByRole;
+		getAllByText = renderResult.getAllByText;
 
 		await act(async () => {
 			jest.runAllTimers();
 		});
+	});
+
+	it('Be rendered with process version filter', () => {
+		expect(getAllByText('all-versions').length).toEqual(1);
+		expect(getAllByText('process-version').length).toEqual(1);
 	});
 
 	it('Be rendered with step names', async () => {
