@@ -23,7 +23,6 @@ import com.liferay.object.exception.ObjectFieldLabelException;
 import com.liferay.object.exception.ObjectFieldListTypeDefinitionIdException;
 import com.liferay.object.exception.ObjectFieldLocalizedException;
 import com.liferay.object.exception.ObjectFieldNameException;
-import com.liferay.object.exception.ObjectFieldPriorityException;
 import com.liferay.object.exception.ObjectFieldReadOnlyConditionExpressionException;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.exception.ObjectFieldRelationshipTypeException;
@@ -289,8 +288,9 @@ public class ObjectFieldLocalServiceImpl
 			_objectDefinitionPersistence.findByPrimaryKey(
 				objectField.getObjectDefinitionId());
 
-		_validatePriority(
-			objectDefinition, existingObjectField, name, priority);
+		ObjectDefinitionPriorityUtil.validateObjectFieldPriority(
+			name, objectDefinition, existingObjectField, objectFieldPersistence,
+			priority);
 
 		objectField.setExternalReferenceCode(externalReferenceCode);
 		objectField.setDescriptionMap(
@@ -977,7 +977,8 @@ public class ObjectFieldLocalServiceImpl
 			businessType, dbType, indexed, indexedAsKeyword, indexedLanguageId);
 		_validateLabel(labelMap, null);
 		_validateName(0, objectDefinition, name, system);
-		_validatePriority(objectDefinition, null, name, priority);
+		ObjectDefinitionPriorityUtil.validateObjectFieldPriority(
+			name, objectDefinition, null, objectFieldPersistence, priority);
 		validateReadOnlyAndReadOnlyConditionExpression(
 			businessType, readOnly, readOnlyConditionExpression, required);
 		validateRequired(
@@ -1706,7 +1707,9 @@ public class ObjectFieldLocalServiceImpl
 			businessType, objectDefinition.isApproved(), oldObjectField,
 			required);
 
-		_validatePriority(objectDefinition, oldObjectField, name, priority);
+		ObjectDefinitionPriorityUtil.validateObjectFieldPriority(
+			name, objectDefinition, oldObjectField, objectFieldPersistence,
+			priority);
 
 		_validateReadOnly(oldObjectField, readOnly);
 
@@ -2168,40 +2171,6 @@ public class ObjectFieldLocalServiceImpl
 					"Object field cannot be required because the " +
 						"relationship deletion type is disassociate"),
 				"required", true);
-		}
-	}
-
-	private void _validatePriority(
-			ObjectDefinition objectDefinition, ObjectField objectField,
-			String name, Integer priority)
-		throws PortalException {
-
-		if ((priority == null) ||
-			((objectField != null) &&
-			 (objectField.getPriority() == priority))) {
-
-			return;
-		}
-
-		if (objectDefinition.isUnmodifiableSystemObject()) {
-			throw new ObjectFieldSystemException(
-				"Priority cannot be set for object fields of unmodifiable " +
-					"system object definitions");
-		}
-
-		if (ObjectFieldUtil.isMetadata(name)) {
-			throw new ObjectFieldSystemException(
-				"Priority cannot be set for metadata object fields");
-		}
-
-		int maxMetadataPriority =
-			ObjectDefinitionPriorityUtil.getMaxMetadataPriority(
-				objectDefinition.getObjectDefinitionId(),
-				objectFieldPersistence);
-
-		if (priority <= maxMetadataPriority) {
-			throw new ObjectFieldPriorityException(
-				"Priority must be greater than " + maxMetadataPriority);
 		}
 	}
 

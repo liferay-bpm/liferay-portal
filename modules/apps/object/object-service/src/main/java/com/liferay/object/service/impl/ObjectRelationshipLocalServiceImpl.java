@@ -1244,6 +1244,10 @@ public class ObjectRelationshipLocalServiceImpl
 			boolean required, boolean system)
 		throws PortalException {
 
+		ObjectDefinitionPriorityUtil.validateObjectFieldPriority(
+			dbColumnName, objectDefinition2, null, _objectFieldPersistence,
+			priority);
+
 		_objectFieldLocalService.validateExternalReferenceCode(
 			externalReferenceCode, 0, objectDefinition2.getCompanyId(),
 			objectDefinition2.getObjectDefinitionId());
