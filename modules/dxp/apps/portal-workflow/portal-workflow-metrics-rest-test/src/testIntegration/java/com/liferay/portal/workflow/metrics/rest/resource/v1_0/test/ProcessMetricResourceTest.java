@@ -12,6 +12,7 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.odata.entity.EntityField;
 import com.liferay.portal.search.document.Document;
 import com.liferay.portal.search.test.rule.SearchTestRule;
@@ -25,6 +26,7 @@ import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.Workfl
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
@@ -83,6 +85,8 @@ public class ProcessMetricResourceTest
 			false,
 			(processMetric1, processMetric2) -> assertEquals(
 				processMetric1, processMetric2));
+
+		_testGetProcessMetricWithDates();
 	}
 
 	@Override
@@ -267,6 +271,46 @@ public class ProcessMetricResourceTest
 			postProcess.getId(), completed, null, null);
 
 		unsafeBiConsumer.accept(postProcessMetric, getProcessMetric);
+	}
+
+	private void _testGetProcessMetricWithDates() throws Exception {
+		_deleteProcesses();
+
+		ProcessMetric postProcessMetric = randomProcessMetric();
+
+		postProcessMetric.setInstanceCount(0L);
+		postProcessMetric.setOnTimeInstanceCount(0L);
+		postProcessMetric.setOverdueInstanceCount(0L);
+		postProcessMetric.setUntrackedInstanceCount(0L);
+
+		testGetProcessMetricsPage_addProcessMetric(postProcessMetric);
+
+		Process postProcess = postProcessMetric.getProcess();
+
+		Instance instance = _workflowMetricsRESTTestHelper.addInstance(
+			testGroup.getCompanyId(), true, postProcess.getId());
+
+		_workflowMetricsRESTTestHelper.completeInstance(
+			testGroup.getCompanyId(), instance);
+
+		Date dateCompletion = instance.getDateCompletion();
+
+		assertEquals(
+			postProcessMetric,
+			processMetricResource.getProcessMetric(
+				postProcess.getId(), true,
+				new Date(dateCompletion.getTime() - Time.DAY),
+				new Date(dateCompletion.getTime() - (2 * Time.DAY))));
+
+		postProcessMetric.setInstanceCount(1L);
+		postProcessMetric.setUntrackedInstanceCount(1L);
+
+		assertEquals(
+			postProcessMetric,
+			processMetricResource.getProcessMetric(
+				postProcess.getId(), true,
+				new Date(dateCompletion.getTime() + Time.SECOND),
+				new Date(dateCompletion.getTime() - Time.SECOND)));
 	}
 
 	private static Document[] _documents;
