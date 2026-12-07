@@ -1250,6 +1250,8 @@ public class ObjectRelationshipLocalServiceImpl
 		_objectFieldLocalService.validateExternalReferenceCode(
 			externalReferenceCode, 0, objectDefinition2.getCompanyId(),
 			objectDefinition2.getObjectDefinitionId());
+		_objectFieldLocalService.validatePriority(
+			dbColumnName, objectDefinition2, null, priority);
 		_objectFieldLocalService.validateReadOnlyAndReadOnlyConditionExpression(
 			ObjectFieldConstants.BUSINESS_TYPE_RELATIONSHIP, readOnly,
 			readOnlyConditionExpression, required);
