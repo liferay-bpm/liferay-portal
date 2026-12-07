@@ -461,7 +461,9 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 
 		Assert.assertEquals(0, page.getTotalCount());
 
+		_testGetProcessNodeMetricsPageWithKey();
 		_testGetProcessNodeMetricsPageWithParallelTasks();
+		_testGetProcessNodeMetricsPageWithProcessVersions();
 	}
 
 	@Override
@@ -605,27 +607,104 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 			testGroup.getCompanyId(), _process.getId());
 	}
 
+	private void _testGetProcessNodeMetricsPageWithKey() throws Exception {
+		_deleteTasks();
+
+		_workflowMetricsRESTTestHelper.updateProcess(
+			testGroup.getCompanyId(), _process.getId(), "5.0");
+
+		NodeMetric nodeMetric1 = randomNodeMetric();
+
+		nodeMetric1.setDurationAvg(1000L);
+		nodeMetric1.setInstanceCount(1L);
+		nodeMetric1.setOnTimeInstanceCount(0L);
+		nodeMetric1.setOverdueInstanceCount(0L);
+
+		Node node1 = nodeMetric1.getNode();
+
+		String name1 = RandomTestUtil.randomString() + "review";
+
+		node1.setLabel(name1);
+		node1.setName(name1);
+
+		_addNodeMetric(_process.getId(), "COMPLETED", nodeMetric1, "5.0");
+
+		NodeMetric nodeMetric2 = randomNodeMetric();
+
+		nodeMetric2.setDurationAvg(2000L);
+		nodeMetric2.setInstanceCount(1L);
+		nodeMetric2.setOnTimeInstanceCount(0L);
+		nodeMetric2.setOverdueInstanceCount(0L);
+
+		Node node2 = nodeMetric2.getNode();
+
+		String name2 = RandomTestUtil.randomString() + "更新";
+
+		node2.setLabel(name2);
+		node2.setName(name2);
+
+		_addNodeMetric(_process.getId(), "COMPLETED", nodeMetric2, "5.0");
+
+		Page<NodeMetric> page = nodeMetricResource.getProcessNodeMetricsPage(
+			_process.getId(), true, null, null, "view", null,
+			Pagination.of(1, 20), "durationAvg:desc");
+
+		assertEquals(
+			Arrays.asList(
+				new NodeMetric() {
+					{
+						breachedInstanceCount =
+							nodeMetric1.getBreachedInstanceCount();
+						breachedInstancePercentage =
+							nodeMetric1.getBreachedInstancePercentage();
+						durationAvg = nodeMetric1.getDurationAvg();
+						instanceCount = nodeMetric1.getInstanceCount();
+						node = nodeMetric1.getNode();
+					}
+				}),
+			(List<NodeMetric>)page.getItems());
+
+		page = nodeMetricResource.getProcessNodeMetricsPage(
+			_process.getId(), true, null, null, "新", null, Pagination.of(1, 20),
+			"durationAvg:desc");
+
+		assertEquals(
+			Arrays.asList(
+				new NodeMetric() {
+					{
+						breachedInstanceCount =
+							nodeMetric2.getBreachedInstanceCount();
+						breachedInstancePercentage =
+							nodeMetric2.getBreachedInstancePercentage();
+						durationAvg = nodeMetric2.getDurationAvg();
+						instanceCount = nodeMetric2.getInstanceCount();
+						node = nodeMetric2.getNode();
+					}
+				}),
+			(List<NodeMetric>)page.getItems());
+	}
+
 	private void _testGetProcessNodeMetricsPageWithParallelTasks()
 		throws Exception {
 
 		_deleteTasks();
 
 		_workflowMetricsRESTTestHelper.updateProcess(
-			testGroup.getCompanyId(), _process.getId(), "5.0");
+			testGroup.getCompanyId(), _process.getId(), "6.0");
 
 		Instance instance = _workflowMetricsRESTTestHelper.addInstance(
 			testGroup.getCompanyId(), false, _process.getId());
 
 		Node node1 = _workflowMetricsRESTTestHelper.addNode(
-			testGroup.getCompanyId(), _process.getId(), "5.0");
+			testGroup.getCompanyId(), _process.getId(), "6.0");
 		Node node2 = _workflowMetricsRESTTestHelper.addNode(
-			testGroup.getCompanyId(), _process.getId(), "5.0");
+			testGroup.getCompanyId(), _process.getId(), "6.0");
 		Node node3 = _workflowMetricsRESTTestHelper.addNode(
-			testGroup.getCompanyId(), _process.getId(), "5.0");
+			testGroup.getCompanyId(), _process.getId(), "6.0");
 
-		_addTask(instance, node1, "5.0");
-		_addTask(instance, node2, "5.0");
-		_addTask(instance, node3, "5.0");
+		_addTask(instance, node1, "6.0");
+		_addTask(instance, node2, "6.0");
+		_addTask(instance, node3, "6.0");
 
 		Page<NodeMetric> page = nodeMetricResource.getProcessNodeMetricsPage(
 			_process.getId(), false, null, null, null, null,
@@ -636,6 +715,80 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 		for (NodeMetric nodeMetric : page.getItems()) {
 			Assert.assertEquals(Long.valueOf(1), nodeMetric.getInstanceCount());
 		}
+	}
+
+	private void _testGetProcessNodeMetricsPageWithProcessVersions()
+		throws Exception {
+
+		_deleteTasks();
+
+		_workflowMetricsRESTTestHelper.updateProcess(
+			testGroup.getCompanyId(), _process.getId(), "7.0");
+
+		NodeMetric nodeMetric1 = randomNodeMetric();
+
+		nodeMetric1.setDurationAvg(1000L);
+		nodeMetric1.setInstanceCount(1L);
+		nodeMetric1.setOnTimeInstanceCount(0L);
+		nodeMetric1.setOverdueInstanceCount(0L);
+
+		_addNodeMetric(_process.getId(), "COMPLETED", nodeMetric1, "7.0");
+
+		_workflowMetricsRESTTestHelper.addNode(
+			testGroup.getCompanyId(), _process.getId(), "7.0");
+
+		_workflowMetricsRESTTestHelper.updateProcess(
+			testGroup.getCompanyId(), _process.getId(), "8.0");
+
+		Node node1 = nodeMetric1.getNode();
+		Node node2 = _workflowMetricsRESTTestHelper.addNode(
+			testGroup.getCompanyId(), _process.getId(), "8.0");
+
+		Page<NodeMetric> page = nodeMetricResource.getProcessNodeMetricsPage(
+			_process.getId(), true, null, null, null, null,
+			Pagination.of(1, 10), "durationAvg:desc");
+
+		assertEqualsIgnoringOrder(
+			Arrays.asList(
+				new NodeMetric() {
+					{
+						breachedInstanceCount =
+							nodeMetric1.getBreachedInstanceCount();
+						breachedInstancePercentage =
+							nodeMetric1.getBreachedInstancePercentage();
+						durationAvg = nodeMetric1.getDurationAvg();
+						instanceCount = nodeMetric1.getInstanceCount();
+						node = node1;
+					}
+				},
+				new NodeMetric() {
+					{
+						breachedInstanceCount = 0L;
+						durationAvg = 0L;
+						instanceCount = 0L;
+						node = node2;
+					}
+				}),
+			(List<NodeMetric>)page.getItems());
+
+		page = nodeMetricResource.getProcessNodeMetricsPage(
+			_process.getId(), true, null, null, null, "7.0",
+			Pagination.of(1, 10), "durationAvg:desc");
+
+		assertEquals(
+			Arrays.asList(
+				new NodeMetric() {
+					{
+						breachedInstanceCount =
+							nodeMetric1.getBreachedInstanceCount();
+						breachedInstancePercentage =
+							nodeMetric1.getBreachedInstancePercentage();
+						durationAvg = nodeMetric1.getDurationAvg();
+						instanceCount = nodeMetric1.getInstanceCount();
+						node = node1;
+					}
+				}),
+			(List<NodeMetric>)page.getItems());
 	}
 
 	private Process _process;
