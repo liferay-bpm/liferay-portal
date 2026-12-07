@@ -150,6 +150,50 @@ describe('The time range filter component should', () => {
 			);
 		});
 
+		test('Show error span with empty date input', () => {
+			fireEvent.change(dateStartInput, {target: {value: ''}});
+			fireEvent.blur(dateStartInput);
+
+			fireEvent.change(dateEndInput, {target: {value: ''}});
+			fireEvent.blur(dateEndInput);
+
+			const errorSpan = document.querySelectorAll('.form-feedback-item');
+
+			expect(errorSpan[0]).toHaveTextContent('please-enter-a-valid-date');
+			expect(errorSpan[1]).toHaveTextContent('please-enter-a-valid-date');
+		});
+
+		test('Show error span with date after today input', () => {
+			const nextYear = new Date().getFullYear() + 1;
+
+			fireEvent.change(dateStartInput, {
+				target: {value: `06/14/${nextYear}`},
+			});
+			fireEvent.blur(dateStartInput);
+
+			fireEvent.change(dateEndInput, {
+				target: {value: `06/14/${nextYear}`},
+			});
+			fireEvent.blur(dateEndInput);
+
+			const errorSpan = document.querySelectorAll('.form-feedback-item');
+
+			expect(errorSpan[0]).toHaveTextContent('please-enter-a-valid-date');
+			expect(errorSpan[1]).toHaveTextContent('please-enter-a-valid-date');
+		});
+
+		test('Accept a start date in January 1970', () => {
+			fireEvent.change(dateStartInput, {target: {value: '01/02/1970'}});
+			fireEvent.blur(dateStartInput);
+
+			fireEvent.change(dateEndInput, {target: {value: '12/09/2019'}});
+			fireEvent.blur(dateEndInput);
+
+			expect(
+				document.querySelectorAll('.form-feedback-item').length
+			).toBe(0);
+		});
+
 		test('Change the filter value applying a custom time range', () => {
 			const filterName = getAllByText('Last 7 Days')[0];
 
@@ -171,6 +215,46 @@ describe('The time range filter component should', () => {
 			fireEvent.click(applyButton);
 
 			expect(filterName).toHaveTextContent('Dec 3, 2019 - Dec 9, 2019');
+		});
+	});
+
+	describe('Render a one day time range option and', () => {
+		afterEach(cleanup);
+
+		test('Show the hours of the day in its description', () => {
+			jsonSessionStorage.set('timeRanges', {
+				items: [
+					{
+						dateEnd: new Date(
+							2019,
+							11,
+							8,
+							23,
+							59,
+							59
+						).toISOString(),
+						dateStart: new Date(2019, 11, 8).toISOString(),
+						defaultTimeRange: false,
+						id: 1,
+						name: 'Yesterday',
+					},
+				],
+			});
+
+			const {getByText} = render(
+				<TimeRangeFilter prefixKey="test" processId={12345} />,
+				{
+					wrapper: ({children}) => (
+						<MockRouter isAmPm query={query}>
+							{children}
+						</MockRouter>
+					),
+				}
+			);
+
+			expect(
+				getByText('Dec 08, 12:00 AM - Dec 08, 11:59 PM')
+			).toBeTruthy();
 		});
 	});
 });
