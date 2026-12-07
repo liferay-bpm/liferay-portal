@@ -4,6 +4,7 @@
  */
 
 import {render, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import fetchMock from 'fetch-mock';
 import React from 'react';
 
@@ -15,47 +16,59 @@ afterEach(() => {
 	fetchMock.hardReset();
 });
 
+const renderArrangeOrder = async () => {
+	const objectDefinitionExternalReferenceCode = String(Math.random());
+
+	fetchMock.mockGlobal();
+
+	fetchMock.get(
+		`/o/object-admin/v1.0/object-definitions/by-external-reference-code/${objectDefinitionExternalReferenceCode}`,
+		{
+			defaultLanguageId: 'en_US',
+			label: {en_US: 'Thread'},
+			name: 'Thread',
+			objectFields: [
+				{
+					businessType: 'Text',
+					id: 1,
+					label: {en_US: 'Title'},
+					name: 'title',
+					system: false,
+				},
+				{
+					businessType: 'DateTime',
+					id: 2,
+					label: {en_US: 'Create Date'},
+					name: 'createDate',
+					system: true,
+				},
+			],
+			objectRelationships: [
+				{
+					id: 3,
+					label: {en_US: 'Messages'},
+					name: 'messages',
+					system: false,
+					type: 'oneToMany',
+				},
+			],
+		}
+	);
+
+	render(
+		<ArrangeOrder
+			objectDefinitionExternalReferenceCode={
+				objectDefinitionExternalReferenceCode
+			}
+		/>
+	);
+
+	await screen.findByText('arrange-fields-and-relationships');
+};
+
 describe('ArrangeOrder', () => {
 	it('lists the fields and relationships to drag', async () => {
-		fetchMock.mockGlobal();
-
-		fetchMock.get(
-			'/o/object-admin/v1.0/object-definitions/by-external-reference-code/THREAD',
-			{
-				defaultLanguageId: 'en_US',
-				label: {en_US: 'Thread'},
-				name: 'Thread',
-				objectFields: [
-					{
-						businessType: 'Text',
-						id: 1,
-						label: {en_US: 'Title'},
-						name: 'title',
-						system: false,
-					},
-					{
-						businessType: 'DateTime',
-						id: 2,
-						label: {en_US: 'Create Date'},
-						name: 'createDate',
-						system: true,
-					},
-				],
-				objectRelationships: [
-					{
-						id: 3,
-						label: {en_US: 'Messages'},
-						name: 'messages',
-						system: false,
-						type: 'oneToMany',
-					},
-				],
-			}
-		);
-
-		render(<ArrangeOrder objectDefinitionExternalReferenceCode="THREAD" />);
-
-		await screen.findByText('arrange-fields-and-relationships');
+		await renderArrangeOrder();
 
 		const rows = screen
 			.getAllByRole('row')
@@ -65,5 +78,19 @@ describe('ArrangeOrder', () => {
 		expect(rows).toEqual(['Title', 'Create Date', 'Messages']);
 		expect(screen.getAllByRole('button', {name: /^drag/})).toHaveLength(3);
 		expect(screen.getByRole('button', {name: 'save'})).toBeDisabled();
+	});
+
+	it('locks the searched fields and relationships', async () => {
+		await renderArrangeOrder();
+
+		await userEvent.type(screen.getByPlaceholderText('search'), 'mess');
+
+		expect(screen.getAllByRole('row')).toHaveLength(2);
+		expect(
+			screen.getByTitle('clear-the-search-to-arrange-the-order')
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole('button', {name: /^drag/})
+		).not.toBeInTheDocument();
 	});
 });

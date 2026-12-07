@@ -284,6 +284,34 @@ describe('OrderableTable', () => {
 		);
 	});
 
+	it('locks the rows while searching when they cannot move during a search', async () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				items={THREE_ITEMS}
+				lockedItemTitle="Clear the search"
+				movableWhileSearching={false}
+			/>
+		);
+
+		const searchInput = screen.getByPlaceholderText('search');
+
+		await userEvent.type(searchInput, 'o');
+
+		expect(
+			screen.queryByRole('button', {name: /^drag-/})
+		).not.toBeInTheDocument();
+		expect(getRow('One')).toContainElement(
+			screen.getAllByTitle('Clear the search')[0]
+		);
+		expect(screen.getAllByTitle('Clear the search')).toHaveLength(2);
+
+		await userEvent.clear(searchInput);
+
+		expect(getRowNames()).toEqual(['One', 'Two', 'Three']);
+		expect(screen.queryByTitle('Clear the search')).not.toBeInTheDocument();
+	});
+
 	it('highlights the search as text', async () => {
 		render(
 			<OrderableTable
