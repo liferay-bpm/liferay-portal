@@ -5,13 +5,25 @@
 
 package com.liferay.portal.workflow.web.internal.portlet;
 
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.resource.bundle.ResourceBundleLoaderUtil;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.portal.kernel.service.permission.PortletPermissionUtil;
+import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.workflow.constants.WorkflowPortletKeys;
 import com.liferay.portal.workflow.constants.WorkflowWebKeys;
 import com.liferay.portal.workflow.web.internal.display.context.WorkflowNavigationDisplayContext;
 
 import jakarta.portlet.Portlet;
+import jakarta.portlet.PortletException;
+import jakarta.portlet.PortletRequest;
 import jakarta.portlet.RenderRequest;
+import jakarta.portlet.RenderResponse;
+
+import java.io.IOException;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +65,21 @@ public class ControlPanelWorkflowInstancePortlet extends BaseWorkflowPortlet {
 	}
 
 	@Override
+	public void render(
+			RenderRequest renderRequest, RenderResponse renderResponse)
+		throws IOException, PortletException {
+
+		try {
+			_checkPermission(renderRequest);
+		}
+		catch (PortalException portalException) {
+			throw new PortletException(portalException);
+		}
+
+		super.render(renderRequest, renderResponse);
+	}
+
+	@Override
 	protected void addRenderRequestAttributes(RenderRequest renderRequest) {
 		super.addRenderRequestAttributes(renderRequest);
 
@@ -64,6 +91,35 @@ public class ControlPanelWorkflowInstancePortlet extends BaseWorkflowPortlet {
 		renderRequest.setAttribute(
 			WorkflowWebKeys.WORKFLOW_NAVIGATION_DISPLAY_CONTEXT,
 			workflowNavigationDisplayContext);
+	}
+
+	@Override
+	protected void checkPermissions(PortletRequest portletRequest)
+		throws Exception {
+
+		super.checkPermissions(portletRequest);
+
+		_checkPermission(portletRequest);
+	}
+
+	private void _checkPermission(PortletRequest portletRequest)
+		throws PortalException {
+
+		ThemeDisplay themeDisplay = (ThemeDisplay)portletRequest.getAttribute(
+			WebKeys.THEME_DISPLAY);
+
+		PermissionChecker permissionChecker =
+			themeDisplay.getPermissionChecker();
+
+		if (!PortletPermissionUtil.hasControlPanelAccessPermission(
+				permissionChecker, themeDisplay.getScopeGroupId(),
+				WorkflowPortletKeys.CONTROL_PANEL_WORKFLOW_INSTANCE)) {
+
+			throw new PrincipalException.MustHavePermission(
+				permissionChecker,
+				WorkflowPortletKeys.CONTROL_PANEL_WORKFLOW_INSTANCE, 0,
+				ActionKeys.ACCESS_IN_CONTROL_PANEL);
+		}
 	}
 
 }
