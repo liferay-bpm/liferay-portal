@@ -20,6 +20,7 @@ import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.service.permission.ModelPermissionsFactory;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
@@ -73,6 +74,26 @@ public class SourceServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-119920")
+	public void testGetSource() throws Exception {
+		String driverPassword = RandomTestUtil.randomString();
+
+		Source source = _addSource(driverPassword);
+
+		PermissionThreadLocal.setPermissionChecker(_adminPermissionChecker);
+
+		Source adminSource = SourceServiceUtil.getSource(source.getSourceId());
+
+		Assert.assertEquals(driverPassword, adminSource.getDriverPassword());
+
+		PermissionThreadLocal.setPermissionChecker(_guestPermissionChecker);
+
+		Source guestSource = SourceServiceUtil.getSource(source.getSourceId());
+
+		Assert.assertEquals(StringPool.BLANK, guestSource.getDriverPassword());
+	}
+
+	@Test
 	public void testGetSourcesAsAdminUser() throws Exception {
 		List<Source> sources = getSources(
 			_adminPermissionChecker, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
@@ -81,11 +102,14 @@ public class SourceServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-119920")
 	public void testGetSourcesAsGuestUser() throws Exception {
 		List<Source> sources = getSources(
 			_guestPermissionChecker, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
 
 		Assert.assertEquals(sources.toString(), 5, sources.size());
+
+		_testGetSourcesAsGuestUserWithDriverPassword();
 	}
 
 	@Test
@@ -189,6 +213,40 @@ public class SourceServiceTest {
 					_DRIVER_CLASS_NAME, _URL, _USER_NAME, _PASSWORD,
 					serviceContext);
 			}
+		}
+	}
+
+	private Source _addSource(String driverPassword) throws Exception {
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext();
+
+		serviceContext.setModelPermissions(
+			ModelPermissionsFactory.create(
+				_SOURCE_GROUP_PERMISSIONS, new String[] {"VIEW"},
+				Source.class.getName()));
+
+		Source source = SourceLocalServiceUtil.addSource(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			_DRIVER_CLASS_NAME, _URL, _USER_NAME, _PASSWORD, serviceContext);
+
+		source.setDriverPassword(driverPassword);
+
+		return SourceLocalServiceUtil.updateSource(source);
+	}
+
+	private void _testGetSourcesAsGuestUserWithDriverPassword()
+		throws Exception {
+
+		_addSource(RandomTestUtil.randomString());
+
+		List<Source> sources = getSources(
+			_guestPermissionChecker, QueryUtil.ALL_POS, QueryUtil.ALL_POS);
+
+		for (Source source : sources) {
+			Assert.assertEquals(StringPool.BLANK, source.getDriverPassword());
 		}
 	}
 
