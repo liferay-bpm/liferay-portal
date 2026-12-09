@@ -15,6 +15,7 @@ import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.rest.dto.v1_0.FileEntry;
 import com.liferay.object.rest.dto.v1_0.ObjectEntry;
 import com.liferay.object.rest.dto.v1_0.Status;
+import com.liferay.object.rest.dto.v1_0.TaxonomyCategoryBrief;
 import com.liferay.object.rest.internal.resource.v1_0.ObjectEntryRelatedObjectsResourceImpl;
 import com.liferay.object.rest.internal.resource.v1_0.ObjectEntryResourceImpl;
 import com.liferay.object.rest.manager.v1_0.DefaultObjectEntryManager;
@@ -105,10 +106,25 @@ public class ObjectDefinitionGraphQLDTOContributor
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("externalReferenceCode", String.class));
 		graphQLDTOProperties.add(GraphQLDTOProperty.of("id", true, Long.class));
+
+		if (objectDefinition.isEnableCategorization()) {
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of("keywords", String[].class));
+		}
+
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("status", true, String.class));
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("statusCode", Integer.class));
+
+		if (objectDefinition.isEnableCategorization()) {
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of(
+					"taxonomyCategoryBriefs", true,
+					TaxonomyCategoryBrief[].class));
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of("taxonomyCategoryIds", Long[].class));
+		}
 
 		List<GraphQLDTOProperty> relationshipGraphQLDTOProperties =
 			new ArrayList<>();
@@ -543,10 +559,23 @@ public class ObjectDefinitionGraphQLDTOContributor
 			"externalReferenceCode", objectEntry.getExternalReferenceCode());
 		properties.put("id", objectEntry.getId());
 
+		String[] keywords = objectEntry.getKeywords();
+
+		if (keywords != null) {
+			properties.put("keywords", keywords);
+		}
+
 		Status status = objectEntry.getStatus();
 
 		properties.put("status", status.getLabel());
 		properties.put("statusCode", status.getCode());
+
+		TaxonomyCategoryBrief[] taxonomyCategoryBriefs =
+			objectEntry.getTaxonomyCategoryBriefs();
+
+		if (taxonomyCategoryBriefs != null) {
+			properties.put("taxonomyCategoryBriefs", taxonomyCategoryBriefs);
+		}
 
 		return properties;
 	}
@@ -559,6 +588,16 @@ public class ObjectDefinitionGraphQLDTOContributor
 		}
 
 		objectEntry.setId(() -> (Long)map.get(getIdName()));
+		objectEntry.setKeywords(
+			() -> {
+				List<String> keywords = (List<String>)map.get("keywords");
+
+				if (keywords == null) {
+					return null;
+				}
+
+				return keywords.toArray(new String[0]);
+			});
 		objectEntry.setStatus(
 			() -> {
 				if (map.get("statusCode") == null) {
@@ -575,11 +614,25 @@ public class ObjectDefinitionGraphQLDTOContributor
 					}
 				};
 			});
+		objectEntry.setTaxonomyCategoryIds(
+			() -> {
+				List<Long> taxonomyCategoryIds = (List<Long>)map.get(
+					"taxonomyCategoryIds");
+
+				if (taxonomyCategoryIds == null) {
+					return null;
+				}
+
+				return taxonomyCategoryIds.toArray(new Long[0]);
+			});
 
 		Map<String, Object> properties = objectEntry.getProperties();
 
 		for (Map.Entry<String, Object> entry : map.entrySet()) {
-			if (Objects.equals(entry.getKey(), "statusCode")) {
+			if (Objects.equals(entry.getKey(), "keywords") ||
+				Objects.equals(entry.getKey(), "statusCode") ||
+				Objects.equals(entry.getKey(), "taxonomyCategoryIds")) {
+
 				continue;
 			}
 
