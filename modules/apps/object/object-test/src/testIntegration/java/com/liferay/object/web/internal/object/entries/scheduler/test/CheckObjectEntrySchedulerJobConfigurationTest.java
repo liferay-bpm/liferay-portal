@@ -235,10 +235,9 @@ public class CheckObjectEntrySchedulerJobConfigurationTest {
 		serviceContext.setAssetCategoryIds(
 			new long[] {assetCategory.getCategoryId()});
 
+		Date date = new Date();
 		FileEntry fileEntry = ObjectFieldTestUtil.addTempFileEntry(
 			RandomTestUtil.randomString() + ".txt", objectDefinition);
-
-		Date date = new Date();
 
 		ObjectEntry objectEntry = ObjectEntryTestUtil.addObjectEntry(
 			0, objectDefinition.getObjectDefinitionId(), serviceContext,
@@ -292,7 +291,6 @@ public class CheckObjectEntrySchedulerJobConfigurationTest {
 			String href = linkJSONObject.getString("href");
 
 			Assert.assertTrue(
-				href,
 				href.contains(
 					"objectEntryExternalReferenceCode=" +
 						objectEntry.getExternalReferenceCode()));
@@ -335,7 +333,6 @@ public class CheckObjectEntrySchedulerJobConfigurationTest {
 		}
 
 		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
-
 		_assetVocabularyLocalService.deleteVocabulary(assetVocabulary);
 	}
 
