@@ -817,6 +817,13 @@ public class ObjectFieldLocalServiceImpl
 	}
 
 	@Override
+	public void validatePriority(
+			String name, ObjectDefinition objectDefinition,
+			ObjectField objectField, Integer priority)
+		throws PortalException {
+	}
+
+	@Override
 	public void validateReadOnlyAndReadOnlyConditionExpression(
 			String businessType, String readOnly,
 			String readOnlyConditionExpression, boolean required)
