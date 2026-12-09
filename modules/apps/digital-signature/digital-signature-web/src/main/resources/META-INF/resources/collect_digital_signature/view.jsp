@@ -24,6 +24,8 @@ if (digitalSignatureTitle != null) {
 			HashMapBuilder.<String, Object>put(
 				"allowedFileExtensions", StringUtil.merge(DigitalSignatureConstants.ALLOWED_FILE_EXTENSIONS)
 			).put(
+				"backURL", request.getAttribute(DigitalSignatureWebKeys.DIGITAL_SIGNATURE_BACK_URL)
+			).put(
 				"baseResourceURL", String.valueOf(baseResourceURL)
 			).put(
 				"embeddedViewEnabled", GetterUtil.getBoolean(request.getAttribute(DigitalSignatureWebKeys.DIGITAL_SIGNATURE_EMBEDDED_VIEW_ENABLED))

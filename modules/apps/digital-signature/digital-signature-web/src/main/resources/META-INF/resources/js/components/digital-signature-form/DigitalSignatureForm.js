@@ -35,12 +35,11 @@ const defaultRecipient = {
 const DigitalSignatureForm = ({fileEntries = [], navigate}) => {
 	const {
 		allowedFileExtensions,
+		backURL,
 		baseResourceURL,
 		embeddedViewEnabled,
 		portletNamespace,
 	} = useContext(AppContext);
-	const urlParams = new URLSearchParams(window.location.href);
-	const backURL = urlParams.get(`${portletNamespace}backURL`);
 
 	const onGoBack = () => {
 		if (navigate) {
