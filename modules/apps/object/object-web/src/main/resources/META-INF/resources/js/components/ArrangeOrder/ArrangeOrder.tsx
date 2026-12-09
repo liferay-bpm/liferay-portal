@@ -3,75 +3,43 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import {
-	API,
-	SidePanelContent,
-	stringUtils,
-} from '@liferay/object-js-components-web';
+import {ClayCheckbox} from '@clayui/form';
+import {SidePanelContent} from '@liferay/object-js-components-web';
 import {OrderableTable} from 'frontend-js-components-web';
-import React, {useEffect, useState} from 'react';
+import {sub} from 'frontend-js-web';
+import React from 'react';
 
-import {getObjectFieldBusinessTypeLabel} from '../../utils/getObjectFieldBusinessTypeLabel';
+import {ArrangeOrderRow} from '../../utils/arrangeOrder';
 import FDSSourceDataRenderer from '../FDSPropsTransformer/FDSSourceDataRenderer';
+import {useArrangeOrder} from './useArrangeOrder';
 
 import './ArrangeOrder.scss';
 
-interface Row {
-	id: string;
-	label: string;
-	system: boolean;
-	type: string;
-}
-
-function SourceCell({item}: {item: Row}) {
+function SourceCell({item}: {item: ArrangeOrderRow}) {
 	return <FDSSourceDataRenderer itemData={item} />;
 }
 
 export default function ArrangeOrder({
+	metadataObjectFieldNames,
 	objectDefinitionExternalReferenceCode,
 }: {
+	metadataObjectFieldNames: string[];
 	objectDefinitionExternalReferenceCode: string;
 }) {
-	const [objectDefinition, setObjectDefinition] =
-		useState<ObjectDefinition | null>(null);
+	const {
+		fixedFieldsCount,
+		loading,
+		setShowFixedFields,
+		showFixedFields,
+		visibleRows,
+	} = useArrangeOrder({
+		metadataObjectFieldNames,
+		objectDefinitionExternalReferenceCode,
+	});
 
-	useEffect(() => {
-		API.getObjectDefinitionByExternalReferenceCode(
-			objectDefinitionExternalReferenceCode
-		).then(setObjectDefinition);
-	}, [objectDefinitionExternalReferenceCode]);
-
-	if (!objectDefinition) {
+	if (loading) {
 		return null;
 	}
-
-	const getLabel = ({
-		label,
-		name,
-	}: {
-		label: LocalizedValue<string>;
-		name: string;
-	}) =>
-		stringUtils.getLocalizableLabel({
-			fallbackLabel: name,
-			fallbackLanguageId: objectDefinition.defaultLanguageId,
-			labels: label,
-		});
-
-	const rows: Row[] = [
-		...objectDefinition.objectFields.map((objectField) => ({
-			id: `objectField#${objectField.id}`,
-			label: getLabel(objectField),
-			system: objectField.system ?? false,
-			type: getObjectFieldBusinessTypeLabel(objectField.businessType),
-		})),
-		...objectDefinition.objectRelationships.map((objectRelationship) => ({
-			id: `objectRelationship#${objectRelationship.id}`,
-			label: getLabel(objectRelationship),
-			system: objectRelationship.system ?? false,
-			type: Liferay.Language.get('relationship'),
-		})),
-	];
 
 	return (
 		<SidePanelContent
@@ -85,7 +53,16 @@ export default function ArrangeOrder({
 					)}
 				</p>
 
-				<OrderableTable<Row>
+				<ClayCheckbox
+					checked={showFixedFields}
+					label={sub(
+						Liferay.Language.get('show-fixed-fields-x'),
+						fixedFieldsCount
+					)}
+					onChange={() => setShowFixedFields(!showFixedFields)}
+				/>
+
+				<OrderableTable<ArrangeOrderRow>
 					fields={[
 						{
 							headingTitle: true,
@@ -103,7 +80,8 @@ export default function ArrangeOrder({
 						},
 					]}
 					getItemId={({id}) => id}
-					items={rows}
+					isItemMovable={({fixed}) => !fixed}
+					items={visibleRows}
 					lockedItemTitle={Liferay.Language.get(
 						'clear-the-search-to-arrange-the-order'
 					)}

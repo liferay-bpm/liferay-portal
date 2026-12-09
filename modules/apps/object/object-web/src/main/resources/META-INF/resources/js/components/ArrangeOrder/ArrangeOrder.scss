@@ -5,11 +5,16 @@
 
 	&-description {
 		color: $secondary;
+		margin-bottom: 1rem;
 	}
 
 	.orderable-table-sheet {
 		border-width: 0;
-		margin: 0;
+		margin: 1rem 0 0;
 		padding: 0;
+
+		.management-bar {
+			margin-bottom: 1rem;
+		}
 	}
 }
