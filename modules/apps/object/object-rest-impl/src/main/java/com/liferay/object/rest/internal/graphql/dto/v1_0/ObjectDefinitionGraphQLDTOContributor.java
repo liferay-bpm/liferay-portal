@@ -28,7 +28,9 @@ import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
+import com.liferay.petra.function.UnsafeSupplier;
 import com.liferay.petra.function.transform.TransformUtil;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.model.BaseModel;
@@ -47,6 +49,8 @@ import com.liferay.portal.vulcan.dto.converter.DTOConverterContext;
 import com.liferay.portal.vulcan.extension.EntityExtensionHandler;
 import com.liferay.portal.vulcan.extension.ExtensionProviderRegistry;
 import com.liferay.portal.vulcan.extension.util.ExtensionUtil;
+import com.liferay.portal.vulcan.fields.NestedFieldsContext;
+import com.liferay.portal.vulcan.fields.NestedFieldsContextThreadLocal;
 import com.liferay.portal.vulcan.graphql.dto.GraphQLDTOContributor;
 import com.liferay.portal.vulcan.graphql.dto.GraphQLDTOProperty;
 import com.liferay.portal.vulcan.graphql.dto.v1_0.Creator;
@@ -64,6 +68,7 @@ import java.math.BigDecimal;
 import java.sql.Blob;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -236,7 +241,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 			Map<String, Object> dto, DTOConverterContext dtoConverterContext)
 		throws Exception {
 
-		return _toMap(
+		return _toDTO(
 			_objectEntryManager.addObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(),
 				_toObjectEntry(dto),
@@ -274,7 +279,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 		DefaultObjectEntryManager defaultObjectEntryManager =
 			DefaultObjectEntryManagerProvider.provide(_objectEntryManager);
 
-		return _toMap(
+		return _toDTO(
 			defaultObjectEntryManager.getObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(), id));
 	}
@@ -295,7 +300,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 
 		return Page.of(
 			page.getActions(), page.getFacets(),
-			TransformUtil.transform(page.getItems(), this::_toMap), pagination,
+			TransformUtil.transform(page.getItems(), this::_toDTO), pagination,
 			page.getTotalCount());
 	}
 
@@ -441,7 +446,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 		DefaultObjectEntryManager defaultObjectEntryManager =
 			DefaultObjectEntryManagerProvider.provide(_objectEntryManager);
 
-		return _toMap(
+		return _toDTO(
 			defaultObjectEntryManager.updateObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(), id,
 				_toObjectEntry(dto)));
@@ -501,6 +506,40 @@ public class ObjectDefinitionGraphQLDTOContributor
 		return null;
 	}
 
+	private String _getURL(
+			String nestedField,
+			UnsafeSupplier<String, Exception> unsafeSupplier)
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				NestedFieldsContextThreadLocal.
+					setNestedFieldsContextWithSafeCloseable(
+						new NestedFieldsContext(
+							1, Collections.singletonList(nestedField)))) {
+
+			return unsafeSupplier.get();
+		}
+	}
+
+	private Map<String, Object> _toDTO(ObjectEntry objectEntry) {
+		Map<String, Object> properties = _toMap(objectEntry);
+
+		if (properties == null) {
+			return null;
+		}
+
+		properties.replaceAll(
+			(key, value) -> {
+				if (value instanceof FileEntry fileEntry) {
+					return _toFileEntry(fileEntry, key);
+				}
+
+				return value;
+			});
+
+		return properties;
+	}
+
 	private ExtendedEntity _toExtendedEntity(
 			DTOConverterContext dtoConverterContext,
 			ObjectDefinition objectDefinition, long relatedObjectEntryId,
@@ -535,6 +574,27 @@ public class ObjectDefinitionGraphQLDTOContributor
 
 		return ExtendedEntity.extend(
 			systemObjectEntry, nestedFieldsRelatedProperties, null);
+	}
+
+	private FileEntry _toFileEntry(
+		FileEntry fileEntry, String objectFieldName) {
+
+		return new FileEntry() {
+			{
+				setFileURL(fileEntry::getFileURL);
+				setId(fileEntry::getId);
+				setLink(fileEntry::getLink);
+				setName(fileEntry::getName);
+				setPreviewURL(
+					() -> _getURL(
+						objectFieldName + ".previewURL",
+						fileEntry::getPreviewURL));
+				setThumbnailURL(
+					() -> _getURL(
+						objectFieldName + ".thumbnailURL",
+						fileEntry::getThumbnailURL));
+			}
+		};
 	}
 
 	private Map<String, Object> _toMap(ObjectEntry objectEntry) {
