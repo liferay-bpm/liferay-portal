@@ -57,6 +57,7 @@ const renderArrangeOrder = async () => {
 
 	render(
 		<ArrangeOrder
+			metadataObjectFieldNames={['createDate']}
 			objectDefinitionExternalReferenceCode={
 				objectDefinitionExternalReferenceCode
 			}
@@ -75,9 +76,18 @@ describe('ArrangeOrder', () => {
 			.slice(1)
 			.map((row) => (row as HTMLTableRowElement).cells[1].textContent);
 
-		expect(rows).toEqual(['Title', 'Create Date', 'Messages']);
-		expect(screen.getAllByRole('button', {name: /^drag/})).toHaveLength(3);
+		expect(rows).toEqual(['Title', 'Messages']);
+		expect(screen.getAllByRole('button', {name: /^drag/})).toHaveLength(2);
 		expect(screen.getByRole('button', {name: 'save'})).toBeDisabled();
+	});
+
+	it('locks the fixed fields shown with the checkbox', async () => {
+		await renderArrangeOrder();
+
+		await userEvent.click(screen.getByLabelText('show-fixed-fields-x'));
+
+		expect(screen.getByText('Create Date')).toBeInTheDocument();
+		expect(screen.getAllByRole('button', {name: /^drag/})).toHaveLength(2);
 	});
 
 	it('locks the searched fields and relationships', async () => {
