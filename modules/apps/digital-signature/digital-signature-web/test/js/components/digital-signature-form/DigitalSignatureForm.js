@@ -5,6 +5,7 @@
 
 import {act, cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import {navigate} from 'frontend-js-web';
 import React from 'react';
 
 import {AppContext} from '../../../../src/main/resources/META-INF/resources/js/AppContext';
@@ -12,6 +13,11 @@ import DigitalSignatureForm from '../../../../src/main/resources/META-INF/resour
 
 jest.mock('frontend-js-components-web', () => ({
 	openToast: jest.fn(),
+}));
+
+jest.mock('frontend-js-web', () => ({
+	...jest.requireActual('frontend-js-web'),
+	navigate: jest.fn(),
 }));
 
 const DigitalSignatureFormWithProvider = (props) => (
@@ -33,6 +39,36 @@ describe('DigitalSignatureForm', () => {
 			observe: jest.fn(),
 			unobserve: jest.fn(),
 		}));
+	});
+
+	it('Navigates to the back URL from the portlet on Cancel', async () => {
+		window.history.pushState(
+			{},
+			'',
+			'/?p_p_id=unitTest&_namespace_backURL=https://example.com'
+		);
+
+		const {getByText, rerender} = render(
+			<AppContext.Provider value={{portletNamespace: '_namespace_'}}>
+				<DigitalSignatureForm />
+			</AppContext.Provider>
+		);
+
+		await userEvent.click(getByText('cancel'));
+
+		expect(navigate).not.toHaveBeenCalledWith('https://example.com');
+
+		rerender(
+			<AppContext.Provider
+				value={{backURL: '/back', portletNamespace: '_namespace_'}}
+			>
+				<DigitalSignatureForm />
+			</AppContext.Provider>
+		);
+
+		await userEvent.click(getByText('cancel'));
+
+		expect(navigate).toHaveBeenCalledWith('/back');
 	});
 
 	it('Renders with the Send button disabled', () => {
