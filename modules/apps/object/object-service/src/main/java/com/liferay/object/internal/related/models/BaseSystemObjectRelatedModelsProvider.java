@@ -51,11 +51,11 @@ import java.util.Objects;
 /**
  * @author Carolina Barbosa
  */
-public abstract class BaseSystemObjectRelatedModelsProviderImpl
+public abstract class BaseSystemObjectRelatedModelsProvider
 	<T extends BaseModel<T>>
 		implements ObjectRelatedModelsProvider<T> {
 
-	public BaseSystemObjectRelatedModelsProviderImpl(
+	public BaseSystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectEntryLocalService objectEntryLocalService,
@@ -102,8 +102,22 @@ public abstract class BaseSystemObjectRelatedModelsProviderImpl
 				deletionType,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE)) {
 
+			PersistedModelLocalService persistedModelLocalService =
+				PersistedModelLocalServiceRegistryUtil.
+					getPersistedModelLocalService(getClassName());
+
 			for (BaseModel<T> baseModel : relatedModels) {
-				systemObjectDefinitionManager.deleteBaseModel(baseModel);
+				BaseModel<?> existingBaseModel =
+					(BaseModel<?>)
+						persistedModelLocalService.fetchPersistedModel(
+							baseModel.getPrimaryKeyObj());
+
+				if (existingBaseModel == null) {
+					continue;
+				}
+
+				systemObjectDefinitionManager.deleteBaseModel(
+					existingBaseModel);
 			}
 		}
 		else if (Objects.equals(

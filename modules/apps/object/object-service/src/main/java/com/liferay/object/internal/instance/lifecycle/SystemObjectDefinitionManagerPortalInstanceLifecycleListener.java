@@ -29,9 +29,9 @@ import com.liferay.object.info.field.converter.ObjectFieldInfoFieldConverter;
 import com.liferay.object.internal.item.selector.SystemObjectEntryItemSelectorView;
 import com.liferay.object.internal.notification.handler.ObjectDefinitionNotificationHandler;
 import com.liferay.object.internal.notification.term.contributor.ObjectDefinitionNotificationTermEvaluator;
-import com.liferay.object.internal.related.models.SystemObject1to1ObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.SystemObject1toMObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.SystemObjectMtoMObjectRelatedModelsProviderImpl;
+import com.liferay.object.internal.related.models.ManyToManySystemObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToManySystemObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToOneSystemObjectRelatedModelsProvider;
 import com.liferay.object.internal.rest.context.path.RESTContextPathResolverImpl;
 import com.liferay.object.internal.system.info.collection.provider.SystemObjectEntrySingleFormVariationInfoCollectionProvider;
 import com.liferay.object.internal.system.info.item.provider.SystemObjectEntryInfoItemDetailsProvider;
@@ -364,26 +364,26 @@ public class SystemObjectDefinitionManagerPortalInstanceLifecycleListener
 
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				_bundleContext, objectDefinition,
-				new SystemObject1to1ObjectRelatedModelsProviderImpl(
-					_inlineSQLHelper, objectDefinition,
-					_objectDefinitionLocalService, _objectEntryLocalService,
-					_objectFieldLocalService, _objectRelationshipLocalService,
-					systemObjectDefinitionManager,
-					_systemObjectDefinitionManagerRegistry));
-			ObjectRelatedModelsProviderRegistryUtil.register(
-				_bundleContext, objectDefinition,
-				new SystemObject1toMObjectRelatedModelsProviderImpl(
-					_inlineSQLHelper, objectDefinition,
-					_objectDefinitionLocalService, _objectEntryLocalService,
-					_objectFieldLocalService, _objectRelationshipLocalService,
-					systemObjectDefinitionManager,
-					_systemObjectDefinitionManagerRegistry));
-			ObjectRelatedModelsProviderRegistryUtil.register(
-				_bundleContext, objectDefinition,
-				new SystemObjectMtoMObjectRelatedModelsProviderImpl(
+				new ManyToManySystemObjectRelatedModelsProvider(
 					_inlineSQLHelper, objectDefinition,
 					_objectDefinitionLocalService, _objectFieldLocalService,
 					_objectRelationshipLocalService,
+					systemObjectDefinitionManager,
+					_systemObjectDefinitionManagerRegistry));
+			ObjectRelatedModelsProviderRegistryUtil.register(
+				_bundleContext, objectDefinition,
+				new OneToManySystemObjectRelatedModelsProvider(
+					_inlineSQLHelper, objectDefinition,
+					_objectDefinitionLocalService, _objectEntryLocalService,
+					_objectFieldLocalService, _objectRelationshipLocalService,
+					systemObjectDefinitionManager,
+					_systemObjectDefinitionManagerRegistry));
+			ObjectRelatedModelsProviderRegistryUtil.register(
+				_bundleContext, objectDefinition,
+				new OneToOneSystemObjectRelatedModelsProvider(
+					_inlineSQLHelper, objectDefinition,
+					_objectDefinitionLocalService, _objectEntryLocalService,
+					_objectFieldLocalService, _objectRelationshipLocalService,
 					systemObjectDefinitionManager,
 					_systemObjectDefinitionManagerRegistry));
 		}

@@ -24,12 +24,12 @@ import com.liferay.object.internal.layout.tab.screen.navigation.category.ObjectL
 import com.liferay.object.internal.layout.tab.screen.navigation.entry.ObjectLayoutTabScreenNavigationEntry;
 import com.liferay.object.internal.notification.handler.ObjectDefinitionNotificationHandler;
 import com.liferay.object.internal.notification.term.contributor.ObjectDefinitionNotificationTermEvaluator;
-import com.liferay.object.internal.related.models.ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntry1to1ObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntry1toMObjectRelatedModelsPredicateProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntry1toMObjectRelatedModelsProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl;
-import com.liferay.object.internal.related.models.ObjectEntryMtoMObjectRelatedModelsProviderImpl;
+import com.liferay.object.internal.related.models.ManyToManyObjectRelatedModelsPredicateProvider;
+import com.liferay.object.internal.related.models.ManyToManyObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToManyObjectRelatedModelsPredicateProvider;
+import com.liferay.object.internal.related.models.OneToManyObjectRelatedModelsProvider;
+import com.liferay.object.internal.related.models.OneToOneObjectRelatedModelsPredicateProvider;
+import com.liferay.object.internal.related.models.OneToOneObjectRelatedModelsProvider;
 import com.liferay.object.internal.rest.context.path.RESTContextPathResolverImpl;
 import com.liferay.object.internal.search.spi.model.index.contributor.ObjectEntryModelDocumentContributor;
 import com.liferay.object.internal.search.spi.model.index.contributor.ObjectEntryModelIndexerWriterContributor;
@@ -397,17 +397,17 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 				).build()),
 			_bundleContext.registerService(
 				ObjectRelatedModelsPredicateProvider.class,
-				new ObjectEntry1to1ObjectRelatedModelsPredicateProviderImpl(
+				new ManyToManyObjectRelatedModelsPredicateProvider(
 					objectDefinition, _objectFieldLocalService),
 				null),
 			_bundleContext.registerService(
 				ObjectRelatedModelsPredicateProvider.class,
-				new ObjectEntry1toMObjectRelatedModelsPredicateProviderImpl(
+				new OneToManyObjectRelatedModelsPredicateProvider(
 					objectDefinition, _objectFieldLocalService),
 				null),
 			_bundleContext.registerService(
 				ObjectRelatedModelsPredicateProvider.class,
-				new ObjectEntryMtoMObjectRelatedModelsPredicateProviderImpl(
+				new OneToOneObjectRelatedModelsPredicateProvider(
 					objectDefinition, _objectFieldLocalService),
 				null),
 			_bundleContext.registerService(
@@ -444,17 +444,17 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 				null),
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				_bundleContext, objectDefinition,
-				new ObjectEntryMtoMObjectRelatedModelsProviderImpl(
+				new ManyToManyObjectRelatedModelsProvider(
 					objectDefinition, _objectEntryService,
 					_objectRelationshipLocalService)),
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				_bundleContext, objectDefinition,
-				new ObjectEntry1toMObjectRelatedModelsProviderImpl(
+				new OneToManyObjectRelatedModelsProvider(
 					objectDefinition, _objectEntryService,
 					_objectFieldLocalService, _objectRelationshipLocalService)),
 			ObjectRelatedModelsProviderRegistryUtil.register(
 				_bundleContext, objectDefinition,
-				new ObjectEntry1to1ObjectRelatedModelsProviderImpl(
+				new OneToOneObjectRelatedModelsProvider(
 					objectDefinition, _objectEntryService,
 					_objectFieldLocalService,
 					_objectRelationshipLocalService)));

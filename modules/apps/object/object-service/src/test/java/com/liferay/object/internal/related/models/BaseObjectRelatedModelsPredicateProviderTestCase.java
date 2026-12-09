@@ -25,7 +25,7 @@ import org.mockito.Mockito;
 /**
  * @author Jhosseph Gonzalez
  */
-public abstract class BaseObjectRelatedModelsPredicateProviderImplTestCase {
+public abstract class BaseObjectRelatedModelsPredicateProviderTestCase {
 
 	@Test
 	public void testGetPredicate() throws Exception {
