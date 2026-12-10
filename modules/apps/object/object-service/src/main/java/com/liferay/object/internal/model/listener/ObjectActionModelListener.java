@@ -47,13 +47,19 @@ public class ObjectActionModelListener extends BaseModelListener<ObjectAction> {
 			ObjectAction originalObjectAction, ObjectAction objectAction)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectAction, objectAction);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectAction.class.getName(),
 					objectAction.getObjectActionId(), EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectAction, objectAction)));
+					attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -67,7 +73,14 @@ public class ObjectActionModelListener extends BaseModelListener<ObjectAction> {
 			objectAction, originalObjectAction);
 
 		attributesBuilder.add("active");
+		attributesBuilder.add("conditionExpression");
+		attributesBuilder.add("descriptionMap");
+		attributesBuilder.add("errorMessageMap");
+		attributesBuilder.add("externalReferenceCode");
+		attributesBuilder.add("labelMap");
 		attributesBuilder.add("name");
+		attributesBuilder.add("objectActionExecutorKey");
+		attributesBuilder.add("objectActionTriggerKey");
 		attributesBuilder.add("parameters");
 
 		return attributesBuilder.getAttributes();

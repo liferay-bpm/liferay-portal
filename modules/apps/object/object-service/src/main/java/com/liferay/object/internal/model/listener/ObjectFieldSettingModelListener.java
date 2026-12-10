@@ -49,14 +49,19 @@ public class ObjectFieldSettingModelListener
 			ObjectFieldSetting objectFieldSetting)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalOObjectFieldSetting, objectFieldSetting);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectFieldSetting.class.getName(),
 					objectFieldSetting.getObjectFieldSettingId(),
-					EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalOObjectFieldSetting, objectFieldSetting)));
+					EventTypes.UPDATE, attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);

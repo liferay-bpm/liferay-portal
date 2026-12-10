@@ -49,14 +49,19 @@ public class ObjectValidationRuleModelListener
 			ObjectValidationRule objectValidationRule)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectValidationRule, objectValidationRule);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectValidationRule.class.getName(),
 					objectValidationRule.getObjectValidationRuleId(),
-					EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectValidationRule, objectValidationRule)));
+					EventTypes.UPDATE, attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -73,7 +78,9 @@ public class ObjectValidationRuleModelListener
 		attributesBuilder.add("active");
 		attributesBuilder.add("engine");
 		attributesBuilder.add("errorLabelMap");
+		attributesBuilder.add("externalReferenceCode");
 		attributesBuilder.add("nameMap");
+		attributesBuilder.add("outputType");
 		attributesBuilder.add("script");
 
 		return attributesBuilder.getAttributes();

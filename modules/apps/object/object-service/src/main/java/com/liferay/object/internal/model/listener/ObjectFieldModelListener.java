@@ -145,12 +145,18 @@ public class ObjectFieldModelListener extends BaseModelListener<ObjectField> {
 			ObjectField originalObjectField, ObjectField objectField)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectField, objectField);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectField.class.getName(), objectField.getObjectFieldId(),
-					EventTypes.UPDATE,
-					_getModifiedAttributes(originalObjectField, objectField)));
+					EventTypes.UPDATE, attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -307,14 +313,21 @@ public class ObjectFieldModelListener extends BaseModelListener<ObjectField> {
 
 		attributesBuilder.add("businessType");
 		attributesBuilder.add("DBColumnName");
+		attributesBuilder.add("DBTableName");
 		attributesBuilder.add("DBType");
+		attributesBuilder.add("descriptionMap");
+		attributesBuilder.add("externalReferenceCode");
 		attributesBuilder.add("indexed");
 		attributesBuilder.add("indexedAsKeyword");
 		attributesBuilder.add("indexedLanguageId");
 		attributesBuilder.add("labelMap");
 		attributesBuilder.add("listTypeDefinitionId");
+		attributesBuilder.add("localized");
 		attributesBuilder.add("name");
+		attributesBuilder.add("readOnly");
+		attributesBuilder.add("readOnlyConditionExpression");
 		attributesBuilder.add("required");
+		attributesBuilder.add("state");
 
 		return attributesBuilder.getAttributes();
 	}

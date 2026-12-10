@@ -1015,7 +1015,10 @@ public class ObjectRelationshipLocalServiceImpl
 			objectRelationship.getObjectDefinitionId1());
 
 		if (objectRelationship.isReverse()) {
-			objectRelationship.setExternalReferenceCode(externalReferenceCode);
+			if (Validator.isNotNull(externalReferenceCode)) {
+				objectRelationship.setExternalReferenceCode(
+					externalReferenceCode);
+			}
 
 			return objectRelationshipPersistence.update(objectRelationship);
 		}
@@ -1762,7 +1765,10 @@ public class ObjectRelationshipLocalServiceImpl
 		String deletionType, Map<Locale, String> descriptionMap,
 		Map<Locale, String> labelMap, ObjectRelationship objectRelationship) {
 
-		objectRelationship.setExternalReferenceCode(externalReferenceCode);
+		if (Validator.isNotNull(externalReferenceCode)) {
+			objectRelationship.setExternalReferenceCode(externalReferenceCode);
+		}
+
 		objectRelationship.setParameterObjectFieldId(parameterObjectFieldId);
 		objectRelationship.setDeletionType(deletionType);
 		objectRelationship.setDescriptionMap(

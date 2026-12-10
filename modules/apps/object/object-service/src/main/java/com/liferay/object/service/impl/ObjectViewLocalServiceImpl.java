@@ -36,6 +36,7 @@ import com.liferay.portal.kernel.search.Indexable;
 import com.liferay.portal.kernel.search.IndexableType;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.systemevent.SystemEvent;
+import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 
@@ -106,7 +107,7 @@ public class ObjectViewLocalServiceImpl extends ObjectViewLocalServiceBaseImpl {
 		objectView = objectViewPersistence.update(objectView);
 
 		objectView.setObjectViewColumns(
-			_addObjectViewColumns(
+			_addOrUpdateObjectViewColumns(
 				user, objectView.getObjectViewId(), objectViewColumns));
 		objectView.setObjectViewFilterColumns(
 			_objectViewFilterColumnLocalService.addObjectViewFilterColumns(
@@ -271,8 +272,6 @@ public class ObjectViewLocalServiceImpl extends ObjectViewLocalServiceBaseImpl {
 				objectViewId, objectView.getObjectDefinitionId());
 		}
 
-		_objectViewColumnPersistence.removeByObjectViewId(objectViewId);
-
 		_objectViewFilterColumnPersistence.removeByObjectViewId(objectViewId);
 
 		_objectViewSortColumnPersistence.removeByObjectViewId(objectViewId);
@@ -289,7 +288,8 @@ public class ObjectViewLocalServiceImpl extends ObjectViewLocalServiceBaseImpl {
 		User user = _userLocalService.getUser(objectView.getUserId());
 
 		objectView.setObjectViewColumns(
-			_addObjectViewColumns(user, objectViewId, objectViewColumns));
+			_addOrUpdateObjectViewColumns(
+				user, objectViewId, objectViewColumns));
 		objectView.setObjectViewFilterColumns(
 			_objectViewFilterColumnLocalService.addObjectViewFilterColumns(
 				user, objectView, objectViewFilterColumns));
@@ -298,41 +298,6 @@ public class ObjectViewLocalServiceImpl extends ObjectViewLocalServiceBaseImpl {
 				user, objectView, objectViewColumns, objectViewSortColumns));
 
 		return objectView;
-	}
-
-	private List<ObjectViewColumn> _addObjectViewColumns(
-			User user, long objectViewId,
-			List<ObjectViewColumn> objectViewColumns)
-		throws PortalException {
-
-		try {
-			_validateObjectViewColumns(objectViewId, objectViewColumns);
-		}
-		catch (ObjectViewColumnFieldNameException
-					objectViewColumnFieldNameException) {
-
-			throw new ObjectViewColumnFieldNameException(
-				objectViewColumnFieldNameException.getMessage());
-		}
-
-		return TransformUtil.transform(
-			objectViewColumns,
-			objectViewColumn -> {
-				ObjectViewColumn newObjectViewColumn =
-					_objectViewColumnPersistence.create(
-						counterLocalService.increment());
-
-				newObjectViewColumn.setCompanyId(user.getCompanyId());
-				newObjectViewColumn.setUserId(user.getUserId());
-				newObjectViewColumn.setUserName(user.getFullName());
-				newObjectViewColumn.setObjectViewId(objectViewId);
-				newObjectViewColumn.setLabelMap(objectViewColumn.getLabelMap());
-				newObjectViewColumn.setObjectFieldName(
-					objectViewColumn.getObjectFieldName());
-				newObjectViewColumn.setPriority(objectViewColumn.getPriority());
-
-				return _objectViewColumnPersistence.update(newObjectViewColumn);
-			});
 	}
 
 	private List<ObjectViewSortColumn> _addObjectViewSortColumns(
@@ -372,6 +337,60 @@ public class ObjectViewLocalServiceImpl extends ObjectViewLocalServiceBaseImpl {
 
 				return _objectViewSortColumnPersistence.update(
 					newObjectViewSortColumn);
+			});
+	}
+
+	private List<ObjectViewColumn> _addOrUpdateObjectViewColumns(
+			User user, long objectViewId,
+			List<ObjectViewColumn> objectViewColumns)
+		throws PortalException {
+
+		try {
+			_validateObjectViewColumns(objectViewId, objectViewColumns);
+		}
+		catch (ObjectViewColumnFieldNameException
+					objectViewColumnFieldNameException) {
+
+			throw new ObjectViewColumnFieldNameException(
+				objectViewColumnFieldNameException.getMessage());
+		}
+
+		Set<String> deleteObjectFieldNames = SetUtil.asymmetricDifference(
+			TransformUtil.transform(
+				_objectViewColumnPersistence.findByObjectViewId(objectViewId),
+				ObjectViewColumn::getObjectFieldName),
+			TransformUtil.transform(
+				objectViewColumns, ObjectViewColumn::getObjectFieldName));
+
+		for (String deleteObjectFieldName : deleteObjectFieldNames) {
+			_objectViewColumnPersistence.removeByOVI_OFN(
+				objectViewId, deleteObjectFieldName);
+		}
+
+		return TransformUtil.transform(
+			objectViewColumns,
+			objectViewColumn -> {
+				ObjectViewColumn newObjectViewColumn =
+					_objectViewColumnPersistence.fetchByOVI_OFN_First(
+						objectViewId, objectViewColumn.getObjectFieldName(),
+						null);
+
+				if (newObjectViewColumn == null) {
+					newObjectViewColumn = _objectViewColumnPersistence.create(
+						counterLocalService.increment());
+
+					newObjectViewColumn.setCompanyId(user.getCompanyId());
+					newObjectViewColumn.setUserId(user.getUserId());
+					newObjectViewColumn.setUserName(user.getFullName());
+					newObjectViewColumn.setObjectViewId(objectViewId);
+					newObjectViewColumn.setObjectFieldName(
+						objectViewColumn.getObjectFieldName());
+				}
+
+				newObjectViewColumn.setLabelMap(objectViewColumn.getLabelMap());
+				newObjectViewColumn.setPriority(objectViewColumn.getPriority());
+
+				return _objectViewColumnPersistence.update(newObjectViewColumn);
 			});
 	}
 

@@ -49,14 +49,19 @@ public class ObjectRelationshipModelListener
 			ObjectRelationship objectRelationship)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectRelationship, objectRelationship);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectRelationship.class.getName(),
 					objectRelationship.getObjectRelationshipId(),
-					EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectRelationship, objectRelationship)));
+					EventTypes.UPDATE, attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -70,8 +75,13 @@ public class ObjectRelationshipModelListener
 		AttributesBuilder attributesBuilder = new AttributesBuilder(
 			objectRelationship, originalObjectRelationship);
 
+		attributesBuilder.add("DBTableName");
 		attributesBuilder.add("deletionType");
+		attributesBuilder.add("descriptionMap");
+		attributesBuilder.add("edge");
+		attributesBuilder.add("externalReferenceCode");
 		attributesBuilder.add("labelMap");
+		attributesBuilder.add("parameterObjectFieldId");
 
 		return attributesBuilder.getAttributes();
 	}

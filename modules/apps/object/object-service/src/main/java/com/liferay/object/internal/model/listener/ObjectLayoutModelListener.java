@@ -47,13 +47,19 @@ public class ObjectLayoutModelListener extends BaseModelListener<ObjectLayout> {
 			ObjectLayout originalObjectLayout, ObjectLayout objectLayout)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectLayout, objectLayout);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectLayout.class.getName(),
 					objectLayout.getObjectLayoutId(), EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectLayout, objectLayout)));
+					attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);

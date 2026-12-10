@@ -94,13 +94,19 @@ public class ObjectDefinitionModelListener
 			ObjectDefinition objectDefinition)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectDefinition, objectDefinition);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectDefinition.class.getName(),
 					objectDefinition.getObjectDefinitionId(), EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectDefinition, objectDefinition)));
+					attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -114,16 +120,34 @@ public class ObjectDefinitionModelListener
 		AttributesBuilder attributesBuilder = new AttributesBuilder(
 			objectDefinition, originalObjectDefinition);
 
+		attributesBuilder.add("accountEntryRestricted");
+		attributesBuilder.add("accountEntryRestrictedObjectFieldId");
 		attributesBuilder.add("active");
+		attributesBuilder.add("descriptionMap");
 		attributesBuilder.add("descriptionObjectFieldId");
+		attributesBuilder.add("enableCategorization");
+		attributesBuilder.add("enableComments");
+		attributesBuilder.add("enableFormContainer");
+		attributesBuilder.add("enableFriendlyURLCustomization");
+		attributesBuilder.add("enableIndexSearch");
+		attributesBuilder.add("enableObjectEntryDraft");
+		attributesBuilder.add("enableObjectEntryHistory");
+		attributesBuilder.add("enableObjectEntrySchedule");
+		attributesBuilder.add("enableObjectEntrySubscription");
+		attributesBuilder.add("enableObjectEntryVersioning");
+		attributesBuilder.add("externalReferenceCode");
+		attributesBuilder.add("friendlyURLSeparator");
 		attributesBuilder.add("labelMap");
 		attributesBuilder.add("name");
+		attributesBuilder.add("objectFolderId");
 		attributesBuilder.add("panelAppOrder");
 		attributesBuilder.add("panelCategoryKey");
 		attributesBuilder.add("pluralLabelMap");
 		attributesBuilder.add("portlet");
 		attributesBuilder.add("scope");
+		attributesBuilder.add("status");
 		attributesBuilder.add("titleObjectFieldId");
+		attributesBuilder.add("version");
 
 		return attributesBuilder.getAttributes();
 	}

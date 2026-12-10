@@ -49,13 +49,19 @@ public class ObjectViewColumnModelListener
 			ObjectViewColumn objectViewColumn)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectViewColumn, objectViewColumn);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectViewColumn.class.getName(),
 					objectViewColumn.getObjectViewColumnId(), EventTypes.UPDATE,
-					_getModifiedAttributes(
-						originalObjectViewColumn, objectViewColumn)));
+					attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);

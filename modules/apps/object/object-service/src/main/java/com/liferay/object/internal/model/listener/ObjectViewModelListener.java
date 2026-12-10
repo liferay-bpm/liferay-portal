@@ -47,12 +47,18 @@ public class ObjectViewModelListener extends BaseModelListener<ObjectView> {
 			ObjectView originalObjectView, ObjectView objectView)
 		throws ModelListenerException {
 
+		List<Attribute> attributes = _getModifiedAttributes(
+			originalObjectView, objectView);
+
+		if (attributes.isEmpty()) {
+			return;
+		}
+
 		try {
 			_auditRouter.route(
 				AuditMessageBuilder.buildAuditMessage(
 					ObjectView.class.getName(), objectView.getObjectViewId(),
-					EventTypes.UPDATE,
-					_getModifiedAttributes(originalObjectView, objectView)));
+					EventTypes.UPDATE, attributes));
 		}
 		catch (Exception exception) {
 			throw new ModelListenerException(exception);
@@ -66,6 +72,7 @@ public class ObjectViewModelListener extends BaseModelListener<ObjectView> {
 			objectView, originalObjectView);
 
 		attributesBuilder.add("defaultObjectView");
+		attributesBuilder.add("externalReferenceCode");
 		attributesBuilder.add("nameMap");
 
 		return attributesBuilder.getAttributes();
