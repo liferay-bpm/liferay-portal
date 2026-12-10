@@ -26,6 +26,8 @@ import com.liferay.object.service.ObjectRelationshipLocalServiceUtil;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
+import com.liferay.object.test.util.ObjectEntryVersionTestUtil;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.PersistedModelLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -117,6 +119,7 @@ public class ObjectRelationshipExtensionProviderTest {
 	public void tearDown() throws Exception {
 		ObjectRelationshipLocalServiceUtil.
 			deleteObjectRelationshipMappingTableValues(
+				_user.getUserId(),
 				_manyToManyObjectRelationship.getObjectRelationshipId(),
 				_objectEntry.getPrimaryKey(), _user.getUserId());
 
@@ -162,6 +165,7 @@ public class ObjectRelationshipExtensionProviderTest {
 				TestPropsValues.getCompanyId(), UserAccount.class.getName()));
 	}
 
+	@FeatureFlag("LPD-116183")
 	@Test
 	public void testSetExtendedProperties() throws Exception {
 
@@ -238,6 +242,8 @@ public class ObjectRelationshipExtensionProviderTest {
 
 		_objectDefinitionLocalService.deleteObjectDefinition(
 			objectDefinition.getObjectDefinitionId());
+
+		_testSetExtendedPropertiesWithObjectEntryVersioning();
 	}
 
 	private ObjectEntry _addObjectEntry(String objectFieldValue)
@@ -424,6 +430,7 @@ public class ObjectRelationshipExtensionProviderTest {
 		finally {
 			ObjectRelationshipLocalServiceUtil.
 				deleteObjectRelationshipMappingTableValues(
+					_user.getUserId(),
 					objectRelationship.getObjectRelationshipId(),
 					objectEntry.getPrimaryKey(), cpDefinition.getCProductId());
 
@@ -522,6 +529,44 @@ public class ObjectRelationshipExtensionProviderTest {
 
 		Assert.assertEquals(
 			description, propertyDefinition.getPropertyDescription());
+	}
+
+	private void _testSetExtendedPropertiesWithObjectEntryVersioning()
+		throws Exception {
+
+		_objectDefinition.setEnableObjectEntryVersioning(true);
+
+		_objectDefinition =
+			_objectDefinitionLocalService.updateObjectDefinition(
+				_objectDefinition);
+
+		ObjectEntry objectEntry1 = _addRelatedObjectEntry(
+			_objectDefinition, _manyToManyObjectRelationship,
+			Collections.emptyMap());
+		ObjectEntry objectEntry2 = _addRelatedObjectEntry(
+			_objectDefinition, _manyToManyObjectRelationship,
+			Collections.emptyMap());
+
+		_setExtendedProperties(
+			HashMapBuilder.<String, Object>put(
+				"externalReferenceCode", objectEntry1.getExternalReferenceCode()
+			).build(),
+			_manyToManyObjectRelationship, true);
+
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					_manyToManyObjectRelationship.getName(),
+					JSONUtil.putAll(JSONUtil.put("id", _user.getUserId())))),
+			3, objectEntry1.getObjectEntryId());
+		ObjectEntryVersionTestUtil.assertObjectEntryVersion(
+			JSONUtil.put(
+				"properties",
+				JSONUtil.put(
+					_manyToManyObjectRelationship.getName(),
+					JSONUtil.putAll())),
+			3, objectEntry2.getObjectEntryId());
 	}
 
 	private static final String _OBJECT_FIELD_NAME =

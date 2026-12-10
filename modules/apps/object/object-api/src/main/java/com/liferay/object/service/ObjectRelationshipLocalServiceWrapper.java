@@ -89,6 +89,17 @@ public class ObjectRelationshipLocalServiceWrapper
 	}
 
 	@Override
+	public void addOrUpdateManyToManyObjectRelationshipMappingTableValues(
+			long userId, long objectRelationshipId, long primaryKey1,
+			long[] primaryKeys2)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		_objectRelationshipLocalService.
+			addOrUpdateManyToManyObjectRelationshipMappingTableValues(
+				userId, objectRelationshipId, primaryKey1, primaryKeys2);
+	}
+
+	@Override
 	public com.liferay.object.model.ObjectRelationship
 			createManyToManyObjectRelationshipTable(
 				long userId,
@@ -177,12 +188,13 @@ public class ObjectRelationshipLocalServiceWrapper
 
 	@Override
 	public void deleteObjectRelationshipMappingTableValues(
-			long objectRelationshipId, long primaryKey1, long primaryKey2)
+			long userId, long objectRelationshipId, long primaryKey1,
+			long primaryKey2)
 		throws com.liferay.portal.kernel.exception.PortalException {
 
 		_objectRelationshipLocalService.
 			deleteObjectRelationshipMappingTableValues(
-				objectRelationshipId, primaryKey1, primaryKey2);
+				userId, objectRelationshipId, primaryKey1, primaryKey2);
 	}
 
 	@Override
@@ -724,4 +736,4 @@ public class ObjectRelationshipLocalServiceWrapper
 	private ObjectRelationshipLocalService _objectRelationshipLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1013129111
+// LIFERAY-SERVICE-BUILDER-HASH:1401442051

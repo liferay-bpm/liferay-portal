@@ -1427,8 +1427,7 @@ public class DefaultObjectEntryManagerImpl
 				objectEntry.getId(), version);
 
 		if (FeatureFlagManagerUtil.isEnabled(
-				objectDefinition.getCompanyId(), "LPD-116183") &&
-			objectDefinition.isRootNode()) {
+				objectDefinition.getCompanyId(), "LPD-116183")) {
 
 			ObjectEntry contentObjectEntry = ObjectEntry.unsafeToDTO(
 				objectEntryVersion.getContent());
@@ -1440,6 +1439,9 @@ public class DefaultObjectEntryManagerImpl
 					objectDefinition.getObjectDefinitionId(),
 					(Map<String, Object>)properties.get("properties")),
 				objectEntry.getProperties());
+
+			dtoConverterContext.setAttribute(
+				"simplifiedRelatedObjectEntry", Boolean.TRUE);
 		}
 
 		updateObjectEntry(
@@ -1813,15 +1815,15 @@ public class DefaultObjectEntryManagerImpl
 
 		try (SafeCloseable safeCloseable =
 				ObjectEntryThreadLocal.
-					setSkipRootObjectEntryVersionWithSafeCloseable(true)) {
+					setSkipObjectEntryVersionWithSafeCloseable(true)) {
 
 			for (long missingObjectEntryId : missingObjectEntryIds) {
 				_objectEntryService.deleteObjectEntry(missingObjectEntryId);
 			}
 		}
 
-		if (!ObjectEntryThreadLocal.isSkipRootObjectEntryVersion()) {
-			objectEntryLocalService.updateLatestRootObjectEntryVersion(
+		if (!ObjectEntryThreadLocal.isSkipObjectEntryVersion()) {
+			objectEntryLocalService.updateLatestObjectEntryVersion(
 				dtoConverterContext.getUserId(),
 				serviceBuilderObjectEntry.getObjectEntryId());
 		}
@@ -1886,7 +1888,7 @@ public class DefaultObjectEntryManagerImpl
 
 			try (SafeCloseable safeCloseable =
 					ObjectEntryThreadLocal.
-						setSkipRootObjectEntryVersionWithSafeCloseable(true)) {
+						setSkipObjectEntryVersionWithSafeCloseable(true)) {
 
 				if (nestedServiceBuilderObjectEntry == null) {
 					nestedObjectEntry = addRelatedObjectEntry(
@@ -1938,15 +1940,33 @@ public class DefaultObjectEntryManagerImpl
 			}
 		}
 
-		if (!hasRelationshipObjectField) {
-			_relateNestedObjectEntry(
-				objectDefinition, objectRelationship,
-				serviceBuilderObjectEntry.getPrimaryKey(),
-				nestedObjectEntry.getId(),
-				ServiceContextUtil.createServiceContext(
-					objectDefinition.getCompanyId(),
-					relatedObjectDefinition.isEnableCategorization(), groupId,
-					nestedObjectEntry, dtoConverterContext.getUserId()));
+		if (hasRelationshipObjectField) {
+			return nestedObjectEntry;
+		}
+
+		_relateNestedObjectEntry(
+			objectDefinition, objectRelationship,
+			serviceBuilderObjectEntry.getPrimaryKey(),
+			nestedObjectEntry.getId(),
+			ServiceContextUtil.createServiceContext(
+				objectDefinition.getCompanyId(),
+				relatedObjectDefinition.isEnableCategorization(), groupId,
+				nestedObjectEntry, dtoConverterContext.getUserId()));
+
+		if (!Objects.equals(
+				objectRelationship.getType(),
+				ObjectRelationshipConstants.TYPE_MANY_TO_MANY)) {
+
+			return nestedObjectEntry;
+		}
+
+		if (LazyReferencingThreadLocal.isEnabled()) {
+			objectEntryLocalService.addOrUpdateObjectEntryVersion(
+				dtoConverterContext.getUserId(), nestedObjectEntry.getId());
+		}
+		else {
+			objectEntryLocalService.updateLatestObjectEntryVersion(
+				dtoConverterContext.getUserId(), nestedObjectEntry.getId());
 		}
 
 		return nestedObjectEntry;
@@ -1958,6 +1978,24 @@ public class DefaultObjectEntryManagerImpl
 			ObjectDefinition relatedObjectDefinition,
 			SystemObjectDefinitionManager systemObjectDefinitionManager)
 		throws Exception {
+
+		if (GetterUtil.getBoolean(
+				dtoConverterContext.getAttribute(
+					"simplifiedRelatedObjectEntry"))) {
+
+			BaseModel<?> baseModel =
+				systemObjectDefinitionManager.
+					fetchBaseModelByExternalReferenceCode(
+						GetterUtil.getString(
+							nestedObjectEntry.get("externalReferenceCode")),
+						relatedObjectDefinition.getCompanyId());
+
+			if (baseModel == null) {
+				return 0;
+			}
+
+			return (long)baseModel.getPrimaryKeyObj();
+		}
 
 		try {
 			return systemObjectDefinitionManager.upsertBaseModel(
@@ -2344,6 +2382,64 @@ public class DefaultObjectEntryManagerImpl
 				objectRelationshipElementsParser.parse(
 					objectRelationship, properties.get(entry.getKey()));
 
+			if (GetterUtil.getBoolean(
+					dtoConverterContext.getAttribute(
+						"simplifiedRelatedObjectEntry")) &&
+				Objects.equals(
+					objectRelationship.getType(),
+					ObjectRelationshipConstants.TYPE_MANY_TO_MANY) &&
+				!relatedObjectDefinition.isUnmodifiableSystemObject()) {
+
+				long objectRelationshipId =
+					objectRelationship.getObjectRelationshipId();
+
+				if (objectRelationship.getObjectDefinitionId1() !=
+						objectDefinition.getObjectDefinitionId()) {
+
+					ObjectRelationship reverseObjectRelationship =
+						_objectRelationshipLocalService.getObjectRelationship(
+							objectDefinition.getObjectDefinitionId(),
+							objectRelationship.getName());
+
+					objectRelationshipId =
+						reverseObjectRelationship.getObjectRelationshipId();
+				}
+
+				try (SafeCloseable safeCloseable =
+						ObjectEntryThreadLocal.
+							setSkipObjectEntryVersionWithSafeCloseable(false)) {
+
+					_objectRelationshipService.
+						addOrUpdateManyToManyObjectRelationshipMappingTableValues(
+							objectRelationshipId,
+							serviceBuilderObjectEntry.getPrimaryKey(),
+							TransformUtil.transformToLongArray(
+								(List<ObjectEntry>)nestedObjectEntries,
+								nestedObjectEntry -> {
+									com.liferay.object.model.ObjectEntry
+										nestedServiceBuilderObjectEntry =
+											_objectEntryService.
+												fetchObjectEntry(
+													GetterUtil.getLong(
+														nestedObjectEntry.
+															getId()));
+
+									if (nestedServiceBuilderObjectEntry ==
+											null) {
+
+										return null;
+									}
+
+									return nestedServiceBuilderObjectEntry.
+										getObjectEntryId();
+								}));
+				}
+
+				NestedFieldsSupplier.addNestedField(entry.getKey());
+
+				continue;
+			}
+
 			if (Objects.equals(
 					objectRelationship.getType(),
 					ObjectRelationshipConstants.TYPE_ONE_TO_ONE)) {
@@ -2376,6 +2472,10 @@ public class DefaultObjectEntryManagerImpl
 							dtoConverterContext, (Map<String, Object>)item,
 							relatedObjectDefinition,
 							systemObjectDefinitionManager);
+
+					if (nestedObjectEntryId == 0) {
+						continue;
+					}
 
 					_relateNestedObjectEntry(
 						objectDefinition, objectRelationship,
@@ -2420,11 +2520,35 @@ public class DefaultObjectEntryManagerImpl
 				}
 			}
 			else {
-				_disassociateRelatedModels(
-					objectDefinition, objectRelationship,
-					serviceBuilderObjectEntry.getPrimaryKey(),
-					missingPrimaryKeys, relatedObjectDefinition,
-					dtoConverterContext.getUserId());
+				try (SafeCloseable safeCloseable =
+						ObjectEntryThreadLocal.
+							setSkipObjectEntryVersionWithSafeCloseable(true)) {
+
+					_disassociateRelatedModels(
+						objectDefinition, objectRelationship,
+						serviceBuilderObjectEntry.getPrimaryKey(),
+						missingPrimaryKeys, relatedObjectDefinition,
+						dtoConverterContext.getUserId());
+				}
+
+				if (Objects.equals(
+						objectRelationship.getType(),
+						ObjectRelationshipConstants.TYPE_MANY_TO_MANY) &&
+					!relatedObjectDefinition.isUnmodifiableSystemObject()) {
+
+					try (SafeCloseable safeCloseable =
+							ObjectEntryThreadLocal.
+								setSkipObjectEntryVersionWithSafeCloseable(
+									false)) {
+
+						for (long missingPrimaryKey : missingPrimaryKeys) {
+							objectEntryLocalService.
+								addOrUpdateObjectEntryVersion(
+									dtoConverterContext.getUserId(),
+									missingPrimaryKey);
+						}
+					}
+				}
 			}
 
 			if (!properties.containsKey(entry.getKey())) {
@@ -2666,11 +2790,25 @@ public class DefaultObjectEntryManagerImpl
 
 		for (ObjectRelationship objectRelationship :
 				_objectRelationshipLocalService.getObjectRelationships(
-					objectDefinitionId, true)) {
+					objectDefinitionId)) {
 
 			Object value = properties.get(objectRelationship.getName());
 
 			if (!(value instanceof Object[])) {
+				continue;
+			}
+
+			if (Objects.equals(
+					objectRelationship.getType(),
+					ObjectRelationshipConstants.TYPE_MANY_TO_MANY)) {
+
+				nestedObjectEntriesProperties.put(
+					objectRelationship.getName(), value);
+
+				continue;
+			}
+
+			if (!objectRelationship.isEdge()) {
 				continue;
 			}
 
@@ -2697,6 +2835,13 @@ public class DefaultObjectEntryManagerImpl
 		for (ObjectRelationship objectRelationship :
 				_objectRelationshipLocalService.getObjectRelationships(
 					objectDefinitionId, false)) {
+
+			if (Objects.equals(
+					objectRelationship.getType(),
+					ObjectRelationshipConstants.TYPE_MANY_TO_MANY)) {
+
+				continue;
+			}
 
 			properties.remove(objectRelationship.getName());
 		}
@@ -3896,9 +4041,14 @@ public class DefaultObjectEntryManagerImpl
 			primaryKey2 = relatedPrimaryKey;
 		}
 
-		_objectRelationshipService.addObjectRelationshipMappingTableValues(
-			objectRelationship.getObjectRelationshipId(), primaryKey1,
-			primaryKey2, serviceContext);
+		try (SafeCloseable safeCloseable =
+				ObjectEntryThreadLocal.
+					setSkipObjectEntryVersionWithSafeCloseable(true)) {
+
+			_objectRelationshipService.addObjectRelationshipMappingTableValues(
+				objectRelationship.getObjectRelationshipId(), primaryKey1,
+				primaryKey2, serviceContext);
+		}
 	}
 
 	private void _removeReadOnlyProperties(
