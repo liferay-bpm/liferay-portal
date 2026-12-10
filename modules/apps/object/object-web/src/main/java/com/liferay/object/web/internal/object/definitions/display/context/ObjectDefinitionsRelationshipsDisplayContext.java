@@ -6,6 +6,7 @@
 package com.liferay.object.web.internal.object.definitions.display.context;
 
 import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
+import com.liferay.frontend.taglib.clay.servlet.taglib.util.CreationMenu;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.DropdownItem;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.model.ObjectDefinition;
@@ -17,6 +18,7 @@ import com.liferay.object.service.ObjectFieldService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.web.internal.display.context.helper.ObjectRequestHelper;
+import com.liferay.object.web.internal.object.definitions.display.context.util.ArrangeOrderUtil;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -61,6 +63,18 @@ public class ObjectDefinitionsRelationshipsDisplayContext
 			systemObjectDefinitionManagerRegistry;
 
 		_objectRequestHelper = new ObjectRequestHelper(httpServletRequest);
+	}
+
+	@Override
+	public CreationMenu getCreationMenu() throws PortalException {
+		CreationMenu creationMenu = super.getCreationMenu();
+
+		if (hasUpdateObjectDefinitionPermission()) {
+			ArrangeOrderUtil.addDropdownItem(
+				creationMenu, getObjectDefinition(), objectRequestHelper);
+		}
+
+		return creationMenu;
 	}
 
 	public String getEditObjectRelationshipURL() throws Exception {
