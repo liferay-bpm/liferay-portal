@@ -16,11 +16,20 @@ jest.mock('../../js/utils/api', () => ({
 
 const API_URL = '/o/search/v1.0/search?filter=(objectDefinitionId eq 1)';
 
-function createTask(id: number, title = `Task ${id}`) {
+function createTask(id: number, title = `Task ${id}`, parentTaskId?: number) {
 	return {
 		actions: {},
-		embedded: {cmpTaskToCMPTasks: [], id, title},
+		embedded: {
+			cmpTaskToCMPTasks: [],
+			id,
+			r_cmpTaskToCMPTasks_c_cmpTaskId: parentTaskId,
+			title,
+		},
 	} as unknown as ITask;
+}
+
+function getTaskIds(tasks?: ITask[]) {
+	return tasks?.map((task) => task.embedded.id);
 }
 
 function mockSubtasks(...subtasks: ITask[]) {
@@ -31,20 +40,23 @@ function mockSubtasks(...subtasks: ITask[]) {
 }
 
 function renderTaskTree({
+	flat = false,
 	items,
 	requestPage = jest.fn(),
 	total = items.length,
 	updateDataSetItems = jest.fn(),
 }: {
+	flat?: boolean;
 	items: ITask[];
 	requestPage?: jest.Mock;
 	total?: number;
 	updateDataSetItems?: jest.Mock;
 }) {
-	return renderHook(
+	const view = renderHook(
 		({items}: {items: ITask[]}) =>
 			useTaskTree({
 				apiURL: API_URL,
+				flat,
 				items,
 				requestPage,
 				total,
@@ -52,6 +64,13 @@ function renderTaskTree({
 			}),
 		{initialProps: {items}}
 	);
+
+	// Rerenders with the items the hook wrote last, as the data set would.
+
+	const applyDataSetItems = () =>
+		view.rerender({items: updateDataSetItems.mock.calls.at(-1)[0].items});
+
+	return {...view, applyDataSetItems, updateDataSetItems};
 }
 
 describe('useTaskTree', () => {
@@ -59,7 +78,7 @@ describe('useTaskTree', () => {
 		mockGetSubtasks.mockReset();
 	});
 
-	it('appends the next page to the data set items', async () => {
+	it('appends the next page to the data set items and returns its new tasks', async () => {
 		const task1 = createTask(1);
 		const task2 = createTask(2);
 
@@ -70,69 +89,48 @@ describe('useTaskTree', () => {
 			stale: false,
 			totalCount: 3,
 		});
-		const updateDataSetItems = jest.fn();
 
-		const {result} = renderTaskTree({
+		const {result, updateDataSetItems} = renderTaskTree({
 			items: [task1, task2],
 			requestPage,
 			total: 3,
-			updateDataSetItems,
 		});
 
 		expect(result.current.hasMore).toBe(true);
 
-		await act(() => result.current.loadMore());
+		let nextTasks: ITask[] = [];
 
+		await act(async () => {
+			nextTasks = await result.current.loadMore();
+		});
+
+		expect(nextTasks).toEqual([
+			expect.objectContaining({
+				embedded: expect.objectContaining({id: 3}),
+			}),
+		]);
 		expect(requestPage).toHaveBeenCalledWith(2);
-		expect(
-			updateDataSetItems.mock.calls[0][0].items.map(
-				(task: ITask) => task.embedded.id
-			)
-		).toEqual([1, 2, 3]);
+		expect(updateDataSetItems).toHaveBeenCalledWith({
+			items: [
+				task1,
+				task2,
+				expect.objectContaining({
+					embedded: expect.objectContaining({id: 3}),
+				}),
+			],
+			lastPage: 2,
+			page: 2,
+			totalCount: 3,
+		});
 	});
 
-	it('builds the tree with the subtasks loaded on expand', async () => {
-		const task = createTask(1);
-
-		mockSubtasks(createTask(2), createTask(3));
-
-		const {result} = renderTaskTree({items: [task]});
-
-		await act(() => result.current.loadSubtasks(task));
-
-		expect(mockGetSubtasks).toHaveBeenCalledWith({
-			apiURL: API_URL,
-			parentTaskId: 1,
-			sorts: undefined,
-		});
-		expect(result.current.treeTasks[0].children?.map(({id}) => id)).toEqual(
-			[2, 3]
-		);
-	});
-
-	it('discards the updates when the data set items change', async () => {
-		const task = createTask(1, 'Old title');
-
-		const {rerender, result} = renderTaskTree({items: [task]});
-
-		act(() => {
-			result.current.updateTask({
-				actions: {},
-				embedded: {id: 1, title: 'Updated title'},
-			} as any);
+	it('counts the top-level tasks only against the total', () => {
+		const {result} = renderTaskTree({
+			items: [createTask(1), createTask(2, 'Subtask 2', 1)],
+			total: 2,
 		});
 
-		expect(result.current.treeTasks[0].embedded.title).toBe(
-			'Updated title'
-		);
-
-		rerender({items: [createTask(1, 'Reloaded title')]});
-
-		await waitFor(() =>
-			expect(result.current.treeTasks[0].embedded.title).toBe(
-				'Reloaded title'
-			)
-		);
+		expect(result.current.hasMore).toBe(true);
 	});
 
 	it('does not append a stale page', async () => {
@@ -143,13 +141,11 @@ describe('useTaskTree', () => {
 			stale: true,
 			totalCount: 2,
 		});
-		const updateDataSetItems = jest.fn();
 
-		const {result} = renderTaskTree({
+		const {result, updateDataSetItems} = renderTaskTree({
 			items: [createTask(1)],
 			requestPage,
 			total: 2,
-			updateDataSetItems,
 		});
 
 		await act(() => result.current.loadMore());
@@ -160,7 +156,7 @@ describe('useTaskTree', () => {
 	it('does not reload the subtasks when the view appends a page', async () => {
 		const task1 = createTask(1);
 
-		mockSubtasks(createTask(10));
+		mockSubtasks(createTask(10, 'Subtask 10', 1));
 
 		const requestPage = jest.fn().mockResolvedValue({
 			items: [createTask(2)],
@@ -169,47 +165,122 @@ describe('useTaskTree', () => {
 			stale: false,
 			totalCount: 2,
 		});
-		const updateDataSetItems = jest.fn();
 
-		const {rerender, result} = renderTaskTree({
+		const {applyDataSetItems, result} = renderTaskTree({
 			items: [task1],
 			requestPage,
 			total: 2,
-			updateDataSetItems,
 		});
 
 		await act(() => result.current.loadSubtasks(task1));
+
+		applyDataSetItems();
+
 		await act(() => result.current.loadMore());
 
-		rerender({items: updateDataSetItems.mock.calls[0][0].items});
+		applyDataSetItems();
 
 		expect(mockGetSubtasks).toHaveBeenCalledTimes(1);
-		expect(result.current.treeTasks.map(({id}) => id)).toEqual([1, 2]);
-		expect(result.current.treeTasks[0].children?.map(({id}) => id)).toEqual(
-			[10]
-		);
+		expect(getTaskIds(result.current.treeTasks)).toEqual([1, 2]);
+		expect(getTaskIds(result.current.treeTasks[0].children)).toEqual([10]);
 	});
 
-	it('reloads the loaded subtasks when the data set items change', async () => {
+	it('lists the tasks flat with a search or a filter', () => {
+		const {result} = renderTaskTree({
+			flat: true,
+			items: [createTask(1), createTask(2, 'Subtask 2', 1)],
+		});
+
+		expect(getTaskIds(result.current.treeTasks)).toEqual([1, 2]);
+		expect(result.current.treeTasks[0].children).toBeUndefined();
+	});
+
+	it('puts the subtasks loaded on expand after their task and nests them', async () => {
 		const task = createTask(1);
 
-		mockSubtasks(createTask(2), createTask(3));
+		mockSubtasks(
+			createTask(2, 'Subtask 2', 1),
+			createTask(3, 'Subtask 3', 1)
+		);
 
-		const {rerender, result} = renderTaskTree({items: [task]});
+		const {applyDataSetItems, result, updateDataSetItems} = renderTaskTree({
+			items: [task, createTask(4)],
+		});
 
 		await act(() => result.current.loadSubtasks(task));
 
-		mockSubtasks(createTask(3));
+		expect(mockGetSubtasks).toHaveBeenCalledWith({
+			apiURL: API_URL,
+			parentTaskId: 1,
+			sorts: undefined,
+		});
+		expect(getTaskIds(updateDataSetItems.mock.calls[0][0].items)).toEqual([
+			1, 2, 3, 4,
+		]);
+
+		applyDataSetItems();
+
+		expect(getTaskIds(result.current.treeTasks)).toEqual([1, 4]);
+		expect(getTaskIds(result.current.treeTasks[0].children)).toEqual([
+			2, 3,
+		]);
+	});
+
+	it('reloads the subtasks of the expanded tasks when the data set items change', async () => {
+		const task = createTask(1);
+
+		mockSubtasks(
+			createTask(2, 'Subtask 2', 1),
+			createTask(3, 'Subtask 3', 1)
+		);
+
+		const {applyDataSetItems, rerender, result, updateDataSetItems} =
+			renderTaskTree({items: [task]});
+
+		await act(() => result.current.loadSubtasks(task));
+
+		applyDataSetItems();
+
+		act(() => result.current.onExpandedChange(new Set([1])));
+
+		mockSubtasks(createTask(3, 'Subtask 3', 1));
 
 		rerender({items: [createTask(1)]});
 
 		await waitFor(() =>
 			expect(
-				result.current.treeTasks[0].children?.map(({id}) => id)
-			).toEqual([3])
+				getTaskIds(updateDataSetItems.mock.calls.at(-1)[0].items)
+			).toEqual([1, 3])
 		);
 
+		applyDataSetItems();
+
 		expect(mockGetSubtasks).toHaveBeenCalledTimes(2);
+		expect(getTaskIds(result.current.treeTasks[0].children)).toEqual([3]);
+	});
+
+	it('removes the subtasks of a collapsed task from the data set items', async () => {
+		const task = createTask(1);
+
+		mockSubtasks(
+			createTask(2, 'Subtask 2', 1),
+			createTask(3, 'Subtask 3', 1)
+		);
+
+		const {applyDataSetItems, result, updateDataSetItems} = renderTaskTree({
+			items: [task, createTask(4)],
+		});
+
+		await act(() => result.current.loadSubtasks(task));
+
+		applyDataSetItems();
+
+		act(() => result.current.onExpandedChange(new Set([1])));
+		act(() => result.current.onExpandedChange(new Set()));
+
+		expect(
+			getTaskIds(updateDataSetItems.mock.calls.at(-1)[0].items)
+		).toEqual([1, 4]);
 	});
 
 	it('throws when the subtasks cannot be loaded', async () => {
@@ -222,5 +293,24 @@ describe('useTaskTree', () => {
 		await expect(result.current.loadSubtasks(task)).rejects.toThrow(
 			'Error'
 		);
+	});
+
+	it('updates a task in the data set items after a row action', () => {
+		const {result, updateDataSetItems} = renderTaskTree({
+			items: [createTask(1, 'Old title'), createTask(2)],
+		});
+
+		act(() => {
+			result.current.updateTask({
+				actions: {},
+				embedded: {id: 1, title: 'Updated title'},
+			} as any);
+		});
+
+		const [updatedTask, otherTask] =
+			updateDataSetItems.mock.calls[0][0].items;
+
+		expect(updatedTask.embedded.title).toBe('Updated title');
+		expect(otherTask.embedded.id).toBe(2);
 	});
 });
