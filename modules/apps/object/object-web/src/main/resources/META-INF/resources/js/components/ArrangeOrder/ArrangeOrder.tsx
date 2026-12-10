@@ -82,6 +82,9 @@ export default function ArrangeOrder({
 					getItemId={({id}) => id}
 					isItemMovable={({fixed}) => !fixed}
 					items={visibleRows}
+					lockedItemTitle={Liferay.Language.get(
+						'liferay-sets-the-order-of-fixed-fields'
+					)}
 					movableWhileSearching={false}
 					noItemsDescription={Liferay.Language.get(
 						'sorry,-no-results-were-found'
