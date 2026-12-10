@@ -248,6 +248,31 @@ describe('OrderableTable', () => {
 		);
 	});
 
+	it('says why a row cannot move, apart from the search lock', async () => {
+		render(
+			<OrderableTable
+				{...DEFAULT_PROPS}
+				isItemMovable={(item: IItem) => item.id === 'three'}
+				items={THREE_ITEMS}
+				lockedItemTitle="Set by the system"
+				movableWhileSearching={false}
+				searchLockedItemTitle="Clear the search"
+			/>
+		);
+
+		expect(screen.getAllByTitle('Set by the system')).toHaveLength(2);
+		expect(screen.queryByTitle('Clear the search')).not.toBeInTheDocument();
+
+		await userEvent.type(screen.getByPlaceholderText('search'), 'e');
+
+		expect(getRow('One')).toContainElement(
+			screen.getByTitle('Set by the system')
+		);
+		expect(getRow('Three')).toContainElement(
+			screen.getByTitle('Clear the search')
+		);
+	});
+
 	it('names the handles with getItemLabel', () => {
 		render(
 			<OrderableTable
@@ -289,8 +314,8 @@ describe('OrderableTable', () => {
 			<OrderableTable
 				{...DEFAULT_PROPS}
 				items={THREE_ITEMS}
-				lockedItemTitle="Clear the search"
 				movableWhileSearching={false}
+				searchLockedItemTitle="Clear the search"
 			/>
 		);
 

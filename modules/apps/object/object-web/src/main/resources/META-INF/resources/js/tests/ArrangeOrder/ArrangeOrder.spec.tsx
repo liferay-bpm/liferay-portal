@@ -87,6 +87,9 @@ describe('ArrangeOrder', () => {
 		await userEvent.click(screen.getByLabelText('show-fixed-fields-x'));
 
 		expect(screen.getByText('Create Date')).toBeInTheDocument();
+		expect(
+			screen.getByTitle('liferay-sets-the-order-of-fixed-fields')
+		).toBeInTheDocument();
 		expect(screen.getAllByRole('button', {name: /^drag/})).toHaveLength(2);
 	});
 
