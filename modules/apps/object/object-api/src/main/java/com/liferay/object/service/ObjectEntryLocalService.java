@@ -114,6 +114,9 @@ public interface ObjectEntryLocalService
 			Map<String, Serializable> values, ServiceContext serviceContext)
 		throws PortalException;
 
+	public void addOrUpdateObjectEntryVersion(long userId, long objectEntryId)
+		throws PortalException;
+
 	public void checkObjectEntries(long companyId) throws PortalException;
 
 	public ObjectEntry copyObjectEntry(
@@ -610,8 +613,7 @@ public interface ObjectEntryLocalService
 			String[] assetTagNames, long[] assetLinkEntryIds, Double priority)
 		throws PortalException;
 
-	public void updateLatestRootObjectEntryVersion(
-			long userId, long objectEntryId)
+	public void updateLatestObjectEntryVersion(long userId, long objectEntryId)
 		throws PortalException;
 
 	public ObjectEntry updateObjectEntry(
@@ -655,4 +657,4 @@ public interface ObjectEntryLocalService
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:364282858
+// LIFERAY-SERVICE-BUILDER-HASH:-857125145

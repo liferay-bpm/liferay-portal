@@ -124,6 +124,14 @@ public class ObjectEntryLocalServiceWrapper
 	}
 
 	@Override
+	public void addOrUpdateObjectEntryVersion(long userId, long objectEntryId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		_objectEntryLocalService.addOrUpdateObjectEntryVersion(
+			userId, objectEntryId);
+	}
+
+	@Override
 	public void checkObjectEntries(long companyId)
 		throws com.liferay.portal.kernel.exception.PortalException {
 
@@ -992,11 +1000,10 @@ public class ObjectEntryLocalServiceWrapper
 	}
 
 	@Override
-	public void updateLatestRootObjectEntryVersion(
-			long userId, long objectEntryId)
+	public void updateLatestObjectEntryVersion(long userId, long objectEntryId)
 		throws com.liferay.portal.kernel.exception.PortalException {
 
-		_objectEntryLocalService.updateLatestRootObjectEntryVersion(
+		_objectEntryLocalService.updateLatestObjectEntryVersion(
 			userId, objectEntryId);
 	}
 
@@ -1093,4 +1100,4 @@ public class ObjectEntryLocalServiceWrapper
 	private ObjectEntryLocalService _objectEntryLocalService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:2040248972
+// LIFERAY-SERVICE-BUILDER-HASH:852417318
