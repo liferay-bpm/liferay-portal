@@ -8,25 +8,48 @@ package com.liferay.object.definition.util;
 import com.liferay.batch.engine.unit.BatchEngineUnitThreadLocal;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectPortletKeys;
+import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.model.ObjectField;
+import com.liferay.object.model.ObjectFieldTable;
+import com.liferay.object.model.ObjectRelationshipTable;
 import com.liferay.object.modifiable.system.ModifiableSystemObjectDefinition;
 import com.liferay.object.modifiable.system.ModifiableSystemObjectDefinitionRegistryUtil;
+import com.liferay.object.service.persistence.ObjectFieldPersistence;
+import com.liferay.object.service.persistence.ObjectRelationshipPersistence;
+import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
+import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.events.StartupHelperUtil;
 import com.liferay.portal.kernel.portlet.FriendlyURLResolver;
 import com.liferay.portal.kernel.portlet.FriendlyURLResolverRegistryUtil;
 import com.liferay.portal.kernel.portlet.constants.FriendlyURLResolverConstants;
+import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.PortalRunMode;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.util.PortalInstances;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * @author Alejandro Tardín
  */
 public class ObjectDefinitionUtil {
+
+	public static Integer fetchPriority(
+		ObjectDefinition objectDefinition, ObjectField objectField) {
+
+		if (objectDefinition.isUnmodifiableSystemObject() ||
+			objectField.isMetadata()) {
+
+			return null;
+		}
+
+		return objectField.fetchPriority();
+	}
 
 	public static String getItemClassName(ObjectDefinition objectDefinition) {
 		if (objectDefinition.isSystem()) {
@@ -35,6 +58,34 @@ public class ObjectDefinitionUtil {
 		}
 
 		return objectDefinition.getClassName();
+	}
+
+	public static int getMaxMetadataPriority(
+		long objectDefinitionId,
+		ObjectFieldPersistence objectFieldPersistence) {
+
+		Set<String> metadataObjectFieldNames =
+			ObjectFieldUtil.getMetadataObjectFieldNames();
+
+		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
+			DSLQueryFactoryUtil.select(
+				DSLFunctionFactoryUtil.max(
+					ObjectFieldTable.INSTANCE.priority
+				).as(
+					"maxPriority"
+				)
+			).from(
+				ObjectFieldTable.INSTANCE
+			).where(
+				ObjectFieldTable.INSTANCE.objectDefinitionId.eq(
+					objectDefinitionId
+				).and(
+					ObjectFieldTable.INSTANCE.name.in(
+						metadataObjectFieldNames.toArray(new String[0]))
+				)
+			));
+
+		return GetterUtil.getInteger(objectFieldPriorities.get(0));
 	}
 
 	public static String getModifiableSystemObjectDefinitionRESTContextPath(
@@ -68,6 +119,50 @@ public class ObjectDefinitionUtil {
 			ObjectDefinitionConstants.
 				CLASS_NAME_PREFIX_CUSTOM_OBJECT_DEFINITION,
 			ObjectPortletKeys.OBJECT_DEFINITIONS + StringPool.UNDERLINE);
+	}
+
+	public static int getPriority(
+		long objectDefinitionId, ObjectFieldPersistence objectFieldPersistence,
+		ObjectRelationshipPersistence objectRelationshipPersistence,
+		Integer priority) {
+
+		if (priority != null) {
+			return priority;
+		}
+
+		List<Integer> objectFieldPriorities = objectFieldPersistence.dslQuery(
+			DSLQueryFactoryUtil.select(
+				DSLFunctionFactoryUtil.max(
+					ObjectFieldTable.INSTANCE.priority
+				).as(
+					"maxPriority"
+				)
+			).from(
+				ObjectFieldTable.INSTANCE
+			).where(
+				ObjectFieldTable.INSTANCE.objectDefinitionId.eq(
+					objectDefinitionId)
+			));
+		List<Integer> objectRelationshipPriorities =
+			objectRelationshipPersistence.dslQuery(
+				DSLQueryFactoryUtil.select(
+					DSLFunctionFactoryUtil.max(
+						ObjectRelationshipTable.INSTANCE.priority
+					).as(
+						"maxPriority"
+					)
+				).from(
+					ObjectRelationshipTable.INSTANCE
+				).where(
+					ObjectRelationshipTable.INSTANCE.objectDefinitionId1.eq(
+						objectDefinitionId)
+				));
+
+		int maxPriority = Math.max(
+			GetterUtil.getInteger(objectFieldPriorities.get(0)),
+			GetterUtil.getInteger(objectRelationshipPriorities.get(0)));
+
+		return maxPriority + 1000;
 	}
 
 	public static boolean isAllowedModifiableSystemObjectDefinitionName(

@@ -129,7 +129,7 @@ public class ToolResourceTest extends BaseToolResourceTestCase {
 			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
 			ObjectFieldConstants.DB_TYPE_STRING, null, false, false, null,
 			LocalizedMapUtil.getLocalizedMap(name), false, name, null, null,
-			false, false, Collections.emptyList());
+			null, false, false, Collections.emptyList());
 
 		JSONAssert.assertEquals(
 			JSONUtil.put(
@@ -312,7 +312,8 @@ public class ToolResourceTest extends BaseToolResourceTestCase {
 			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
 			ObjectFieldConstants.DB_TYPE_STRING, descriptionMap, false, false,
 			null, LocalizedMapUtil.getLocalizedMap(objectFieldName), false,
-			objectFieldName, null, null, false, false, Collections.emptyList());
+			objectFieldName, null, null, null, false, false,
+			Collections.emptyList());
 
 		return _objectDefinitionLocalService.publishCustomObjectDefinition(
 			userId, objectDefinition.getObjectDefinitionId());
@@ -416,7 +417,7 @@ public class ToolResourceTest extends BaseToolResourceTestCase {
 			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
 			ObjectFieldConstants.DB_TYPE_STRING, null, false, false, null,
 			LocalizedMapUtil.getLocalizedMap(requiredObjectFieldName), false,
-			requiredObjectFieldName, null, null, true, false,
+			requiredObjectFieldName, null, null, null, true, false,
 			Collections.emptyList());
 
 		JSONAssert.assertEquals(

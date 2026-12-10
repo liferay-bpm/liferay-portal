@@ -41,6 +41,15 @@ public class ObjectFieldImpl extends ObjectFieldBaseImpl {
 	}
 
 	@Override
+	public Integer fetchPriority() {
+		if (getPriority() == 0) {
+			return null;
+		}
+
+		return getPriority();
+	}
+
+	@Override
 	public String getAttachmentDownloadActionKey() {
 		return StringBundler.concat(
 			ActionKeys.DOWNLOAD, StringPool.UNDERLINE,

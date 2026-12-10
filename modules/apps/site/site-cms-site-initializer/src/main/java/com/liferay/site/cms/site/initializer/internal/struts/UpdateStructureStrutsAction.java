@@ -155,7 +155,7 @@ public class UpdateStructureStrutsAction implements StrutsAction {
 						serviceBuilderObjectRelationship.getDeletionType(),
 						serviceBuilderObjectRelationship.getDescriptionMap(),
 						false, serviceBuilderObjectRelationship.getLabelMap(),
-						null);
+						null, null);
 				}
 
 				_objectDefinitionLocalService.deleteObjectDefinition(
@@ -417,7 +417,7 @@ public class UpdateStructureStrutsAction implements StrutsAction {
 								getDescriptionMap(),
 							false,
 							serviceBuilderObjectRelationship.getLabelMap(),
-							null);
+							null, null);
 					}
 
 					_objectRelationshipService.deleteObjectRelationship(

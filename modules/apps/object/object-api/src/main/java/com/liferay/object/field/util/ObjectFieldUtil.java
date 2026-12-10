@@ -77,7 +77,7 @@ public class ObjectFieldUtil {
 			objectField.getDBType(), objectField.getDescriptionMap(),
 			objectField.isIndexed(), objectField.isIndexedAsKeyword(),
 			objectField.getIndexedLanguageId(), objectField.getLabelMap(),
-			objectField.isLocalized(), objectField.getName(),
+			objectField.isLocalized(), objectField.getName(), null,
 			objectField.getReadOnly(),
 			objectField.getReadOnlyConditionExpression(),
 			objectField.isRequired(), objectField.isState(),
@@ -291,6 +291,10 @@ public class ObjectFieldUtil {
 		}
 
 		return DateUtil.ISO_8601_PATTERN;
+	}
+
+	public static Set<String> getMetadataObjectFieldNames() {
+		return _metadataObjectFieldNames;
 	}
 
 	public static JSONArray getMetadataObjectFieldNamesJSONArray() {

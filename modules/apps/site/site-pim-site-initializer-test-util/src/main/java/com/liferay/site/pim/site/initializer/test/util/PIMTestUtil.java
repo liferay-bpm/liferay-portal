@@ -68,7 +68,7 @@ public class PIMTestUtil {
 				objectRelationship.getParameterObjectFieldId(),
 				objectRelationship.getDeletionType(),
 				objectRelationship.getDescriptionMap(), false,
-				objectRelationship.getLabelMap(), null);
+				objectRelationship.getLabelMap(), null, null);
 
 			ObjectDefinitionLocalServiceUtil.deleteObjectDefinition(
 				objectRelationship.getObjectDefinitionId2());
