@@ -58,6 +58,7 @@ export interface IOrderableTableProps<T extends object> {
 	noItemsTitle: string;
 	onOrderChange: ({items, order}: {items: Array<T>; order: string[]}) => void;
 	onRowClick?: ({item}: {item: T}) => void;
+	searchLockedItemTitle?: string;
 	showHeader?: boolean;
 	showSearch?: boolean;
 	title?: string;
@@ -301,6 +302,7 @@ function Table<T extends object>({
 	onMove,
 	onRowClick,
 	query,
+	searchLockedItemTitle,
 	showHeader,
 }: {
 	actions?: Array<IOrderableTableAction<T>>;
@@ -314,6 +316,7 @@ function Table<T extends object>({
 	onMove: (draggedIndex: number, targetIndex: number) => void;
 	onRowClick?: ({item}: {item: T}) => void;
 	query: string;
+	searchLockedItemTitle?: string;
 	showHeader: boolean;
 }) {
 	const dragType = useId();
@@ -465,7 +468,11 @@ function Table<T extends object>({
 						item={item}
 						key={getItemId(item)}
 						label={getItemLabel(item)}
-						lockedItemTitle={lockedItemTitle}
+						lockedItemTitle={
+							isItemMovable && !isItemMovable(item)
+								? lockedItemTitle
+								: searchLockedItemTitle
+						}
 						movable={
 							!locked && (!isItemMovable || isItemMovable(item))
 						}
@@ -512,6 +519,7 @@ function OrderableTable<T extends object>({
 	noItemsTitle,
 	onOrderChange,
 	onRowClick,
+	searchLockedItemTitle,
 	showHeader = true,
 	showSearch = true,
 	title,
@@ -667,6 +675,7 @@ function OrderableTable<T extends object>({
 							}}
 							onRowClick={onRowClick}
 							query={query}
+							searchLockedItemTitle={searchLockedItemTitle}
 							showHeader={showHeader}
 						/>
 					</DndProvider>

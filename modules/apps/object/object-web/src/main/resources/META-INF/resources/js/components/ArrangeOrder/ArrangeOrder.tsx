@@ -82,15 +82,15 @@ export default function ArrangeOrder({
 					getItemId={({id}) => id}
 					isItemMovable={({fixed}) => !fixed}
 					items={visibleRows}
-					lockedItemTitle={Liferay.Language.get(
-						'clear-the-search-to-arrange-the-order'
-					)}
 					movableWhileSearching={false}
 					noItemsDescription={Liferay.Language.get(
 						'sorry,-no-results-were-found'
 					)}
 					noItemsTitle={Liferay.Language.get('no-results-found')}
 					onOrderChange={() => {}}
+					searchLockedItemTitle={Liferay.Language.get(
+						'clear-the-search-to-arrange-the-order'
+					)}
 				/>
 			</div>
 		</SidePanelContent>
