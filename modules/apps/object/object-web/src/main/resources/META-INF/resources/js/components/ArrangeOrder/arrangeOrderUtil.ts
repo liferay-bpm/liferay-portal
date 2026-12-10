@@ -5,7 +5,7 @@
 
 import {stringUtils} from '@liferay/object-js-components-web';
 
-import {getObjectFieldBusinessTypeLabel} from './getObjectFieldBusinessTypeLabel';
+import {getObjectFieldBusinessTypeLabel} from '../../utils/getObjectFieldBusinessTypeLabel';
 
 export interface ArrangeOrderRow {
 	fixed: boolean;
@@ -15,6 +15,19 @@ export interface ArrangeOrderRow {
 	type: string;
 }
 
+/**
+ * Returns the object definition's fields followed by its relationships, as
+ * rows for the Arrange Order table. The fields named in
+ * `metadataObjectFieldNames` are fixed.
+ *
+ * Example output:
+ *
+ * [
+ *   {fixed: true, id: 'objectField#51669', label: 'Create Date', system: true, type: 'Date Time'},
+ *   {fixed: false, id: 'objectField#51680', label: 'Title', system: false, type: 'Text'},
+ *   {fixed: false, id: 'objectRelationship#51702', label: 'Messages', system: false, type: 'Relationship'},
+ * ]
+ */
 export function getArrangeOrderRows(
 	metadataObjectFieldNames: string[],
 	objectDefinition: ObjectDefinition

@@ -9,8 +9,8 @@ import {OrderableTable} from 'frontend-js-components-web';
 import {sub} from 'frontend-js-web';
 import React from 'react';
 
-import {ArrangeOrderRow} from '../../utils/arrangeOrder';
 import FDSSourceDataRenderer from '../FDSPropsTransformer/FDSSourceDataRenderer';
+import {ArrangeOrderRow} from './arrangeOrderUtil';
 import {useArrangeOrder} from './useArrangeOrder';
 
 import './ArrangeOrder.scss';

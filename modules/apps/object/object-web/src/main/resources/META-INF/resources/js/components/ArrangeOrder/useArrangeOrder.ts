@@ -6,7 +6,7 @@
 import {API} from '@liferay/object-js-components-web';
 import {useEffect, useMemo, useState} from 'react';
 
-import {getArrangeOrderRows} from '../../utils/arrangeOrder';
+import {getArrangeOrderRows} from './arrangeOrderUtil';
 
 export function useArrangeOrder({
 	metadataObjectFieldNames,
