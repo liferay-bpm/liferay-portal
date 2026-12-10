@@ -21,11 +21,7 @@ import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
-import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
-import com.liferay.portal.kernel.security.permission.PermissionChecker;
-import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
-import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
 import com.liferay.portal.kernel.service.GroupLocalServiceUtil;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
@@ -83,24 +79,21 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 		_recordSetClassNameId = PortalUtil.getClassNameId(
 			DDL_RECORD_SET_CLASS_NAME);
 		_structureClassNameId = PortalUtil.getClassNameId(DDMStructure.class);
+
 		_siteAdminUser = UserTestUtil.addGroupAdminUser(group);
 
-		setUpPermissionThreadLocal();
-		setUpPrincipalThreadLocal();
+		_contextUserReplace = new ContextUserReplace(_siteAdminUser);
 	}
 
 	@After
 	public void tearDown() throws Exception {
-		PermissionThreadLocal.setPermissionChecker(_originalPermissionChecker);
-
-		PrincipalThreadLocal.setName(_originalName);
+		_contextUserReplace.close();
 	}
 
 	@Test
 	public void testAddTemplateWithoutAddPermission() throws Exception {
-		try {
-			UserTestUtil.setUser(
-				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER));
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER))) {
 
 			_ddmTemplateService.addTemplate(
 				RandomTestUtil.randomString(), group.getGroupId(),
@@ -117,9 +110,6 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			Assert.fail();
 		}
 		catch (PrincipalException principalException) {
-		}
-		finally {
-			UserTestUtil.setUser(TestPropsValues.getUser());
 		}
 	}
 
@@ -169,9 +159,8 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			getTestTemplateScript(TemplateConstants.LANG_TYPE_FTL),
 			ServiceContextTestUtil.getServiceContext());
 
-		try {
-			UserTestUtil.setUser(
-				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER));
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER))) {
 
 			_ddmTemplateService.deleteTemplate(
 				template.getExternalReferenceCode(), template.getGroupId());
@@ -179,9 +168,6 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			Assert.fail();
 		}
 		catch (PrincipalException principalException) {
-		}
-		finally {
-			UserTestUtil.setUser(TestPropsValues.getUser());
 		}
 	}
 
@@ -232,9 +218,8 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			ResourceConstants.SCOPE_INDIVIDUAL,
 			String.valueOf(template.getTemplateId()), ActionKeys.VIEW);
 
-		try {
-			UserTestUtil.setUser(
-				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER));
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				UserTestUtil.addGroupUser(_group, RoleConstants.SITE_MEMBER))) {
 
 			_ddmTemplateService.getTemplateByExternalReferenceCode(
 				template.getExternalReferenceCode(), template.getGroupId());
@@ -242,9 +227,6 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			Assert.fail();
 		}
 		catch (PrincipalException principalException) {
-		}
-		finally {
-			UserTestUtil.setUser(TestPropsValues.getUser());
 		}
 	}
 
@@ -769,20 +751,6 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 	@Rule
 	public SearchTestRule searchTestRule = new SearchTestRule();
 
-	protected void setUpPermissionThreadLocal() throws Exception {
-		_originalPermissionChecker =
-			PermissionThreadLocal.getPermissionChecker();
-
-		PermissionThreadLocal.setPermissionChecker(
-			PermissionCheckerFactoryUtil.create(_siteAdminUser));
-	}
-
-	protected void setUpPrincipalThreadLocal() throws Exception {
-		_originalName = PrincipalThreadLocal.getName();
-
-		PrincipalThreadLocal.setName(_siteAdminUser.getUserId());
-	}
-
 	private User _addUserWithAddTemplatePermission(long groupId)
 		throws Exception {
 
@@ -979,6 +947,8 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 		}
 	}
 
+	private ContextUserReplace _contextUserReplace;
+
 	@Inject
 	private DDMTemplateLocalService _ddmTemplateLocalService;
 
@@ -988,8 +958,6 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 	@DeleteAfterTestRun
 	private Group _group;
 
-	private String _originalName;
-	private PermissionChecker _originalPermissionChecker;
 	private long _recordSetClassNameId;
 
 	@DeleteAfterTestRun
