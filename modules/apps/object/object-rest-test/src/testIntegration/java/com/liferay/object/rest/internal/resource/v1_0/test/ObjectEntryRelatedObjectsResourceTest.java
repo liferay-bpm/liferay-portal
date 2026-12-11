@@ -703,6 +703,155 @@ public class ObjectEntryRelatedObjectsResourceTest {
 	}
 
 	@Test
+	public void testDeleteObjectEntryRelatedObjectEntry() throws Exception {
+
+		// Many to many relationship
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		String password = RandomTestUtil.randomString();
+
+		User user = UserTestUtil.addUser(
+			TestPropsValues.getCompanyId(), TestPropsValues.getUserId(),
+			password, RandomTestUtil.randomString() + "@liferay.com",
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
+			ServiceContextTestUtil.getServiceContext());
+
+		user.setEmailAddressVerified(true);
+
+		user = UserLocalServiceUtil.updateUser(user);
+
+		UserLocalServiceUtil.addRoleUser(role.getRoleId(), user.getUserId());
+
+		_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+		_setResourcePermissions(_objectEntry2, role, ActionKeys.VIEW);
+
+		ObjectRelationship objectRelationship1 = _addObjectRelationship(
+			_objectDefinition1, _objectDefinition2,
+			_objectEntry1.getPrimaryKey(), _objectEntry2.getPrimaryKey(),
+			ObjectRelationshipConstants.TYPE_MANY_TO_MANY);
+
+		HTTPTestUtil.customize(
+		).withCredentials(
+			user.getEmailAddress(), password
+		).apply(
+			() -> {
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship1.getName(),
+							_objectEntry2.getPrimaryKey()),
+						Http.Method.DELETE));
+
+				_assertRelatedObjectEntries(objectRelationship1, _objectEntry2);
+
+				_setResourcePermissions(
+					_objectEntry1, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship1.getName(),
+							_objectEntry2.getPrimaryKey()),
+						Http.Method.DELETE));
+
+				_assertRelatedObjectEntries(objectRelationship1, _objectEntry2);
+
+				_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+				_setResourcePermissions(
+					_objectEntry2, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship1.getName(),
+							_objectEntry2.getPrimaryKey()),
+						Http.Method.DELETE));
+
+				_assertRelatedObjectEntries(objectRelationship1, _objectEntry2);
+
+				_setResourcePermissions(
+					_objectEntry1, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					204,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship1.getName(),
+							_objectEntry2.getPrimaryKey()),
+						Http.Method.DELETE));
+			}
+		);
+
+		_assertRelatedObjectEntries(objectRelationship1);
+
+		// One to many relationship
+
+		_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+		_setResourcePermissions(_objectEntry3, role, ActionKeys.VIEW);
+
+		ObjectRelationship objectRelationship2 = _addObjectRelationship(
+			_objectDefinition1, _objectDefinition2,
+			_objectEntry1.getPrimaryKey(), _objectEntry3.getPrimaryKey(),
+			ObjectRelationshipConstants.TYPE_ONE_TO_MANY);
+
+		HTTPTestUtil.customize(
+		).withCredentials(
+			user.getEmailAddress(), password
+		).apply(
+			() -> {
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship2.getName(),
+							_objectEntry3.getPrimaryKey()),
+						Http.Method.DELETE));
+
+				_assertRelatedObjectEntries(objectRelationship2, _objectEntry3);
+
+				_setResourcePermissions(
+					_objectEntry1, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship2.getName(),
+							_objectEntry3.getPrimaryKey()),
+						Http.Method.DELETE));
+
+				_assertRelatedObjectEntries(objectRelationship2, _objectEntry3);
+
+				_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+				_setResourcePermissions(
+					_objectEntry3, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					204,
+					HTTPTestUtil.invokeToHttpCode(
+						null,
+						_getEndpoint(
+							objectRelationship2.getName(),
+							_objectEntry3.getPrimaryKey()),
+						Http.Method.DELETE));
+			}
+		);
+
+		_assertRelatedObjectEntries(objectRelationship2);
+	}
+
+	@Test
 	public void testDeleteObjectEntryWithHierarchy() throws Exception {
 
 		// Modifiable system as child
@@ -1859,8 +2008,89 @@ public class ObjectEntryRelatedObjectsResourceTest {
 	public void testPostByExternalReferenceCodeCurrentExternalReferenceCodeObjectRelationshipNameRelatedExternalReferenceCodeDisassociate()
 		throws Exception {
 
+		// Administrator user
+
 		_testDisassociateRelatedModel(
 			_objectDefinition1, _objectDefinition2, null);
+
+		// Regular user
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		String password = RandomTestUtil.randomString();
+
+		User user = UserTestUtil.addUser(
+			TestPropsValues.getCompanyId(), TestPropsValues.getUserId(),
+			password, RandomTestUtil.randomString() + "@liferay.com",
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(),
+			RandomTestUtil.randomString(), RandomTestUtil.randomString(), null,
+			ServiceContextTestUtil.getServiceContext());
+
+		user.setEmailAddressVerified(true);
+
+		user = UserLocalServiceUtil.updateUser(user);
+
+		UserLocalServiceUtil.addRoleUser(role.getRoleId(), user.getUserId());
+
+		_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+		_setResourcePermissions(_objectEntry2, role, ActionKeys.VIEW);
+
+		ObjectRelationship objectRelationship = _addObjectRelationship(
+			_objectDefinition1, _objectDefinition2,
+			_objectEntry1.getPrimaryKey(), _objectEntry2.getPrimaryKey(),
+			ObjectRelationshipConstants.TYPE_MANY_TO_MANY);
+
+		String endpoint = StringBundler.concat(
+			_objectDefinition1.getRESTContextPath(),
+			"/by-external-reference-code/",
+			_objectEntry1.getExternalReferenceCode(), StringPool.SLASH,
+			objectRelationship.getName(), StringPool.SLASH,
+			_objectEntry2.getExternalReferenceCode(), "/disassociate");
+
+		HTTPTestUtil.customize(
+		).withCredentials(
+			user.getEmailAddress(), password
+		).apply(
+			() -> {
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null, endpoint, Http.Method.POST));
+
+				_assertRelatedObjectEntries(objectRelationship, _objectEntry2);
+
+				_setResourcePermissions(
+					_objectEntry1, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null, endpoint, Http.Method.POST));
+
+				_assertRelatedObjectEntries(objectRelationship, _objectEntry2);
+
+				_setResourcePermissions(_objectEntry1, role, ActionKeys.VIEW);
+				_setResourcePermissions(
+					_objectEntry2, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					403,
+					HTTPTestUtil.invokeToHttpCode(
+						null, endpoint, Http.Method.POST));
+
+				_assertRelatedObjectEntries(objectRelationship, _objectEntry2);
+
+				_setResourcePermissions(
+					_objectEntry1, role, ActionKeys.UPDATE, ActionKeys.VIEW);
+
+				Assert.assertEquals(
+					204,
+					HTTPTestUtil.invokeToHttpCode(
+						null, endpoint, Http.Method.POST));
+			}
+		);
+
+		_assertRelatedObjectEntries(objectRelationship);
 	}
 
 	@Test
@@ -2729,6 +2959,22 @@ public class ObjectEntryRelatedObjectsResourceTest {
 		JSONArray itemsJSONArray = jsonObject.getJSONArray("items");
 
 		Assert.assertEquals(2, itemsJSONArray.length());
+	}
+
+	private void _assertRelatedObjectEntries(
+			ObjectRelationship objectRelationship, BaseModel<?>... baseModels)
+		throws Exception {
+
+		JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+			null, _getEndpoint(objectRelationship.getName()), Http.Method.GET);
+
+		JSONArray itemsJSONArray = jsonObject.getJSONArray("items");
+
+		for (int i = 0; i < baseModels.length; i++) {
+			_assertEquals(baseModels[i], itemsJSONArray.getJSONObject(i));
+		}
+
+		Assert.assertEquals(baseModels.length, itemsJSONArray.length());
 	}
 
 	private void _assertSystemObjectEntry(
