@@ -19,6 +19,7 @@ import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -35,9 +36,15 @@ import com.liferay.portal.workflow.metrics.rest.client.pagination.Page;
 import com.liferay.portal.workflow.metrics.rest.client.pagination.Pagination;
 import com.liferay.portal.workflow.metrics.rest.resource.v1_0.test.helper.WorkflowMetricsRESTTestHelper;
 
+import java.awt.image.BufferedImage;
+
+import java.io.ByteArrayOutputStream;
+
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 
 import org.junit.After;
 import org.junit.Assert;
@@ -470,6 +477,8 @@ public class AssigneeMetricResourceTest
 					}
 				}),
 			(List<AssigneeMetric>)page.getItems());
+
+		_testPostProcessAssigneeMetricsPageWithKeywords();
 	}
 
 	@Rule
@@ -565,6 +574,102 @@ public class AssigneeMetricResourceTest
 		_addRoleUser(role, assignee.getId());
 
 		return assigneeMetric;
+	}
+
+	private void _testPostProcessAssigneeMetricsPageWithKeywords()
+		throws Exception {
+
+		User user = UserTestUtil.addUser(
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(), "Mariã",
+			"更新", new long[] {TestPropsValues.getGroupId()});
+
+		_addNodeMetric(
+			new Assignee() {
+				{
+					id = user.getUserId();
+				}
+			},
+			() -> _workflowMetricsRESTTestHelper.addInstance(
+				testGroup.getCompanyId(), false, _process.getId()),
+			_process.getId(),
+			new NodeMetric() {
+				{
+					durationAvg = 0L;
+					instanceCount = 1L;
+					node = new Node() {
+						{
+							id = RandomTestUtil.nextLong();
+							label = RandomTestUtil.randomString();
+							name = RandomTestUtil.randomString();
+						}
+					};
+					onTimeInstanceCount = 0L;
+					overdueInstanceCount = 1L;
+				}
+			});
+
+		ByteArrayOutputStream byteArrayOutputStream =
+			new ByteArrayOutputStream();
+
+		ImageIO.write(
+			new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png",
+			byteArrayOutputStream);
+
+		User portraitUser = _userLocalService.updatePortrait(
+			user.getUserId(), byteArrayOutputStream.toByteArray());
+
+		Page<AssigneeMetric> page =
+			assigneeMetricResource.postProcessAssigneeMetricsPage(
+				_process.getId(), Pagination.of(1, 10), "overdueTaskCount:desc",
+				new AssigneeMetricBulkSelection() {
+					{
+						completed = false;
+						keywords = "更新";
+					}
+				});
+
+		Assert.assertEquals(1, page.getTotalCount());
+
+		List<AssigneeMetric> assigneeMetrics =
+			(List<AssigneeMetric>)page.getItems();
+
+		AssigneeMetric assigneeMetric = assigneeMetrics.get(0);
+
+		Assignee assignee = assigneeMetric.getAssignee();
+
+		Assert.assertEquals(Long.valueOf(user.getUserId()), assignee.getId());
+		Assert.assertEquals(
+			portraitUser.getPortraitURL(
+				new ThemeDisplay() {
+					{
+						setPathImage(_portal.getPathImage());
+					}
+				}),
+			assignee.getImage());
+		Assert.assertEquals("Mariã 更新", assignee.getName());
+
+		portraitUser.setLastName("Updateln");
+
+		_userLocalService.updateUser(portraitUser);
+
+		page = assigneeMetricResource.postProcessAssigneeMetricsPage(
+			_process.getId(), Pagination.of(1, 10), "overdueTaskCount:desc",
+			new AssigneeMetricBulkSelection() {
+				{
+					completed = false;
+					keywords = "Mariã";
+				}
+			});
+
+		Assert.assertEquals(1, page.getTotalCount());
+
+		assigneeMetrics = (List<AssigneeMetric>)page.getItems();
+
+		assigneeMetric = assigneeMetrics.get(0);
+
+		assignee = assigneeMetric.getAssignee();
+
+		Assert.assertEquals("Mariã Updateln", assignee.getName());
 	}
 
 	@Inject

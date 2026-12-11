@@ -12,9 +12,11 @@ import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.randomizerbumpers.NumericStringRandomizerBumper;
 import com.liferay.portal.kernel.test.randomizerbumpers.UniqueStringRandomizerBumper;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.index.IndexNameBuilder;
 import com.liferay.portal.search.query.QueriesUtil;
 import com.liferay.portal.test.rule.Inject;
@@ -174,6 +176,39 @@ public class InstanceWorkflowMetricsIndexerTest
 					"tasks",
 					QueriesUtil.term(
 						"tasks.assigneeName", updatedUser.getFullName()))),
+			1, indexName + WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE,
+			"WorkflowMetricsInstanceType", "className",
+			kaleoInstance.getClassName(), "classPK", kaleoInstance.getClassPK(),
+			"companyId", kaleoInstance.getCompanyId(), "completed", false,
+			"deleted", false, "instanceId", kaleoInstance.getKaleoInstanceId(),
+			"processId", workflowDefinition.getWorkflowDefinitionId(),
+			"version", "1.0");
+
+		_userLocalService.updateStatus(
+			updatedUser.getUserId(), WorkflowConstants.STATUS_INACTIVE,
+			ServiceContextTestUtil.getServiceContext());
+
+		retryAssertCount(
+			booleanQuery -> booleanQuery.addMustQueryClauses(
+				QueriesUtil.nested(
+					"tasks",
+					QueriesUtil.term(
+						"tasks.assigneeIds",
+						String.valueOf(updatedUser.getUserId())))),
+			0, indexName + WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE,
+			"WorkflowMetricsInstanceType", "className",
+			kaleoInstance.getClassName(), "classPK", kaleoInstance.getClassPK(),
+			"companyId", kaleoInstance.getCompanyId(), "completed", false,
+			"deleted", false, "instanceId", kaleoInstance.getKaleoInstanceId(),
+			"processId", workflowDefinition.getWorkflowDefinitionId(),
+			"version", "1.0");
+
+		retryAssertCount(
+			booleanQuery -> booleanQuery.addMustQueryClauses(
+				QueriesUtil.nested(
+					"tasks",
+					QueriesUtil.term(
+						"tasks.assigneeType", Role.class.getName()))),
 			1, indexName + WorkflowMetricsIndexNameConstants.SUFFIX_INSTANCE,
 			"WorkflowMetricsInstanceType", "className",
 			kaleoInstance.getClassName(), "classPK", kaleoInstance.getClassPK(),

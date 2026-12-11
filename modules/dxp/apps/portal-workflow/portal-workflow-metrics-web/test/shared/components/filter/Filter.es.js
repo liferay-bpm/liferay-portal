@@ -5,11 +5,18 @@
 
 import {cleanup, fireEvent, render} from '@testing-library/react';
 import React from 'react';
+import {useLocation} from 'react-router';
 
 import Filter from '../../../../src/main/resources/META-INF/resources/js/shared/components/filter/Filter.es';
 import {MockRouter} from '../../../mock/MockRouter.es';
 
 import '@testing-library/jest-dom';
+
+const LocationSearch = () => {
+	const {search} = useLocation();
+
+	return <p role="status">{search}</p>;
+};
 
 describe('The filter component should', () => {
 	let items;
@@ -23,6 +30,36 @@ describe('The filter component should', () => {
 	});
 
 	afterEach(cleanup);
+
+	test('Apply the selected options when the dropdown closes', () => {
+		const {container, getByRole} = render(
+			<MockRouter>
+				<Filter
+					filterKey="statuses"
+					items={items}
+					multiple={true}
+					name="status"
+				/>
+
+				<LocationSearch />
+			</MockRouter>
+		);
+
+		fireEvent.click(container.querySelector('.dropdown-toggle'));
+
+		fireEvent.click(getByRole('checkbox', {name: 'Overdue'}));
+
+		expect(getByRole('status', {hidden: true})).not.toHaveTextContent(
+			'filters.statuses'
+		);
+
+		fireEvent.mouseDown(document.body);
+		fireEvent.mouseUp(document.body);
+
+		expect(getByRole('status')).toHaveTextContent(
+			'filters.statuses%5B0%5D=overdue'
+		);
+	});
 
 	test('Be rendered with filter item names and default item selected', async () => {
 		render(

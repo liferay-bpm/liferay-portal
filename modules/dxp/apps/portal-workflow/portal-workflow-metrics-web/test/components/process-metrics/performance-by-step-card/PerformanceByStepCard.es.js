@@ -79,6 +79,8 @@ describe('The performance by step card component should', () => {
 	});
 
 	describe('Be rendered with results', () => {
+		let nodeMetricsURL;
+
 		beforeAll(async () => {
 			fetch
 				.mockResolvedValueOnce({
@@ -106,6 +108,17 @@ describe('The performance by step card component should', () => {
 			await act(async () => {
 				jest.runAllTimers();
 			});
+
+			[nodeMetricsURL] = fetch.mock.calls
+				.map(([url]) => String(url))
+				.filter((url) => url.includes('/nodes/metrics'));
+		});
+
+		it('Be rendered with process version filter "all-versions"', () => {
+			const activeItems = document.querySelectorAll('.active');
+
+			expect(getAllByText('all-versions').length).toEqual(2);
+			expect(activeItems[0]).toHaveTextContent('all-versions');
 		});
 
 		it('Be rendered with time range filter', async () => {
@@ -122,6 +135,13 @@ describe('The performance by step card component should', () => {
 			expect(viewAllSteps.parentNode.getAttribute('href')).toContain(
 				'filters.dateEnd=2019-12-09T00%3A00%3A00Z&filters.dateStart=2019-12-03T00%3A00%3A00Z&filters.timeRange%5B0%5D=7'
 			);
+		});
+
+		it('Request the 10 slowest completed steps of every version', () => {
+			expect(nodeMetricsURL).toContain('completed=true');
+			expect(nodeMetricsURL).toContain('pageSize=10');
+			expect(nodeMetricsURL).toContain('sort=durationAvg%3Adesc');
+			expect(nodeMetricsURL).not.toContain('processVersion');
 		});
 	});
 
