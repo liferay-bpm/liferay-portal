@@ -100,6 +100,10 @@ public class EntryServiceUtil {
 			andSearch);
 	}
 
+	public static Entry getEntry(long entryId) throws PortalException {
+		return getService().getEntry(entryId);
+	}
+
 	/**
 	 * Returns the OSGi service identifier.
 	 *
@@ -130,4 +134,4 @@ public class EntryServiceUtil {
 		new Snapshot<>(EntryServiceUtil.class, EntryService.class);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:194181524
+// LIFERAY-SERVICE-BUILDER-HASH:1321517502

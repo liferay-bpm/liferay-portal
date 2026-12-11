@@ -104,6 +104,14 @@ public class EntryServiceWrapper
 			andSearch);
 	}
 
+	@Override
+	public com.liferay.portal.reports.engine.console.model.Entry getEntry(
+			long entryId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		return _entryService.getEntry(entryId);
+	}
+
 	/**
 	 * Returns the OSGi service identifier.
 	 *
@@ -144,4 +152,4 @@ public class EntryServiceWrapper
 	private EntryService _entryService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:1074887092
+// LIFERAY-SERVICE-BUILDER-HASH:-2040091917

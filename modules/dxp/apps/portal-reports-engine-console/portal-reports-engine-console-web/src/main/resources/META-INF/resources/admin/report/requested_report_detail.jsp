@@ -10,7 +10,7 @@
 <%
 long entryId = ParamUtil.getLong(request, "entryId", -1);
 
-Entry entry = EntryLocalServiceUtil.getEntry(entryId);
+Entry entry = EntryServiceUtil.getEntry(entryId);
 
 String status = entry.getStatus();
 
