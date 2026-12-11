@@ -918,7 +918,7 @@ public class ObjectEntryKeywordQueryContributor
 			return ListUtil.fromArray(entryClassNames);
 		}
 
-		if (searchContext.getAttribute("search.request") == null) {
+		if (!_hasSearchRequest(searchContext)) {
 			return Collections.emptyList();
 		}
 
@@ -1052,6 +1052,21 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		return value;
+	}
+
+	private boolean _hasSearchRequest(SearchContext searchContext) {
+		Boolean searchRequestSearch = (Boolean)searchContext.getAttribute(
+			_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE);
+
+		if (searchRequestSearch == null) {
+			searchRequestSearch =
+				searchContext.getAttribute("search.request") != null;
+
+			searchContext.setAttribute(
+				_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE, searchRequestSearch);
+		}
+
+		return searchRequestSearch;
 	}
 
 	private boolean _isClausesShared(SearchContext searchContext) {
@@ -1242,6 +1257,9 @@ public class ObjectEntryKeywordQueryContributor
 	private static final String
 		_OBJECT_ENTRY_CONTRIBUTED_OBJECT_DEFINITION_IDS =
 			"objectEntryContributedObjectDefinitionIds";
+
+	private static final String _OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE =
+		"objectEntrySearchRequestAvailable";
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectEntryKeywordQueryContributor.class);
