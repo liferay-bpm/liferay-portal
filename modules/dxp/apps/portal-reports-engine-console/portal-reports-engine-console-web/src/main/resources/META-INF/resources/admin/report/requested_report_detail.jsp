@@ -10,7 +10,7 @@
 <%
 long entryId = ParamUtil.getLong(request, "entryId", -1);
 
-Entry entry = EntryLocalServiceUtil.getEntry(entryId);
+Entry entry = EntryServiceUtil.getEntry(entryId);
 
 String status = entry.getStatus();
 
@@ -25,7 +25,9 @@ portletDisplay.setURLBack(
 		"/admin/view.jsp"
 	).buildString());
 
-renderResponse.setTitle(definition.getName(locale));
+boolean definitionViewPermission = DefinitionPermissionChecker.contains(permissionChecker, definition, ActionKeys.VIEW);
+
+renderResponse.setTitle(definitionViewPermission ? definition.getName(locale) : LanguageUtil.get(request, "report"));
 %>
 
 <clay:container-fluid>
@@ -55,22 +57,25 @@ renderResponse.setTitle(definition.getName(locale));
 							<%= entry.getEntryId() %>
 						</aui:field-wrapper>
 
-						<aui:field-wrapper label="definition-name">
-							<%= HtmlUtil.escape(definition.getName(locale)) %>
-						</aui:field-wrapper>
+						<c:if test="<%= definitionViewPermission %>">
+							<aui:field-wrapper label="definition-name">
+								<%= HtmlUtil.escape(definition.getName(locale)) %>
+							</aui:field-wrapper>
 
-						<aui:field-wrapper label="description">
-							<%= HtmlUtil.escape(definition.getDescription(locale)) %>
-						</aui:field-wrapper>
-
-						<aui:field-wrapper label="data-source-name">
+							<aui:field-wrapper label="description">
+								<%= HtmlUtil.escape(definition.getDescription(locale)) %>
+							</aui:field-wrapper>
 
 							<%
 							Source source = SourceLocalServiceUtil.fetchSource(definition.getSourceId());
 							%>
 
-							<%= (source == null) ? ReportDataSourceType.PORTAL.getValue() : HtmlUtil.escape(source.getName(locale)) %>
-						</aui:field-wrapper>
+							<c:if test="<%= (source == null) || SourcePermissionChecker.contains(permissionChecker, source, ActionKeys.VIEW) %>">
+								<aui:field-wrapper label="data-source-name">
+									<%= (source == null) ? ReportDataSourceType.PORTAL.getValue() : HtmlUtil.escape(source.getName(locale)) %>
+								</aui:field-wrapper>
+							</c:if>
+						</c:if>
 					</clay:col>
 
 					<clay:col

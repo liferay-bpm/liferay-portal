@@ -132,6 +132,16 @@ public class EntryServiceImpl extends EntryServiceBaseImpl {
 	}
 
 	@Override
+	public Entry getEntry(long entryId) throws PortalException {
+		Entry entry = entryPersistence.findByPrimaryKey(entryId);
+
+		_entryModelResourcePermission.check(
+			getPermissionChecker(), entry, ActionKeys.VIEW);
+
+		return entry;
+	}
+
+	@Override
 	public void sendEmails(
 			long entryId, String fileName, String[] emailAddresses,
 			boolean notification)
