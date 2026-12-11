@@ -22,6 +22,8 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.BaseModel;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.vulcan.dto.converter.DTOConverter;
 import com.liferay.portal.vulcan.dto.converter.DTOConverterRegistry;
@@ -127,7 +129,9 @@ public class ObjectEntryDTOConverterUtil {
 
 		JSONObject dtoJSONObject = null;
 
-		try (SafeCloseable safeCloseable =
+		try (SafeCloseable safeCloseable1 =
+				_setPermissionCheckerWithSafeCloseable(user);
+			SafeCloseable safeCloseable2 =
 				NestedFieldsContextThreadLocal.
 					setNestedFieldsContextWithSafeCloseable(
 						nestedFieldsContext)) {
@@ -156,7 +160,9 @@ public class ObjectEntryDTOConverterUtil {
 			systemObjectDefinitionManagerRegistry,
 		User user) {
 
-		try {
+		try (SafeCloseable safeCloseable =
+				_setPermissionCheckerWithSafeCloseable(user)) {
+
 			Object dto = toDTO(
 				baseModel, dtoConverterRegistry,
 				systemObjectDefinitionManagerRegistry.
@@ -174,6 +180,21 @@ public class ObjectEntryDTOConverterUtil {
 		}
 
 		return Collections.emptyMap();
+	}
+
+	private static SafeCloseable _setPermissionCheckerWithSafeCloseable(
+		User user) {
+
+		if ((PermissionThreadLocal.getPermissionChecker() != null) ||
+			(user == null)) {
+
+			return SafeCloseable.EMPTY;
+		}
+
+		PermissionThreadLocal.setPermissionChecker(
+			PermissionCheckerFactoryUtil.create(user));
+
+		return () -> PermissionThreadLocal.setPermissionChecker(null);
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
