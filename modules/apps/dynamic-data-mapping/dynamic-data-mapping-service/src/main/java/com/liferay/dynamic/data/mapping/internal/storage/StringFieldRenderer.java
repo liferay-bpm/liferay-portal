@@ -17,6 +17,9 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.petra.string.StringUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
+import com.liferay.portal.kernel.sanitizer.Sanitizer;
+import com.liferay.portal.kernel.sanitizer.SanitizerUtil;
+import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.Validator;
 
@@ -48,13 +51,16 @@ public class StringFieldRenderer extends BaseFieldRenderer {
 				continue;
 			}
 
-			if (fieldType.equals(DDMFormFieldType.SELECT)) {
+			if (fieldType.equals(DDMFormFieldType.RADIO)) {
+				return _handleRadioFieldValue(
+					field, String.valueOf(value), locale);
+			}
+			else if (fieldType.equals(DDMFormFieldType.SELECT)) {
 				valueString = _handleSelectFieldValue(
 					field, valueString, locale);
 			}
-			else if (fieldType.equals(DDMFormFieldType.RADIO)) {
-				return _handleRadioFieldValue(
-					field, String.valueOf(value), locale);
+			else if (fieldType.equals(DDMFormFieldType.TEXT_HTML)) {
+				valueString = _sanitize(field.getDDMStructure(), valueString);
 			}
 
 			values.add(valueString);
@@ -77,11 +83,14 @@ public class StringFieldRenderer extends BaseFieldRenderer {
 
 		String valueString = String.valueOf(value);
 
-		if (fieldType.equals(DDMFormFieldType.SELECT)) {
+		if (fieldType.equals(DDMFormFieldType.RADIO)) {
+			return _handleRadioFieldValue(field, valueString, locale);
+		}
+		else if (fieldType.equals(DDMFormFieldType.SELECT)) {
 			return _handleSelectFieldValue(field, valueString, locale);
 		}
-		else if (fieldType.equals(DDMFormFieldType.RADIO)) {
-			return _handleRadioFieldValue(field, valueString, locale);
+		else if (fieldType.equals(DDMFormFieldType.TEXT_HTML)) {
+			return _sanitize(field.getDDMStructure(), valueString);
 		}
 
 		return valueString;
@@ -155,6 +164,16 @@ public class StringFieldRenderer extends BaseFieldRenderer {
 		}
 
 		return sb.toString();
+	}
+
+	private String _sanitize(DDMStructure ddmStructure, String valueString)
+		throws Exception {
+
+		return SanitizerUtil.sanitize(
+			ddmStructure.getCompanyId(), ddmStructure.getGroupId(),
+			ddmStructure.getUserId(), DDMStructure.class.getName(),
+			ddmStructure.getStructureId(), ContentTypes.TEXT_HTML,
+			Sanitizer.MODE_ALL, valueString, null);
 	}
 
 	private final JSONFactory _jsonFactory;
