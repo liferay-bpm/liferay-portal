@@ -35,6 +35,8 @@ import com.liferay.portal.kernel.search.TermRangeQuery;
 import com.liferay.portal.kernel.search.TermsQuery;
 import com.liferay.portal.kernel.search.WildcardQuery;
 import com.liferay.portal.kernel.search.facet.util.RangeParserUtil;
+import com.liferay.portal.kernel.search.filter.BooleanFilter;
+import com.liferay.portal.kernel.search.filter.TermsFilter;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.ListUtil;
@@ -147,22 +149,29 @@ public class ObjectEntryKeywordQueryContributor
 				tokens = _tokenizeKeywords(keywords);
 			}
 
+			BooleanQuery objectEntriesBooleanQuery = new BooleanQuery();
+
 			_contributeObjectEntryTitle(
-				booleanQuery, keywords, objectDefinitions, searchContext,
-				tokens);
+				objectEntriesBooleanQuery, keywords, objectDefinitions,
+				searchContext, tokens);
 
 			if (!quoted) {
-				_addObjectEntryTitleWildcardQueries(booleanQuery, tokens);
+				_addObjectEntryTitleWildcardQueries(
+					objectEntriesBooleanQuery, tokens);
 			}
 
 			try {
 				_contributeObjectFields(
-					booleanQuery, keywords, objectDefinitions, searchContext,
-					tokens);
+					objectEntriesBooleanQuery, keywords, objectDefinitions,
+					searchContext, tokens);
 			}
 			catch (ParseException parseException) {
 				throw new SystemException(parseException);
 			}
+
+			_addObjectEntriesQuery(
+				booleanQuery, objectDefinitions, objectEntriesBooleanQuery,
+				searchContext);
 
 			searchContext.setAttribute(
 				_OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS,
@@ -360,20 +369,47 @@ public class ObjectEntryKeywordQueryContributor
 			return;
 		}
 
+		objectDefinitionsBooleanQuery.setPreBooleanFilter(
+			_createEntryClassNamesBooleanFilter(entryClassNames));
+
+		booleanQuery.add(
+			objectDefinitionsBooleanQuery, BooleanClauseOccur.SHOULD);
+	}
+
+	private void _addObjectEntriesQuery(
+		BooleanQuery booleanQuery, List<ObjectDefinition> objectDefinitions,
+		BooleanQuery objectEntriesBooleanQuery, SearchContext searchContext) {
+
+		if (!objectEntriesBooleanQuery.hasClauses()) {
+			return;
+		}
+
+		List<String> entryClassNames = TransformUtil.transform(
+			objectDefinitions, ObjectDefinition::getClassName);
+
 		BooleanQuery sharedBooleanQuery = new BooleanQuery();
 
-		BooleanQuery entryClassNamesBooleanQuery = new BooleanQuery();
+		if (searchContext.isIncludeAttachments() ||
+			searchContext.isIncludeDiscussions()) {
 
-		for (String entryClassName : entryClassNames) {
-			entryClassNamesBooleanQuery.add(
-				new TermQuery(Field.ENTRY_CLASS_NAME, entryClassName),
-				BooleanClauseOccur.SHOULD);
+			sharedBooleanQuery.setPreBooleanFilter(
+				_createEntryClassNamesBooleanFilter(entryClassNames));
+		}
+		else {
+			BooleanQuery entryClassNamesBooleanQuery = new BooleanQuery();
+
+			for (String entryClassName : entryClassNames) {
+				entryClassNamesBooleanQuery.add(
+					new TermQuery(Field.ENTRY_CLASS_NAME, entryClassName),
+					BooleanClauseOccur.SHOULD);
+			}
+
+			sharedBooleanQuery.add(
+				entryClassNamesBooleanQuery, BooleanClauseOccur.MUST);
 		}
 
 		sharedBooleanQuery.add(
-			entryClassNamesBooleanQuery, BooleanClauseOccur.MUST);
-		sharedBooleanQuery.add(
-			objectDefinitionsBooleanQuery, BooleanClauseOccur.MUST);
+			objectEntriesBooleanQuery, BooleanClauseOccur.MUST);
 
 		booleanQuery.add(sharedBooleanQuery, BooleanClauseOccur.SHOULD);
 	}
@@ -721,15 +757,14 @@ public class ObjectEntryKeywordQueryContributor
 		List<ObjectDefinition> objectDefinitions, SearchContext searchContext,
 		List<String> tokens) {
 
+		_addEntryClassPKQuery(booleanQuery, tokens);
 		_addObjectEntryTitleTerms(booleanQuery, null, keywords, searchContext);
+		_addTerm(booleanQuery, "extension", StringUtil.toLowerCase(keywords));
 
-		List<String> entryClassNames = new ArrayList<>();
 		Map<Locale, List<String>> objectEntryTitleEntryClassNamesMap =
 			new LinkedHashMap<>();
 
 		for (ObjectDefinition objectDefinition : objectDefinitions) {
-			entryClassNames.add(objectDefinition.getClassName());
-
 			Locale defaultLocale = _getDefaultLocale(
 				objectDefinition, searchContext);
 
@@ -746,16 +781,6 @@ public class ObjectEntryKeywordQueryContributor
 			objectEntryTitleEntryClassNames.add(
 				objectDefinition.getClassName());
 		}
-
-		BooleanQuery objectDefinitionsBooleanQuery = new BooleanQuery();
-
-		_addEntryClassPKQuery(objectDefinitionsBooleanQuery, tokens);
-		_addTerm(
-			objectDefinitionsBooleanQuery, "extension",
-			StringUtil.toLowerCase(keywords));
-
-		_addObjectDefinitionsQuery(
-			booleanQuery, entryClassNames, objectDefinitionsBooleanQuery);
 
 		for (Map.Entry<Locale, List<String>> entry :
 				objectEntryTitleEntryClassNamesMap.entrySet()) {
@@ -889,6 +914,20 @@ public class ObjectEntryKeywordQueryContributor
 				TransformUtil.transform(textObjectFields, ObjectField::getName),
 				searchContext, token);
 		}
+	}
+
+	private BooleanFilter _createEntryClassNamesBooleanFilter(
+		List<String> entryClassNames) {
+
+		BooleanFilter booleanFilter = new BooleanFilter();
+
+		TermsFilter termsFilter = new TermsFilter(Field.ENTRY_CLASS_NAME);
+
+		termsFilter.addValues(entryClassNames.toArray(new String[0]));
+
+		booleanFilter.add(termsFilter, BooleanClauseOccur.MUST);
+
+		return booleanFilter;
 	}
 
 	private MatchQuery _createMatchQuery(
