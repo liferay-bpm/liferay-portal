@@ -1608,6 +1608,14 @@ public class ObjectEntryKeywordQueryContributorTest {
 			_contribute(
 				keywordQueryContributorHelper, keywords, objectDefinition));
 
+		searchContext.setAttribute(
+			"search.request", Mockito.mock(Serializable.class));
+
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_contribute(
+				keywordQueryContributorHelper, keywords, objectDefinition));
+
 		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
 			Query.class);
 
