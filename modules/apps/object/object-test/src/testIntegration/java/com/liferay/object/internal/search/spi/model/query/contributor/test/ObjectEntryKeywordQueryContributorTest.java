@@ -9,8 +9,10 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.field.builder.TextObjectFieldBuilder;
 import com.liferay.object.model.ObjectDefinition;
+import com.liferay.object.rest.test.util.ObjectEntryTestUtil;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -21,11 +23,11 @@ import com.liferay.portal.search.searcher.Searcher;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
+import com.liferay.portal.test.rule.PermissionCheckerMethodTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
 import java.util.Collections;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -41,66 +43,85 @@ public class ObjectEntryKeywordQueryContributorTest {
 	@ClassRule
 	@Rule
 	public static final AggregateTestRule aggregateTestRule =
-		new LiferayIntegrationTestRule();
-
-	@After
-	public void tearDown() throws Exception {
-		if (_alphaObjectDefinition != null) {
-			_objectDefinitionLocalService.deleteObjectDefinition(
-				_alphaObjectDefinition);
-		}
-
-		if (_betaObjectDefinition != null) {
-			_objectDefinitionLocalService.deleteObjectDefinition(
-				_betaObjectDefinition);
-		}
-	}
+		new AggregateTestRule(
+			new LiferayIntegrationTestRule(),
+			PermissionCheckerMethodTestRule.INSTANCE);
 
 	@Test
 	public void testContribute() throws Exception {
-		_alphaObjectDefinition = _addObjectDefinition();
-		_betaObjectDefinition = _addObjectDefinition();
-
 		String keywords = RandomTestUtil.randomString();
 
-		SearchResponse searchResponse = _search(
-			keywords, _alphaObjectDefinition.getClassName());
+		ObjectDefinition objectDefinition1 =
+			_addObjectDefinitionWithObjectEntry(keywords);
 
-		String requestString = searchResponse.getRequestString();
+		SearchResponse searchResponse = _search(keywords);
 
-		int count = StringUtil.count(requestString, "\"nestedFieldArray\"");
+		int count = _countNestedQueries(searchResponse);
 
 		Assert.assertTrue(count > 0);
 
+		Assert.assertEquals(1, searchResponse.getTotalHits());
+
+		ObjectDefinition objectDefinition2 =
+			_addObjectDefinitionWithObjectEntry(keywords);
+
+		searchResponse = _search(keywords);
+
+		Assert.assertEquals(count, _countNestedQueries(searchResponse));
+		Assert.assertEquals(2, searchResponse.getTotalHits());
+
+		searchResponse = _search(keywords, objectDefinition1.getClassName());
+
+		count = _countNestedQueries(searchResponse);
+
+		Assert.assertTrue(count > 0);
+
+		Assert.assertEquals(1, searchResponse.getTotalHits());
+
 		searchResponse = _search(
-			keywords, _alphaObjectDefinition.getClassName(),
-			_betaObjectDefinition.getClassName());
+			keywords, objectDefinition1.getClassName(),
+			objectDefinition2.getClassName());
 
-		requestString = searchResponse.getRequestString();
+		Assert.assertEquals(count, _countNestedQueries(searchResponse));
+		Assert.assertEquals(2, searchResponse.getTotalHits());
 
-		Assert.assertEquals(
-			requestString, count,
-			StringUtil.count(requestString, "\"nestedFieldArray\""));
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition1);
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition2);
 	}
 
 	@Rule
 	public SearchTestRule searchTestRule = new SearchTestRule();
 
-	private ObjectDefinition _addObjectDefinition() throws Exception {
-		return ObjectDefinitionTestUtil.publishObjectDefinition(
-			Collections.singletonList(
-				new TextObjectFieldBuilder(
-				).indexed(
-					true
-				).indexedAsKeyword(
-					false
-				).labelMap(
-					LocalizedMapUtil.getLocalizedMap(
-						RandomTestUtil.randomString())
-				).name(
-					"a" + RandomTestUtil.randomString()
-				).build()),
-			ObjectDefinitionConstants.SCOPE_COMPANY);
+	private ObjectDefinition _addObjectDefinitionWithObjectEntry(
+			String keywords)
+		throws Exception {
+
+		String objectFieldName = "a" + RandomTestUtil.randomString();
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				Collections.singletonList(
+					new TextObjectFieldBuilder(
+					).indexed(
+						true
+					).labelMap(
+						LocalizedMapUtil.getLocalizedMap(
+							RandomTestUtil.randomString())
+					).name(
+						objectFieldName
+					).build()),
+				ObjectDefinitionConstants.SCOPE_COMPANY);
+
+		ObjectEntryTestUtil.addObjectEntry(
+			objectDefinition, objectFieldName,
+			RandomTestUtil.randomString() + StringPool.SPACE + keywords);
+
+		return objectDefinition;
+	}
+
+	private int _countNestedQueries(SearchResponse searchResponse) {
+		return StringUtil.count(
+			searchResponse.getRequestString(), "\"nestedFieldArray\"");
 	}
 
 	private SearchResponse _search(String keywords, String... entryClassNames)
@@ -116,9 +137,6 @@ public class ObjectEntryKeywordQueryContributorTest {
 				keywords
 			).build());
 	}
-
-	private ObjectDefinition _alphaObjectDefinition;
-	private ObjectDefinition _betaObjectDefinition;
 
 	@Inject
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;
