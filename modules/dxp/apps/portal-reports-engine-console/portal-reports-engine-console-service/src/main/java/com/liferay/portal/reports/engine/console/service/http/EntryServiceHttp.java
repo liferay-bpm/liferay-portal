@@ -337,6 +337,45 @@ public class EntryServiceHttp {
 		}
 	}
 
+	public static com.liferay.portal.reports.engine.console.model.Entry
+			getEntry(HttpPrincipal httpPrincipal, long entryId)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		try {
+			MethodKey methodKey = new MethodKey(
+				EntryServiceUtil.class, "getEntry", _getEntryParameterTypes7);
+
+			MethodHandler methodHandler = new MethodHandler(methodKey, entryId);
+
+			Object returnObj = null;
+
+			try {
+				returnObj = TunnelUtil.invoke(httpPrincipal, methodHandler);
+			}
+			catch (Exception exception) {
+				if (exception instanceof
+						com.liferay.portal.kernel.exception.PortalException) {
+
+					throw (com.liferay.portal.kernel.exception.PortalException)
+						exception;
+				}
+
+				throw new com.liferay.portal.kernel.exception.SystemException(
+					exception);
+			}
+
+			return (com.liferay.portal.reports.engine.console.model.Entry)
+				returnObj;
+		}
+		catch (com.liferay.portal.kernel.exception.SystemException
+					systemException) {
+
+			_log.error(systemException, systemException);
+
+			throw systemException;
+		}
+	}
+
 	public static void sendEmails(
 			HttpPrincipal httpPrincipal, long entryId, String fileName,
 			String[] emailAddresses, boolean notification)
@@ -345,7 +384,7 @@ public class EntryServiceHttp {
 		try {
 			MethodKey methodKey = new MethodKey(
 				EntryServiceUtil.class, "sendEmails",
-				_sendEmailsParameterTypes7);
+				_sendEmailsParameterTypes8);
 
 			MethodHandler methodHandler = new MethodHandler(
 				methodKey, entryId, fileName, emailAddresses, notification);
@@ -381,7 +420,7 @@ public class EntryServiceHttp {
 		try {
 			MethodKey methodKey = new MethodKey(
 				EntryServiceUtil.class, "unscheduleEntry",
-				_unscheduleEntryParameterTypes8);
+				_unscheduleEntryParameterTypes9);
 
 			MethodHandler methodHandler = new MethodHandler(methodKey, entryId);
 
@@ -436,11 +475,14 @@ public class EntryServiceHttp {
 			long.class, String.class, String.class, java.util.Date.class,
 			java.util.Date.class, boolean.class
 		};
-	private static final Class<?>[] _sendEmailsParameterTypes7 = new Class[] {
+	private static final Class<?>[] _getEntryParameterTypes7 = new Class[] {
+		long.class
+	};
+	private static final Class<?>[] _sendEmailsParameterTypes8 = new Class[] {
 		long.class, String.class, String[].class, boolean.class
 	};
-	private static final Class<?>[] _unscheduleEntryParameterTypes8 =
+	private static final Class<?>[] _unscheduleEntryParameterTypes9 =
 		new Class[] {long.class};
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-2001141712
+// LIFERAY-SERVICE-BUILDER-HASH:-846655097
