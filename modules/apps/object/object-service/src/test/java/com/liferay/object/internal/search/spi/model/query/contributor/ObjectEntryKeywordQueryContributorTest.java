@@ -336,6 +336,49 @@ public class ObjectEntryKeywordQueryContributorTest {
 		return Collections.emptyList();
 	}
 
+	private List<String> _getEntryClassNames(Query query) {
+		if (!(query instanceof BooleanQuery)) {
+			return Collections.emptyList();
+		}
+
+		BooleanQuery booleanQuery = (BooleanQuery)query;
+
+		List<BooleanClause<Query>> booleanClauses = booleanQuery.clauses();
+
+		if (booleanClauses.isEmpty()) {
+			return Collections.emptyList();
+		}
+
+		BooleanClause<Query> booleanClause = booleanClauses.get(0);
+
+		if (!(booleanClause.getClause() instanceof BooleanQuery)) {
+			return Collections.emptyList();
+		}
+
+		BooleanQuery entryClassNamesBooleanQuery =
+			(BooleanQuery)booleanClause.getClause();
+
+		return TransformUtil.transform(
+			entryClassNamesBooleanQuery.clauses(),
+			entryClassNameBooleanClause -> {
+				if (!(entryClassNameBooleanClause.getClause() instanceof
+						TermQuery)) {
+
+					return null;
+				}
+
+				List<String> values = _getValues(
+					Field.ENTRY_CLASS_NAME,
+					entryClassNameBooleanClause.getClause());
+
+				if (values.isEmpty()) {
+					return null;
+				}
+
+				return values.get(0);
+			});
+	}
+
 	private List<Query> _getEntryClassPKQueries(List<Query> queries) {
 		return ListUtil.filter(
 			queries,
@@ -384,25 +427,6 @@ public class ObjectEntryKeywordQueryContributorTest {
 		return _getValues(fieldName, query);
 	}
 
-	private List<String> _getObjectDefinitionIds(Query query) {
-		if (!(query instanceof BooleanQuery)) {
-			return Collections.emptyList();
-		}
-
-		BooleanQuery booleanQuery = (BooleanQuery)query;
-
-		for (BooleanClause<Query> booleanClause : booleanQuery.clauses()) {
-			List<String> objectDefinitionIds = _getValues(
-				"objectDefinitionId", booleanClause.getClause());
-
-			if (!objectDefinitionIds.isEmpty()) {
-				return objectDefinitionIds;
-			}
-		}
-
-		return Collections.emptyList();
-	}
-
 	private List<String> _getObjectEntryTitleWildcardValues(
 		List<Query> queries) {
 
@@ -429,9 +453,9 @@ public class ObjectEntryKeywordQueryContributorTest {
 		List<Query> objectFieldQueries = new ArrayList<>();
 
 		for (Query query : queries) {
-			List<String> objectDefinitionIds = _getObjectDefinitionIds(query);
+			List<String> entryClassNames = _getEntryClassNames(query);
 
-			if (objectDefinitionIds.isEmpty()) {
+			if (entryClassNames.isEmpty()) {
 				continue;
 			}
 
@@ -797,21 +821,17 @@ public class ObjectEntryKeywordQueryContributorTest {
 				continue;
 			}
 
-			fieldNamesMap.put(_getObjectDefinitionIds(query), fieldNames);
+			fieldNamesMap.put(_getEntryClassNames(query), fieldNames);
 		}
 
 		Assert.assertEquals(
 			HashMapBuilder.<List<String>, List<String>>put(
-				Collections.singletonList(
-					String.valueOf(
-						alphaObjectDefinition.getObjectDefinitionId())),
+				Collections.singletonList(alphaObjectDefinition.getClassName()),
 				Collections.singletonList("status")
 			).put(
 				Arrays.asList(
-					String.valueOf(
-						betaObjectDefinition.getObjectDefinitionId()),
-					String.valueOf(
-						gammaObjectDefinition.getObjectDefinitionId())),
+					betaObjectDefinition.getClassName(),
+					gammaObjectDefinition.getClassName()),
 				Collections.singletonList("code")
 			).build(),
 			fieldNamesMap);
@@ -899,7 +919,7 @@ public class ObjectEntryKeywordQueryContributorTest {
 
 		_mockObjectFields(betaObjectDefinition.getObjectFieldBag());
 
-		List<String> objectDefinitionIds = null;
+		List<String> entryClassNames = null;
 
 		for (Query query :
 				_contribute(
@@ -914,14 +934,14 @@ public class ObjectEntryKeywordQueryContributorTest {
 				continue;
 			}
 
-			objectDefinitionIds = _getObjectDefinitionIds(query);
+			entryClassNames = _getEntryClassNames(query);
 		}
 
 		Assert.assertEquals(
 			Arrays.asList(
-				String.valueOf(alphaObjectDefinition.getObjectDefinitionId()),
-				String.valueOf(betaObjectDefinition.getObjectDefinitionId())),
-			objectDefinitionIds);
+				alphaObjectDefinition.getClassName(),
+				betaObjectDefinition.getClassName()),
+			entryClassNames);
 
 		KeywordQueryContributorHelper keywordQueryContributorHelper =
 			_mockKeywordQueryContributorHelper();
