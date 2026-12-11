@@ -358,23 +358,29 @@ public class ObjectEntryKeywordQueryContributor
 	}
 
 	private void _addObjectDefinitionsQuery(
-		BooleanQuery booleanQuery, List<String> objectDefinitionIds,
+		BooleanQuery booleanQuery, List<String> entryClassNames,
 		BooleanQuery objectDefinitionsBooleanQuery) {
 
 		if (!objectDefinitionsBooleanQuery.hasClauses()) {
 			return;
 		}
 
-		BooleanQuery objectDefinitionIdsBooleanQuery = new BooleanQuery();
+		BooleanQuery sharedBooleanQuery = new BooleanQuery();
 
-		objectDefinitionIdsBooleanQuery.add(
-			_createTermsQuery("objectDefinitionId", objectDefinitionIds),
-			BooleanClauseOccur.MUST);
-		objectDefinitionIdsBooleanQuery.add(
+		BooleanQuery entryClassNamesBooleanQuery = new BooleanQuery();
+
+		for (String entryClassName : entryClassNames) {
+			entryClassNamesBooleanQuery.add(
+				new TermQuery(Field.ENTRY_CLASS_NAME, entryClassName),
+				BooleanClauseOccur.SHOULD);
+		}
+
+		sharedBooleanQuery.add(
+			entryClassNamesBooleanQuery, BooleanClauseOccur.MUST);
+		sharedBooleanQuery.add(
 			objectDefinitionsBooleanQuery, BooleanClauseOccur.MUST);
 
-		booleanQuery.add(
-			objectDefinitionIdsBooleanQuery, BooleanClauseOccur.SHOULD);
+		booleanQuery.add(sharedBooleanQuery, BooleanClauseOccur.SHOULD);
 	}
 
 	private void _addObjectEntryTitleTerms(
@@ -705,15 +711,12 @@ public class ObjectEntryKeywordQueryContributor
 
 		_addObjectEntryTitleTerms(booleanQuery, null, keywords, searchContext);
 
-		List<String> objectDefinitionIds = new ArrayList<>();
-		Map<Locale, List<String>> objectEntryTitleObjectDefinitionIdsMap =
+		List<String> entryClassNames = new ArrayList<>();
+		Map<Locale, List<String>> objectEntryTitleEntryClassNamesMap =
 			new LinkedHashMap<>();
 
 		for (ObjectDefinition objectDefinition : objectDefinitions) {
-			String objectDefinitionId = String.valueOf(
-				objectDefinition.getObjectDefinitionId());
-
-			objectDefinitionIds.add(objectDefinitionId);
+			entryClassNames.add(objectDefinition.getClassName());
 
 			Locale defaultLocale = _getDefaultLocale(
 				objectDefinition, searchContext);
@@ -724,11 +727,12 @@ public class ObjectEntryKeywordQueryContributor
 				continue;
 			}
 
-			List<String> objectEntryTitleObjectDefinitionIds =
-				objectEntryTitleObjectDefinitionIdsMap.computeIfAbsent(
+			List<String> objectEntryTitleEntryClassNames =
+				objectEntryTitleEntryClassNamesMap.computeIfAbsent(
 					defaultLocale, key -> new ArrayList<>());
 
-			objectEntryTitleObjectDefinitionIds.add(objectDefinitionId);
+			objectEntryTitleEntryClassNames.add(
+				objectDefinition.getClassName());
 		}
 
 		BooleanQuery objectDefinitionsBooleanQuery = new BooleanQuery();
@@ -739,10 +743,10 @@ public class ObjectEntryKeywordQueryContributor
 			StringUtil.toLowerCase(keywords));
 
 		_addObjectDefinitionsQuery(
-			booleanQuery, objectDefinitionIds, objectDefinitionsBooleanQuery);
+			booleanQuery, entryClassNames, objectDefinitionsBooleanQuery);
 
 		for (Map.Entry<Locale, List<String>> entry :
-				objectEntryTitleObjectDefinitionIdsMap.entrySet()) {
+				objectEntryTitleEntryClassNamesMap.entrySet()) {
 
 			BooleanQuery objectEntryTitleBooleanQuery = new BooleanQuery();
 
@@ -762,7 +766,7 @@ public class ObjectEntryKeywordQueryContributor
 			SearchContext searchContext, List<String> tokens)
 		throws ParseException {
 
-		Map<Long, Set<String>> objectFieldNamesMap = new HashMap<>();
+		Map<String, Set<String>> objectFieldNamesMap = new HashMap<>();
 		Map<String, ObjectFieldsGroup> objectFieldsGroups =
 			new LinkedHashMap<>();
 
@@ -793,12 +797,11 @@ public class ObjectEntryKeywordQueryContributor
 							defaultLocale, objectField));
 
 				objectFieldsGroup.addObjectFieldName(
-					objectDefinition.getObjectDefinitionId(),
-					objectField.getName());
+					objectDefinition.getClassName(), objectField.getName());
 			}
 
 			objectFieldNamesMap.put(
-				objectDefinition.getObjectDefinitionId(), objectFieldNames);
+				objectDefinition.getClassName(), objectFieldNames);
 		}
 
 		for (Map.Entry<String, ObjectFieldsGroup> entry :
@@ -834,7 +837,7 @@ public class ObjectEntryKeywordQueryContributor
 
 				_addObjectDefinitionsQuery(
 					booleanQuery,
-					objectFieldNamesPartition.getObjectDefinitionIds(),
+					objectFieldNamesPartition.getEntryClassNames(),
 					objectDefinitionsBooleanQuery);
 
 				index++;
@@ -1257,16 +1260,16 @@ public class ObjectEntryKeywordQueryContributor
 	private static class ObjectFieldNamesPartition {
 
 		public void add(
-			long objectDefinitionId, List<String> objectFieldNames,
+			String entryClassName, List<String> objectFieldNames,
 			Set<String> otherObjectFieldNames) {
 
-			_objectDefinitionIds.add(String.valueOf(objectDefinitionId));
+			_entryClassNames.add(entryClassName);
 			_objectFieldNames.addAll(objectFieldNames);
 			_otherObjectFieldNames.addAll(otherObjectFieldNames);
 		}
 
-		public List<String> getObjectDefinitionIds() {
-			return _objectDefinitionIds;
+		public List<String> getEntryClassNames() {
+			return _entryClassNames;
 		}
 
 		public List<String> getObjectFieldNames() {
@@ -1287,7 +1290,7 @@ public class ObjectEntryKeywordQueryContributor
 			return false;
 		}
 
-		private final List<String> _objectDefinitionIds = new ArrayList<>();
+		private final List<String> _entryClassNames = new ArrayList<>();
 		private final Set<String> _objectFieldNames = new LinkedHashSet<>();
 		private final Set<String> _otherObjectFieldNames = new HashSet<>();
 
@@ -1303,11 +1306,11 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		public void addObjectFieldName(
-			long objectDefinitionId, String objectFieldName) {
+			String entryClassName, String objectFieldName) {
 
 			List<String> objectFieldNames =
 				_objectFieldNamesMap.computeIfAbsent(
-					objectDefinitionId, key -> new ArrayList<>());
+					entryClassName, key -> new ArrayList<>());
 
 			objectFieldNames.add(objectFieldName);
 		}
@@ -1321,12 +1324,12 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		public List<ObjectFieldNamesPartition> getObjectFieldNamesPartitions(
-			Map<Long, Set<String>> objectFieldNamesMap) {
+			Map<String, Set<String>> objectFieldNamesMap) {
 
 			List<ObjectFieldNamesPartition> objectFieldNamesPartitions =
 				new ArrayList<>();
 
-			for (Map.Entry<Long, List<String>> entry :
+			for (Map.Entry<String, List<String>> entry :
 					_objectFieldNamesMap.entrySet()) {
 
 				Set<String> otherObjectFieldNames = new HashSet<>(
@@ -1371,7 +1374,7 @@ public class ObjectEntryKeywordQueryContributor
 
 		private final Locale _defaultLocale;
 		private final ObjectField _objectField;
-		private final Map<Long, List<String>> _objectFieldNamesMap =
+		private final Map<String, List<String>> _objectFieldNamesMap =
 			new LinkedHashMap<>();
 
 	}
