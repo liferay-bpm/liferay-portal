@@ -13,18 +13,22 @@ import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
 import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.service.permission.ModelPermissionsFactory;
 import com.liferay.portal.kernel.test.AssertUtils;
+import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.rule.Sync;
@@ -214,6 +218,34 @@ public class EntryServiceTest {
 		List<Entry> entries = getEntries(_guestPermissionChecker, 0, 5);
 
 		Assert.assertEquals(entries.toString(), 5, entries.size());
+	}
+
+	@Test
+	@TestInfo("LPD-120478")
+	public void testGetEntry() throws Exception {
+		Entry entry = _addEntry();
+
+		PermissionThreadLocal.setPermissionChecker(_guestPermissionChecker);
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _guestPermissionChecker.getUserId(),
+				" must have VIEW permission for ", Entry.class.getName(),
+				StringPool.SPACE, entry.getEntryId()),
+			() -> EntryServiceUtil.getEntry(entry.getEntryId()));
+
+		Role role = RoleLocalServiceUtil.getRole(
+			TestPropsValues.getCompanyId(), RoleConstants.GUEST);
+
+		ResourcePermissionLocalServiceUtil.setResourcePermissions(
+			entry.getCompanyId(), Entry.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(entry.getEntryId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+
+		Assert.assertEquals(
+			entry, EntryServiceUtil.getEntry(entry.getEntryId()));
 	}
 
 	@Test
