@@ -1426,14 +1426,34 @@ public class GraphQLServletExtender {
 
 		graphQLObjectTypeBuilder = new GraphQLObjectType.Builder();
 
+		GraphQLObjectType graphQLObjectType = graphQLObjectTypeBuilder.name(
+			"FileEntryLink"
+		).field(
+			_addField(Scalars.GraphQLString, "href")
+		).field(
+			_addField(Scalars.GraphQLString, "label")
+		).build();
+
+		graphQLTypes.put("FileEntryLink", graphQLObjectType);
+
+		graphQLObjectTypeBuilder = new GraphQLObjectType.Builder();
+
 		graphQLTypes.put(
 			"FileEntry",
 			graphQLObjectTypeBuilder.name(
 				"FileEntry"
 			).field(
+				_addField(Scalars.GraphQLString, "fileURL")
+			).field(
 				_addField(ExtendedScalars.GraphQLLong, "id")
 			).field(
+				_addField(graphQLObjectType, "link")
+			).field(
 				_addField(Scalars.GraphQLString, "name")
+			).field(
+				_addField(Scalars.GraphQLString, "previewURL")
+			).field(
+				_addField(Scalars.GraphQLString, "thumbnailURL")
 			).build());
 
 		GraphQLInputObjectType.Builder graphQLInputObjectTypeBuilder =

@@ -15,6 +15,7 @@ import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.rest.dto.v1_0.FileEntry;
 import com.liferay.object.rest.dto.v1_0.ObjectEntry;
 import com.liferay.object.rest.dto.v1_0.Status;
+import com.liferay.object.rest.dto.v1_0.TaxonomyCategoryBrief;
 import com.liferay.object.rest.internal.resource.v1_0.ObjectEntryRelatedObjectsResourceImpl;
 import com.liferay.object.rest.internal.resource.v1_0.ObjectEntryResourceImpl;
 import com.liferay.object.rest.manager.v1_0.DefaultObjectEntryManager;
@@ -27,7 +28,9 @@ import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
+import com.liferay.petra.function.UnsafeSupplier;
 import com.liferay.petra.function.transform.TransformUtil;
+import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.model.BaseModel;
@@ -46,6 +49,8 @@ import com.liferay.portal.vulcan.dto.converter.DTOConverterContext;
 import com.liferay.portal.vulcan.extension.EntityExtensionHandler;
 import com.liferay.portal.vulcan.extension.ExtensionProviderRegistry;
 import com.liferay.portal.vulcan.extension.util.ExtensionUtil;
+import com.liferay.portal.vulcan.fields.NestedFieldsContext;
+import com.liferay.portal.vulcan.fields.NestedFieldsContextThreadLocal;
 import com.liferay.portal.vulcan.graphql.dto.GraphQLDTOContributor;
 import com.liferay.portal.vulcan.graphql.dto.GraphQLDTOProperty;
 import com.liferay.portal.vulcan.graphql.dto.v1_0.Creator;
@@ -63,6 +68,7 @@ import java.math.BigDecimal;
 import java.sql.Blob;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -105,10 +111,25 @@ public class ObjectDefinitionGraphQLDTOContributor
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("externalReferenceCode", String.class));
 		graphQLDTOProperties.add(GraphQLDTOProperty.of("id", true, Long.class));
+
+		if (objectDefinition.isEnableCategorization()) {
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of("keywords", String[].class));
+		}
+
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("status", true, String.class));
 		graphQLDTOProperties.add(
 			GraphQLDTOProperty.of("statusCode", Integer.class));
+
+		if (objectDefinition.isEnableCategorization()) {
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of(
+					"taxonomyCategoryBriefs", true,
+					TaxonomyCategoryBrief[].class));
+			graphQLDTOProperties.add(
+				GraphQLDTOProperty.of("taxonomyCategoryIds", Long[].class));
+		}
 
 		List<GraphQLDTOProperty> relationshipGraphQLDTOProperties =
 			new ArrayList<>();
@@ -220,7 +241,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 			Map<String, Object> dto, DTOConverterContext dtoConverterContext)
 		throws Exception {
 
-		return _toMap(
+		return _toDTO(
 			_objectEntryManager.addObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(),
 				_toObjectEntry(dto),
@@ -258,7 +279,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 		DefaultObjectEntryManager defaultObjectEntryManager =
 			DefaultObjectEntryManagerProvider.provide(_objectEntryManager);
 
-		return _toMap(
+		return _toDTO(
 			defaultObjectEntryManager.getObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(), id));
 	}
@@ -279,7 +300,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 
 		return Page.of(
 			page.getActions(), page.getFacets(),
-			TransformUtil.transform(page.getItems(), this::_toMap), pagination,
+			TransformUtil.transform(page.getItems(), this::_toDTO), pagination,
 			page.getTotalCount());
 	}
 
@@ -425,7 +446,7 @@ public class ObjectDefinitionGraphQLDTOContributor
 		DefaultObjectEntryManager defaultObjectEntryManager =
 			DefaultObjectEntryManagerProvider.provide(_objectEntryManager);
 
-		return _toMap(
+		return _toDTO(
 			defaultObjectEntryManager.updateObjectEntry(
 				dtoConverterContext, _cloneObjectDefinition(), id,
 				_toObjectEntry(dto)));
@@ -485,6 +506,40 @@ public class ObjectDefinitionGraphQLDTOContributor
 		return null;
 	}
 
+	private String _getURL(
+			String nestedField,
+			UnsafeSupplier<String, Exception> unsafeSupplier)
+		throws Exception {
+
+		try (SafeCloseable safeCloseable =
+				NestedFieldsContextThreadLocal.
+					setNestedFieldsContextWithSafeCloseable(
+						new NestedFieldsContext(
+							1, Collections.singletonList(nestedField)))) {
+
+			return unsafeSupplier.get();
+		}
+	}
+
+	private Map<String, Object> _toDTO(ObjectEntry objectEntry) {
+		Map<String, Object> properties = _toMap(objectEntry);
+
+		if (properties == null) {
+			return null;
+		}
+
+		properties.replaceAll(
+			(key, value) -> {
+				if (value instanceof FileEntry fileEntry) {
+					return _toFileEntry(fileEntry, key);
+				}
+
+				return value;
+			});
+
+		return properties;
+	}
+
 	private ExtendedEntity _toExtendedEntity(
 			DTOConverterContext dtoConverterContext,
 			ObjectDefinition objectDefinition, long relatedObjectEntryId,
@@ -521,6 +576,27 @@ public class ObjectDefinitionGraphQLDTOContributor
 			systemObjectEntry, nestedFieldsRelatedProperties, null);
 	}
 
+	private FileEntry _toFileEntry(
+		FileEntry fileEntry, String objectFieldName) {
+
+		return new FileEntry() {
+			{
+				setFileURL(fileEntry::getFileURL);
+				setId(fileEntry::getId);
+				setLink(fileEntry::getLink);
+				setName(fileEntry::getName);
+				setPreviewURL(
+					() -> _getURL(
+						objectFieldName + ".previewURL",
+						fileEntry::getPreviewURL));
+				setThumbnailURL(
+					() -> _getURL(
+						objectFieldName + ".thumbnailURL",
+						fileEntry::getThumbnailURL));
+			}
+		};
+	}
+
 	private Map<String, Object> _toMap(ObjectEntry objectEntry) {
 		return _toMap(objectEntry, getIdName());
 	}
@@ -543,10 +619,23 @@ public class ObjectDefinitionGraphQLDTOContributor
 			"externalReferenceCode", objectEntry.getExternalReferenceCode());
 		properties.put("id", objectEntry.getId());
 
+		String[] keywords = objectEntry.getKeywords();
+
+		if (keywords != null) {
+			properties.put("keywords", keywords);
+		}
+
 		Status status = objectEntry.getStatus();
 
 		properties.put("status", status.getLabel());
 		properties.put("statusCode", status.getCode());
+
+		TaxonomyCategoryBrief[] taxonomyCategoryBriefs =
+			objectEntry.getTaxonomyCategoryBriefs();
+
+		if (taxonomyCategoryBriefs != null) {
+			properties.put("taxonomyCategoryBriefs", taxonomyCategoryBriefs);
+		}
 
 		return properties;
 	}
@@ -559,6 +648,16 @@ public class ObjectDefinitionGraphQLDTOContributor
 		}
 
 		objectEntry.setId(() -> (Long)map.get(getIdName()));
+		objectEntry.setKeywords(
+			() -> {
+				List<String> keywords = (List<String>)map.get("keywords");
+
+				if (keywords == null) {
+					return null;
+				}
+
+				return keywords.toArray(new String[0]);
+			});
 		objectEntry.setStatus(
 			() -> {
 				if (map.get("statusCode") == null) {
@@ -575,11 +674,25 @@ public class ObjectDefinitionGraphQLDTOContributor
 					}
 				};
 			});
+		objectEntry.setTaxonomyCategoryIds(
+			() -> {
+				List<Long> taxonomyCategoryIds = (List<Long>)map.get(
+					"taxonomyCategoryIds");
+
+				if (taxonomyCategoryIds == null) {
+					return null;
+				}
+
+				return taxonomyCategoryIds.toArray(new Long[0]);
+			});
 
 		Map<String, Object> properties = objectEntry.getProperties();
 
 		for (Map.Entry<String, Object> entry : map.entrySet()) {
-			if (Objects.equals(entry.getKey(), "statusCode")) {
+			if (Objects.equals(entry.getKey(), "keywords") ||
+				Objects.equals(entry.getKey(), "statusCode") ||
+				Objects.equals(entry.getKey(), "taxonomyCategoryIds")) {
+
 				continue;
 			}
 
