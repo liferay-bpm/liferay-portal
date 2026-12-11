@@ -50,12 +50,12 @@ const items = [
 const processStepsData = {
 	items: [
 		{
-			label: 'Review',
-			name: 'review',
-		},
-		{
 			label: 'Update',
 			name: 'update',
+		},
+		{
+			label: 'Review',
+			name: 'review',
 		},
 	],
 	totalCount: 2,
@@ -126,6 +126,14 @@ describe('The performance by assignee card component should', () => {
 			expect(viewAllAssignees.parentNode.getAttribute('href')).toContain(
 				'filters.dateEnd=2019-12-09T00%3A00%3A00Z&filters.dateStart=2019-12-03T00%3A00%3A00Z&filters.timeRange%5B0%5D=7&filters.taskNames%5B0%5D=update'
 			);
+		});
+
+		it('Be rendered with "all-steps" before the sorted process steps', () => {
+			const filterItems = document.querySelectorAll('.dropdown-item');
+
+			expect(filterItems[0]).toHaveTextContent('all-steps');
+			expect(filterItems[1]).toHaveTextContent('Review');
+			expect(filterItems[2]).toHaveTextContent('Update');
 		});
 
 		it('Be rendered with process step filter', async () => {

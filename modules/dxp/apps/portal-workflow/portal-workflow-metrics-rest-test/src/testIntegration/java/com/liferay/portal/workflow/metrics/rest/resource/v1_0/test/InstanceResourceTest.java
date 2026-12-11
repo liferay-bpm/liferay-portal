@@ -260,6 +260,8 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 			new String[] {"Completed", "Pending"},
 			instances -> assertEqualsIgnoringOrder(
 				Arrays.asList(instance1, instance2, instance3), instances));
+
+		_testGetProcessInstancesPageWithSLAStatuses();
 	}
 
 	@Override
@@ -630,6 +632,35 @@ public class InstanceResourceTest extends BaseInstanceResourceTestCase {
 		_instances.add(instance);
 
 		return instance;
+	}
+
+	private void _testGetProcessInstancesPageWithSLAStatuses()
+		throws Exception {
+
+		_deleteInstances();
+
+		Instance instance = randomInstance();
+
+		instance.setCompleted(true);
+		instance.setDateCompletion(
+			new Date(System.currentTimeMillis() / Time.SECOND * Time.SECOND));
+
+		testGetProcessInstancesPage_addInstance(_process.getId(), instance);
+
+		Page<Instance> page = instanceResource.getProcessInstancesPage(
+			_process.getId(), null, null, null, null, new String[] {"OnTime"},
+			new String[] {"Completed"}, null, Pagination.of(1, 2), null);
+
+		Assert.assertEquals(0, page.getTotalCount());
+
+		page = instanceResource.getProcessInstancesPage(
+			_process.getId(), null, null, null, null,
+			new String[] {"Untracked"}, new String[] {"Completed"}, null,
+			Pagination.of(1, 2), null);
+
+		assertEqualsIgnoringOrder(
+			Collections.singletonList(instance),
+			(List<Instance>)page.getItems());
 	}
 
 	private SLAResult _toSLAResult(
