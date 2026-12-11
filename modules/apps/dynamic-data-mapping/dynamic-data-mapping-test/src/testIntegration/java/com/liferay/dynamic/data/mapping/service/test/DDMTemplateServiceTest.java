@@ -116,10 +116,17 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 	@Test
 	@TestInfo("LPD-116133")
 	public void testCopyTemplate() throws Exception {
-		_testCopyTemplateWithAddPermission();
+		_testCopyTemplate();
 		_testCopyTemplateWithoutAddPermission();
-		_testCopyTemplatesWithAddPermission();
+		_testCopyTemplateWithoutViewPermission();
+	}
+
+	@Test
+	@TestInfo("LPD-116133")
+	public void testCopyTemplates() throws Exception {
+		_testCopyTemplates();
 		_testCopyTemplatesWithoutAddPermission();
+		_testCopyTemplatesWithoutViewPermission();
 	}
 
 	@Test
@@ -779,44 +786,14 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 			new String[] {ActionKeys.VIEW});
 	}
 
-	private void _testCopyTemplateWithAddPermission() throws Exception {
+	private void _testCopyTemplate() throws Exception {
 		DDMTemplate template = addDisplayTemplate(
 			0, StringUtil.randomString(), WorkflowConstants.STATUS_APPROVED);
 
+		_setViewPermission(template);
+
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				_addUserWithAddTemplatePermission(template.getGroupId()))) {
-
-			try {
-				_ddmTemplateService.copyTemplate(
-					template.getTemplateId(),
-					ServiceContextTestUtil.getServiceContext(
-						_group.getGroupId()));
-
-				Assert.fail();
-			}
-			catch (PrincipalException.MustHavePermission principalException) {
-				Assert.assertArrayEquals(
-					new String[] {ActionKeys.VIEW},
-					principalException.actionId);
-			}
-
-			try {
-				_ddmTemplateService.copyTemplate(
-					template.getTemplateId(),
-					getDefaultLocaleMap(StringUtil.randomString()),
-					getDefaultLocaleMap(StringUtil.randomString()),
-					ServiceContextTestUtil.getServiceContext(
-						_group.getGroupId()));
-
-				Assert.fail();
-			}
-			catch (PrincipalException.MustHavePermission principalException) {
-				Assert.assertArrayEquals(
-					new String[] {ActionKeys.VIEW},
-					principalException.actionId);
-			}
-
-			_setViewPermission(template);
 
 			DDMTemplate copiedTemplate = _ddmTemplateService.copyTemplate(
 				template.getTemplateId(),
@@ -878,22 +855,16 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 		}
 	}
 
-	private void _testCopyTemplatesWithAddPermission() throws Exception {
-		DDMStructure structure = addStructure(
-			_recordSetClassNameId, StringUtil.randomString());
-
+	private void _testCopyTemplateWithoutViewPermission() throws Exception {
 		DDMTemplate template = addDisplayTemplate(
-			structure.getStructureId(), StringUtil.randomString(),
-			WorkflowConstants.STATUS_APPROVED);
+			0, StringUtil.randomString(), WorkflowConstants.STATUS_APPROVED);
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
-				_addUserWithAddTemplatePermission(structure.getGroupId()))) {
+				_addUserWithAddTemplatePermission(template.getGroupId()))) {
 
 			try {
-				_ddmTemplateService.copyTemplates(
-					_structureClassNameId, structure.getStructureId(),
-					_recordSetClassNameId, RandomTestUtil.randomLong(),
-					DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY,
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
 					ServiceContextTestUtil.getServiceContext(
 						_group.getGroupId()));
 
@@ -905,7 +876,35 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 					principalException.actionId);
 			}
 
-			_setViewPermission(template);
+			try {
+				_ddmTemplateService.copyTemplate(
+					template.getTemplateId(),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					getDefaultLocaleMap(StringUtil.randomString()),
+					ServiceContextTestUtil.getServiceContext(
+						_group.getGroupId()));
+
+				Assert.fail();
+			}
+			catch (PrincipalException.MustHavePermission principalException) {
+				Assert.assertArrayEquals(
+					new String[] {ActionKeys.VIEW},
+					principalException.actionId);
+			}
+		}
+	}
+
+	private void _testCopyTemplates() throws Exception {
+		DDMStructure structure = addStructure(
+			_recordSetClassNameId, StringUtil.randomString());
+
+		_setViewPermission(
+			addDisplayTemplate(
+				structure.getStructureId(), StringUtil.randomString(),
+				WorkflowConstants.STATUS_APPROVED));
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_addUserWithAddTemplatePermission(structure.getGroupId()))) {
 
 			List<DDMTemplate> templates = _ddmTemplateService.copyTemplates(
 				_structureClassNameId, structure.getStructureId(),
@@ -944,6 +943,31 @@ public class DDMTemplateServiceTest extends BaseDDMServiceTestCase {
 					new String[] {DDMActionKeys.ADD_TEMPLATE},
 					principalException.actionId);
 			}
+		}
+	}
+
+	private void _testCopyTemplatesWithoutViewPermission() throws Exception {
+		DDMStructure structure = addStructure(
+			_recordSetClassNameId, StringUtil.randomString());
+
+		addDisplayTemplate(
+			structure.getStructureId(), StringUtil.randomString(),
+			WorkflowConstants.STATUS_APPROVED);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_addUserWithAddTemplatePermission(structure.getGroupId()))) {
+
+			_ddmTemplateService.copyTemplates(
+				_structureClassNameId, structure.getStructureId(),
+				_recordSetClassNameId, RandomTestUtil.randomLong(),
+				DDMTemplateConstants.TEMPLATE_TYPE_DISPLAY,
+				ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+
+			Assert.fail();
+		}
+		catch (PrincipalException.MustHavePermission principalException) {
+			Assert.assertArrayEquals(
+				new String[] {ActionKeys.VIEW}, principalException.actionId);
 		}
 	}
 
