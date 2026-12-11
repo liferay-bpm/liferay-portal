@@ -8,10 +8,15 @@ package com.liferay.object.internal.search.spi.model.query.contributor;
 import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectField;
+import com.liferay.object.model.ObjectView;
+import com.liferay.object.model.ObjectViewColumn;
 import com.liferay.object.model.bag.ObjectFieldBag;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectViewLocalService;
+import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.kernel.language.LanguageUtil;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.search.BooleanClause;
 import com.liferay.portal.kernel.search.BooleanClauseOccur;
 import com.liferay.portal.kernel.search.BooleanQuery;
@@ -23,27 +28,44 @@ import com.liferay.portal.kernel.search.QueryTerm;
 import com.liferay.portal.kernel.search.SearchContext;
 import com.liferay.portal.kernel.search.TermQuery;
 import com.liferay.portal.kernel.search.TermsQuery;
+import com.liferay.portal.kernel.search.WildcardQuery;
+import com.liferay.portal.kernel.search.query.FieldQueryFactory;
+import com.liferay.portal.kernel.search.query.FieldQueryFactoryUtil;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.LocalizationUtil;
+import com.liferay.portal.kernel.util.SetUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.language.LanguageImpl;
+import com.liferay.portal.search.asset.SearchableAssetClassNamesProvider;
+import com.liferay.portal.search.constants.SearchContextAttributes;
+import com.liferay.portal.search.legacy.searcher.SearchRequestBuilderFactory;
 import com.liferay.portal.search.localization.SearchLocalizationHelper;
+import com.liferay.portal.search.searcher.SearchRequest;
+import com.liferay.portal.search.searcher.SearchRequestBuilder;
+import com.liferay.portal.search.spi.model.query.contributor.KeywordQueryContributor;
 import com.liferay.portal.search.spi.model.query.contributor.helper.KeywordQueryContributorHelper;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 import com.liferay.portal.util.LocalizationImpl;
 
+import java.io.Serializable;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.ClassRule;
@@ -66,6 +88,9 @@ public class ObjectEntryKeywordQueryContributorTest {
 
 	@Before
 	public void setUp() {
+		_fieldQueryFactorySnapshot = ReflectionTestUtil.getFieldValue(
+			FieldQueryFactoryUtil.class, "_fieldQueryFactorySnapshot");
+
 		LanguageUtil languageUtil = new LanguageUtil();
 
 		languageUtil.setLanguage(new LanguageImpl());
@@ -73,22 +98,66 @@ public class ObjectEntryKeywordQueryContributorTest {
 		LocalizationUtil localizationUtil = new LocalizationUtil();
 
 		localizationUtil.setLocalization(new LocalizationImpl());
+
+		FieldQueryFactory fieldQueryFactory = Mockito.mock(
+			FieldQueryFactory.class);
+
+		Mockito.when(
+			fieldQueryFactory.createQuery(
+				Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean(),
+				Mockito.anyBoolean())
+		).thenAnswer(
+			invocationOnMock -> new MatchQuery(
+				invocationOnMock.getArgument(0, String.class),
+				invocationOnMock.getArgument(1, String.class))
+		);
+
+		ReflectionTestUtil.setFieldValue(
+			FieldQueryFactoryUtil.class, "_fieldQueryFactorySnapshot",
+			new Snapshot<FieldQueryFactory>(
+				FieldQueryFactoryUtil.class, FieldQueryFactory.class) {
+
+				@Override
+				public FieldQueryFactory get() {
+					return fieldQueryFactory;
+				}
+
+			});
+	}
+
+	@After
+	public void tearDown() {
+		ReflectionTestUtil.setFieldValue(
+			FieldQueryFactoryUtil.class, "_fieldQueryFactorySnapshot",
+			_fieldQueryFactorySnapshot);
 	}
 
 	@Test
 	@TestInfo("LPD-118338")
 	public void testContribute() throws Exception {
 		_testContributeWithAssigneeObjectField();
+		_testContributeWithCollidingObjectFieldNames();
 		_testContributeWithEntryClassPKKeywords();
+		_testContributeWithExtension();
+		_testContributeWithLocalizedObjectEntryTitle();
+		_testContributeWithLuceneSyntax();
+		_testContributeWithMultipleObjectDefinitions();
 		_testContributeWithMultipleTextObjectFields();
 		_testContributeWithNestedIndexedObjectField();
 		_testContributeWithNonlocalizedField();
+		_testContributeWithNonobjectModels();
+		_testContributeWithObjectEntryTitle();
+		_testContributeWithQuotedKeywords();
+		_testContributeWithSearchByObjectView();
+		_testContributeWithoutSearchRequest();
 	}
 
 	private SearchContext _buildSearchContext(Locale locale) {
 		SearchContext searchContext = new SearchContext();
 
 		searchContext.setAndSearch(false);
+		searchContext.setAttribute(
+			"search.request", Mockito.mock(Serializable.class));
 		searchContext.setAttribute("searchByObjectView", Boolean.FALSE);
 		searchContext.setLocale(locale);
 
@@ -115,6 +184,24 @@ public class ObjectEntryKeywordQueryContributorTest {
 		}
 	}
 
+	private List<Query> _contribute(
+			KeywordQueryContributorHelper keywordQueryContributorHelper,
+			String keywords, ObjectDefinition... objectDefinitions)
+		throws Exception {
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createSharedObjectEntryKeywordQueryContributor(objectDefinitions);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			keywords, _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		return argumentCaptor.getAllValues();
+	}
+
 	private int _countNestedQueries(List<Query> queries) {
 		int count = 0;
 
@@ -133,24 +220,83 @@ public class ObjectEntryKeywordQueryContributorTest {
 		_createObjectEntryKeywordQueryContributor(
 			ObjectDefinition objectDefinition) {
 
-		SearchLocalizationHelper searchLocalizationHelper = Mockito.mock(
-			SearchLocalizationHelper.class);
-
-		Mockito.when(
-			searchLocalizationHelper.getLocalizedFieldNames(
-				Mockito.any(String[].class), Mockito.any())
-		).thenReturn(
-			new String[] {
-				Field.getLocalizedName(
-					LocaleUtil.SPAIN, "nestedFieldArray.value"),
-				Field.getLocalizedName(LocaleUtil.US, "nestedFieldArray.value")
-			}
-		);
-
 		return new ObjectEntryKeywordQueryContributor(
 			objectDefinition, Mockito.mock(ObjectFieldLocalService.class),
 			Mockito.mock(ObjectViewLocalService.class),
-			searchLocalizationHelper);
+			_mockSearchLocalizationHelper());
+	}
+
+	private ObjectEntryKeywordQueryContributor
+		_createSharedObjectEntryKeywordQueryContributor(
+			List<String> modelIndexerClassNames,
+			ObjectDefinition... objectDefinitions) {
+
+		List<String> classNames = new ArrayList<>();
+		ServiceTrackerMap<String, KeywordQueryContributor> serviceTrackerMap =
+			Mockito.mock(ServiceTrackerMap.class);
+
+		for (ObjectDefinition objectDefinition : objectDefinitions) {
+			String className = objectDefinition.getClassName();
+
+			classNames.add(className);
+
+			ObjectEntryKeywordQueryContributor
+				objectEntryKeywordQueryContributor =
+					_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+			Mockito.when(
+				serviceTrackerMap.getService(className)
+			).thenReturn(
+				objectEntryKeywordQueryContributor
+			);
+		}
+
+		SearchRequestBuilderFactory searchRequestBuilderFactory = Mockito.mock(
+			SearchRequestBuilderFactory.class);
+		SearchRequestBuilder searchRequestBuilder = Mockito.mock(
+			SearchRequestBuilder.class);
+
+		SearchRequest searchRequest = Mockito.mock(SearchRequest.class);
+
+		Mockito.when(
+			searchRequest.getModelIndexerClassNames()
+		).thenReturn(
+			modelIndexerClassNames
+		);
+
+		Mockito.when(
+			searchRequestBuilder.build()
+		).thenReturn(
+			searchRequest
+		);
+
+		Mockito.when(
+			searchRequestBuilderFactory.builder(
+				Mockito.any(SearchContext.class))
+		).thenReturn(
+			searchRequestBuilder
+		);
+
+		SearchableAssetClassNamesProvider searchableAssetClassNamesProvider =
+			Mockito.mock(SearchableAssetClassNamesProvider.class);
+
+		Mockito.when(
+			searchableAssetClassNamesProvider.getClassNames(Mockito.anyLong())
+		).thenReturn(
+			classNames.toArray(new String[0])
+		);
+
+		return new ObjectEntryKeywordQueryContributor(
+			searchableAssetClassNamesProvider, _mockSearchLocalizationHelper(),
+			searchRequestBuilderFactory, serviceTrackerMap);
+	}
+
+	private ObjectEntryKeywordQueryContributor
+		_createSharedObjectEntryKeywordQueryContributor(
+			ObjectDefinition... objectDefinitions) {
+
+		return _createSharedObjectEntryKeywordQueryContributor(
+			Collections.emptyList(), objectDefinitions);
 	}
 
 	private List<Query> _getAssigneeBooleanQueryClauses(List<Query> queries) {
@@ -194,7 +340,118 @@ public class ObjectEntryKeywordQueryContributorTest {
 		return ListUtil.filter(
 			queries,
 			query -> ListUtil.isNotEmpty(
-				_getValues(query, Field.ENTRY_CLASS_PK)));
+				_getValues(Field.ENTRY_CLASS_PK, query)));
+	}
+
+	private List<String> _getInnerHitsNames(List<Query> queries) {
+		return TransformUtil.transform(
+			queries,
+			query -> {
+				if (!(query instanceof NestedQuery)) {
+					return null;
+				}
+
+				NestedQuery nestedQuery = (NestedQuery)query;
+
+				if (!nestedQuery.isInnerHitsEnabled()) {
+					return null;
+				}
+
+				return nestedQuery.getInnerHitsName();
+			});
+	}
+
+	private List<String> _getNestedValues(String fieldName, Query query) {
+		if (query instanceof BooleanQuery) {
+			BooleanQuery booleanQuery = (BooleanQuery)query;
+
+			List<String> values = new ArrayList<>();
+
+			for (BooleanClause<Query> booleanClause : booleanQuery.clauses()) {
+				values.addAll(
+					_getNestedValues(fieldName, booleanClause.getClause()));
+			}
+
+			return values;
+		}
+
+		if (query instanceof NestedQuery) {
+			NestedQuery nestedQuery = (NestedQuery)query;
+
+			return _getNestedValues(fieldName, nestedQuery.getQuery());
+		}
+
+		return _getValues(fieldName, query);
+	}
+
+	private List<String> _getObjectDefinitionIds(Query query) {
+		if (!(query instanceof BooleanQuery)) {
+			return Collections.emptyList();
+		}
+
+		BooleanQuery booleanQuery = (BooleanQuery)query;
+
+		for (BooleanClause<Query> booleanClause : booleanQuery.clauses()) {
+			List<String> objectDefinitionIds = _getValues(
+				"objectDefinitionId", booleanClause.getClause());
+
+			if (!objectDefinitionIds.isEmpty()) {
+				return objectDefinitionIds;
+			}
+		}
+
+		return Collections.emptyList();
+	}
+
+	private List<String> _getObjectEntryTitleWildcardValues(
+		List<Query> queries) {
+
+		return TransformUtil.transform(
+			queries,
+			query -> {
+				if (!(query instanceof WildcardQuery)) {
+					return null;
+				}
+
+				WildcardQuery wildcardQuery = (WildcardQuery)query;
+
+				QueryTerm queryTerm = wildcardQuery.getQueryTerm();
+
+				if (!Objects.equals(queryTerm.getField(), "objectEntryTitle")) {
+					return null;
+				}
+
+				return queryTerm.getValue();
+			});
+	}
+
+	private List<Query> _getObjectFieldQueries(List<Query> queries) {
+		List<Query> objectFieldQueries = new ArrayList<>();
+
+		for (Query query : queries) {
+			List<String> objectDefinitionIds = _getObjectDefinitionIds(query);
+
+			if (objectDefinitionIds.isEmpty()) {
+				continue;
+			}
+
+			BooleanQuery booleanQuery = (BooleanQuery)query;
+
+			List<BooleanClause<Query>> booleanClauses = booleanQuery.clauses();
+
+			BooleanClause<Query> booleanClause = booleanClauses.get(1);
+
+			BooleanQuery objectFieldsBooleanQuery =
+				(BooleanQuery)booleanClause.getClause();
+
+			for (BooleanClause<Query> objectFieldBooleanClause :
+					objectFieldsBooleanQuery.clauses()) {
+
+				objectFieldQueries.add(objectFieldBooleanClause.getClause());
+			}
+		}
+
+		return objectFieldQueries;
 	}
 
 	private TermsQuery _getTermsQuery(List<Query> queries) {
@@ -236,7 +493,7 @@ public class ObjectEntryKeywordQueryContributorTest {
 		return null;
 	}
 
-	private List<String> _getValues(Query query, String fieldName) {
+	private List<String> _getValues(String fieldName, Query query) {
 		if (query instanceof TermQuery) {
 			TermQuery termQuery = (TermQuery)query;
 
@@ -296,12 +553,24 @@ public class ObjectEntryKeywordQueryContributorTest {
 		ObjectDefinition objectDefinition = Mockito.mock(
 			ObjectDefinition.class);
 
+		Mockito.when(
+			objectDefinition.getClassName()
+		).thenReturn(
+			RandomTestUtil.randomString()
+		);
+
 		ObjectFieldBag objectFieldBag = Mockito.mock(ObjectFieldBag.class);
 
 		Mockito.when(
 			objectDefinition.getObjectFieldBag()
 		).thenReturn(
 			objectFieldBag
+		);
+
+		Mockito.when(
+			objectDefinition.getObjectDefinitionId()
+		).thenReturn(
+			RandomTestUtil.randomLong()
 		);
 
 		return objectDefinition;
@@ -369,6 +638,24 @@ public class ObjectEntryKeywordQueryContributorTest {
 		);
 	}
 
+	private SearchLocalizationHelper _mockSearchLocalizationHelper() {
+		SearchLocalizationHelper searchLocalizationHelper = Mockito.mock(
+			SearchLocalizationHelper.class);
+
+		Mockito.when(
+			searchLocalizationHelper.getLocalizedFieldNames(
+				Mockito.any(String[].class), Mockito.any())
+		).thenReturn(
+			new String[] {
+				Field.getLocalizedName(
+					LocaleUtil.SPAIN, "nestedFieldArray.value"),
+				Field.getLocalizedName(LocaleUtil.US, "nestedFieldArray.value")
+			}
+		);
+
+		return searchLocalizationHelper;
+	}
+
 	private void _testContributeWithAssigneeObjectField() throws Exception {
 		ObjectDefinition objectDefinition = _mockObjectDefinition();
 
@@ -384,20 +671,11 @@ public class ObjectEntryKeywordQueryContributorTest {
 			Arrays.asList(assigneeObjectField)
 		);
 
-		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
-			Query.class);
-
-		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
-
 		String token = RandomTestUtil.randomString();
 
-		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
-			_createObjectEntryKeywordQueryContributor(objectDefinition);
-
-		objectEntryKeywordQueryContributor.contribute(
-			token, booleanQuery, _mockKeywordQueryContributorHelper());
-
-		List<Query> queries = argumentCaptor.getAllValues();
+		List<Query> queries = _getObjectFieldQueries(
+			_contribute(
+				_mockKeywordQueryContributorHelper(), token, objectDefinition));
 
 		Assert.assertEquals(1, _countNestedQueries(queries));
 
@@ -431,6 +709,122 @@ public class ObjectEntryKeywordQueryContributorTest {
 		Assert.assertEquals(token, matchQuery.getValue());
 	}
 
+	private void _testContributeWithCollidingObjectFieldNames()
+		throws Exception {
+
+		ObjectDefinition alphaObjectDefinition = _mockObjectDefinition();
+
+		ObjectFieldBag alphaObjectFieldBag =
+			alphaObjectDefinition.getObjectFieldBag();
+
+		ObjectField alphaStatusObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, "status");
+
+		Mockito.when(
+			alphaStatusObjectField.isIndexedAsKeyword()
+		).thenReturn(
+			true
+		);
+
+		Mockito.when(
+			alphaObjectFieldBag.getNestedIndexedObjectFields()
+		).thenReturn(
+			Arrays.asList(alphaStatusObjectField)
+		);
+
+		ObjectDefinition betaObjectDefinition = _mockObjectDefinition();
+
+		ObjectFieldBag betaObjectFieldBag =
+			betaObjectDefinition.getObjectFieldBag();
+
+		ObjectField betaCodeObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, "code");
+
+		Mockito.when(
+			betaCodeObjectField.isIndexedAsKeyword()
+		).thenReturn(
+			true
+		);
+
+		ObjectField betaStatusObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_BOOLEAN,
+			ObjectFieldConstants.DB_TYPE_BOOLEAN, "status");
+
+		Mockito.when(
+			betaObjectFieldBag.getNestedIndexedObjectFields()
+		).thenReturn(
+			Arrays.asList(betaCodeObjectField, betaStatusObjectField)
+		);
+
+		ObjectDefinition gammaObjectDefinition = _mockObjectDefinition();
+
+		ObjectFieldBag gammaObjectFieldBag =
+			gammaObjectDefinition.getObjectFieldBag();
+
+		ObjectField gammaCodeObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, "code");
+
+		Mockito.when(
+			gammaCodeObjectField.isIndexedAsKeyword()
+		).thenReturn(
+			true
+		);
+
+		ObjectField gammaStatusObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_BOOLEAN,
+			ObjectFieldConstants.DB_TYPE_BOOLEAN, "status");
+
+		Mockito.when(
+			gammaObjectFieldBag.getNestedIndexedObjectFields()
+		).thenReturn(
+			Arrays.asList(gammaCodeObjectField, gammaStatusObjectField)
+		);
+
+		List<Query> queries = _contribute(
+			_mockKeywordQueryContributorHelper(), RandomTestUtil.randomString(),
+			alphaObjectDefinition, betaObjectDefinition, gammaObjectDefinition);
+
+		Map<List<String>, List<String>> fieldNamesMap = new HashMap<>();
+
+		for (Query query : queries) {
+			List<String> fieldNames = _getNestedValues(
+				"nestedFieldArray.fieldName", query);
+
+			if (fieldNames.isEmpty()) {
+				continue;
+			}
+
+			fieldNamesMap.put(_getObjectDefinitionIds(query), fieldNames);
+		}
+
+		Assert.assertEquals(
+			HashMapBuilder.<List<String>, List<String>>put(
+				Collections.singletonList(
+					String.valueOf(
+						alphaObjectDefinition.getObjectDefinitionId())),
+				Collections.singletonList("status")
+			).put(
+				Arrays.asList(
+					String.valueOf(
+						betaObjectDefinition.getObjectDefinitionId()),
+					String.valueOf(
+						gammaObjectDefinition.getObjectDefinitionId())),
+				Collections.singletonList("code")
+			).build(),
+			fieldNamesMap);
+
+		List<String> innerHitsNames = _getInnerHitsNames(
+			_getObjectFieldQueries(queries));
+
+		Set<String> uniqueInnerHitsNames = SetUtil.fromList(innerHitsNames);
+
+		Assert.assertEquals(
+			innerHitsNames.toString(), 2, uniqueInnerHitsNames.size());
+	}
+
 	private void _testContributeWithEntryClassPKKeywords() throws Exception {
 		ObjectDefinition objectDefinition = _mockObjectDefinition();
 
@@ -449,13 +843,13 @@ public class ObjectEntryKeywordQueryContributorTest {
 		List<Query> entryClassPKQueries = _getEntryClassPKQueries(
 			argumentCaptor.getAllValues());
 
-		Assert.assertEquals(
-			entryClassPKQueries.toString(), 1, entryClassPKQueries.size());
-
 		TermsQuery termsQuery = (TermsQuery)entryClassPKQueries.get(0);
 
 		Assert.assertEquals(
 			Arrays.asList("123", "456"), termsQuery.getValues());
+
+		Assert.assertEquals(
+			entryClassPKQueries.toString(), 1, entryClassPKQueries.size());
 
 		argumentCaptor = ArgumentCaptor.forClass(Query.class);
 
@@ -468,6 +862,312 @@ public class ObjectEntryKeywordQueryContributorTest {
 
 		Assert.assertEquals(
 			entryClassPKQueries.toString(), 0, entryClassPKQueries.size());
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		entryClassPKQueries = _getEntryClassPKQueries(
+			_getObjectFieldQueries(
+				_contribute(
+					keywordQueryContributorHelper, "alpha 123 beta 456",
+					objectDefinition)));
+
+		termsQuery = (TermsQuery)entryClassPKQueries.get(0);
+
+		Assert.assertEquals(
+			Arrays.asList("123", "456"), termsQuery.getValues());
+
+		Assert.assertEquals(
+			entryClassPKQueries.toString(), 1, entryClassPKQueries.size());
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha 123 beta 456", _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Collections.emptyList(), argumentCaptor.getAllValues());
+	}
+
+	private void _testContributeWithExtension() throws Exception {
+		ObjectDefinition alphaObjectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(alphaObjectDefinition.getObjectFieldBag());
+
+		ObjectDefinition betaObjectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(betaObjectDefinition.getObjectFieldBag());
+
+		List<String> objectDefinitionIds = null;
+
+		for (Query query :
+				_contribute(
+					_mockKeywordQueryContributorHelper(), "PDF",
+					alphaObjectDefinition, betaObjectDefinition)) {
+
+			Set<String> matchQueryFields = new HashSet<>();
+
+			_collectMatchQueryFields(matchQueryFields, query);
+
+			if (!matchQueryFields.contains("extension")) {
+				continue;
+			}
+
+			objectDefinitionIds = _getObjectDefinitionIds(query);
+		}
+
+		Assert.assertEquals(
+			Arrays.asList(
+				String.valueOf(alphaObjectDefinition.getObjectDefinitionId()),
+				String.valueOf(betaObjectDefinition.getObjectDefinitionId())),
+			objectDefinitionIds);
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		_contribute(
+			keywordQueryContributorHelper, "PDF", alphaObjectDefinition);
+
+		BooleanQuery booleanQuery = Mockito.mock(BooleanQuery.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(alphaObjectDefinition);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"PDF", booleanQuery, keywordQueryContributorHelper);
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.eq("extension"), Mockito.anyString(), Mockito.anyBoolean()
+		);
+
+		booleanQuery = Mockito.mock(BooleanQuery.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"PDF", booleanQuery, _mockKeywordQueryContributorHelper());
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"extension", "pdf", false
+		);
+
+		keywordQueryContributorHelper = _mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAndSearch(true);
+
+		booleanQuery = Mockito.mock(BooleanQuery.class);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"PDF", booleanQuery, keywordQueryContributorHelper);
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"extension", "pdf", false
+		);
+	}
+
+	private void _testContributeWithLocalizedObjectEntryTitle()
+		throws Exception {
+
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		Mockito.when(
+			objectDefinition.getDefaultLanguageId()
+		).thenReturn(
+			"es_ES"
+		);
+
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		ObjectField titleObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, RandomTestUtil.randomString());
+
+		Mockito.when(
+			titleObjectField.isLocalized()
+		).thenReturn(
+			true
+		);
+
+		Mockito.when(
+			objectFieldBag.getObjectField(Mockito.anyLong())
+		).thenReturn(
+			titleObjectField
+		);
+
+		_mockObjectFields(objectFieldBag);
+
+		Set<String> matchQueryFields = new HashSet<>();
+
+		for (Query query :
+				_getObjectFieldQueries(
+					_contribute(
+						_mockKeywordQueryContributorHelper(), "alpha beta",
+						objectDefinition))) {
+
+			_collectMatchQueryFields(matchQueryFields, query);
+		}
+
+		Assert.assertTrue(matchQueryFields.contains("objectEntryTitle_es_ES"));
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		_contribute(
+			keywordQueryContributorHelper, "alpha beta", objectDefinition);
+
+		BooleanQuery booleanQuery = Mockito.mock(BooleanQuery.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()
+		);
+
+		keywordQueryContributorHelper = _mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAndSearch(true);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Arrays.asList("alpha*", "beta*"),
+			_getObjectEntryTitleWildcardValues(argumentCaptor.getAllValues()));
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle", "alpha beta", false
+		);
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle_en_US", "alpha beta", false
+		);
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle_es_ES", "alpha beta", false
+		);
+	}
+
+	private void _testContributeWithLuceneSyntax() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+		String keywords = RandomTestUtil.randomString();
+
+		_contribute(keywordQueryContributorHelper, keywords, objectDefinition);
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAttribute(
+			SearchContextAttributes.ATTRIBUTE_KEY_LUCENE_SYNTAX, Boolean.TRUE);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+		objectEntryKeywordQueryContributor.contribute(
+			keywords, _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			1, _countNestedQueries(argumentCaptor.getAllValues()));
+	}
+
+	private void _testContributeWithMultipleObjectDefinitions()
+		throws Exception {
+
+		ObjectDefinition[] objectDefinitions = new ObjectDefinition[20];
+
+		for (int i = 0; i < objectDefinitions.length; i++) {
+			objectDefinitions[i] = _mockObjectDefinition();
+
+			ObjectFieldBag objectFieldBag =
+				objectDefinitions[i].getObjectFieldBag();
+
+			ObjectField longObjectField = _mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_INTEGER,
+				ObjectFieldConstants.DB_TYPE_LONG,
+				RandomTestUtil.randomString());
+			ObjectField textObjectField = _mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+				ObjectFieldConstants.DB_TYPE_STRING,
+				RandomTestUtil.randomString());
+
+			Mockito.when(
+				objectFieldBag.getNestedIndexedObjectFields()
+			).thenReturn(
+				Arrays.asList(longObjectField, textObjectField)
+			);
+		}
+
+		List<Query> queries = _contribute(
+			_mockKeywordQueryContributorHelper(), "alpha 123",
+			objectDefinitions);
+
+		List<Query> objectFieldQueries = _getObjectFieldQueries(queries);
+
+		Assert.assertEquals(
+			queries.toString(), 2, _countNestedQueries(objectFieldQueries));
+
+		List<Query> singleObjectDefinitionQueries = _contribute(
+			_mockKeywordQueryContributorHelper(), "alpha 123",
+			objectDefinitions[0]);
+
+		Assert.assertEquals(
+			singleObjectDefinitionQueries.toString(), queries.size(),
+			singleObjectDefinitionQueries.size());
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		_contribute(
+			keywordQueryContributorHelper, "alpha 123", objectDefinitions);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinitions[0]);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha 123", _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			0, _countNestedQueries(argumentCaptor.getAllValues()));
 	}
 
 	private void _testContributeWithMultipleTextObjectFields()
@@ -496,19 +1196,10 @@ public class ObjectEntryKeywordQueryContributorTest {
 			Arrays.asList(alphaObjectField, betaObjectField)
 		);
 
-		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
-			Query.class);
-
-		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
-
-		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
-			_createObjectEntryKeywordQueryContributor(objectDefinition);
-
-		objectEntryKeywordQueryContributor.contribute(
-			RandomTestUtil.randomString(), booleanQuery,
-			_mockKeywordQueryContributorHelper());
-
-		List<Query> queries = argumentCaptor.getAllValues();
+		List<Query> queries = _getObjectFieldQueries(
+			_contribute(
+				_mockKeywordQueryContributorHelper(),
+				RandomTestUtil.randomString(), objectDefinition));
 
 		Assert.assertEquals(1, _countNestedQueries(queries));
 
@@ -527,19 +1218,10 @@ public class ObjectEntryKeywordQueryContributorTest {
 
 		_mockObjectFields(objectDefinition.getObjectFieldBag());
 
-		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
-			Query.class);
-
-		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
-
-		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
-			_createObjectEntryKeywordQueryContributor(objectDefinition);
-
-		objectEntryKeywordQueryContributor.contribute(
-			RandomTestUtil.randomString(), booleanQuery,
-			_mockKeywordQueryContributorHelper());
-
-		List<Query> queries = argumentCaptor.getAllValues();
+		List<Query> queries = _getObjectFieldQueries(
+			_contribute(
+				_mockKeywordQueryContributorHelper(),
+				RandomTestUtil.randomString(), objectDefinition));
 
 		Assert.assertEquals(1, _countNestedQueries(queries));
 	}
@@ -555,21 +1237,14 @@ public class ObjectEntryKeywordQueryContributorTest {
 
 		_mockObjectFields(objectDefinition.getObjectFieldBag());
 
-		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
-			Query.class);
-
-		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
-
-		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
-			_createObjectEntryKeywordQueryContributor(objectDefinition);
-
-		objectEntryKeywordQueryContributor.contribute(
-			RandomTestUtil.randomString(), booleanQuery,
-			_mockKeywordQueryContributorHelper(LocaleUtil.SPAIN));
-
 		Set<String> matchQueryFields = new HashSet<>();
 
-		for (Query query : argumentCaptor.getAllValues()) {
+		for (Query query :
+				_getObjectFieldQueries(
+					_contribute(
+						_mockKeywordQueryContributorHelper(LocaleUtil.SPAIN),
+						RandomTestUtil.randomString(), objectDefinition))) {
+
 			if (!(query instanceof NestedQuery)) {
 				continue;
 			}
@@ -592,5 +1267,334 @@ public class ObjectEntryKeywordQueryContributorTest {
 		Assert.assertFalse(
 			matchQueryFields.contains("nestedFieldArray.value_text"));
 	}
+
+	private void _testContributeWithNonobjectModels() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createSharedObjectEntryKeywordQueryContributor(
+				Collections.singletonList(RandomTestUtil.randomString()),
+				objectDefinition);
+
+		objectEntryKeywordQueryContributor.contribute(
+			RandomTestUtil.randomString(), booleanQuery,
+			_mockKeywordQueryContributorHelper());
+
+		Assert.assertEquals(
+			Collections.emptyList(), argumentCaptor.getAllValues());
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()
+		);
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setEntryClassNames(
+			new String[] {RandomTestUtil.randomString()});
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Collections.emptyList(), argumentCaptor.getAllValues());
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()
+		);
+	}
+
+	private void _testContributeWithObjectEntryTitle() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		ObjectEntryKeywordQueryContributor
+			sharedObjectEntryKeywordQueryContributor =
+				_createSharedObjectEntryKeywordQueryContributor(
+					objectDefinition);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		BooleanQuery booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		sharedObjectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, _mockKeywordQueryContributorHelper());
+
+		Assert.assertEquals(
+			Arrays.asList("alpha*", "beta*"),
+			_getObjectEntryTitleWildcardValues(argumentCaptor.getAllValues()));
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle", "alpha beta", false
+		);
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle_en_US", "alpha beta", false
+		);
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		_contribute(
+			keywordQueryContributorHelper, "alpha beta", objectDefinition);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getObjectEntryTitleWildcardValues(argumentCaptor.getAllValues()));
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()
+		);
+
+		keywordQueryContributorHelper = _mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAndSearch(true);
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		objectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Arrays.asList("alpha*", "beta*"),
+			_getObjectEntryTitleWildcardValues(argumentCaptor.getAllValues()));
+
+		Mockito.verify(
+			booleanQuery
+		).addTerm(
+			"objectEntryTitle", "alpha beta", false
+		);
+
+		argumentCaptor = ArgumentCaptor.forClass(Query.class);
+
+		booleanQuery = _mockBooleanQuery(argumentCaptor);
+
+		sharedObjectEntryKeywordQueryContributor.contribute(
+			"alpha beta", booleanQuery, keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			Collections.emptyList(), argumentCaptor.getAllValues());
+
+		Mockito.verify(
+			booleanQuery, Mockito.never()
+		).addTerm(
+			Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()
+		);
+	}
+
+	private void _testContributeWithQuotedKeywords() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		ObjectField objectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, RandomTestUtil.randomString());
+
+		Mockito.when(
+			objectField.isIndexedAsKeyword()
+		).thenReturn(
+			true
+		);
+
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		Mockito.when(
+			objectFieldBag.getNestedIndexedObjectFields()
+		).thenReturn(
+			Arrays.asList(objectField)
+		);
+
+		List<Query> queries = _contribute(
+			_mockKeywordQueryContributorHelper(), "\"alpha beta\"",
+			objectDefinition);
+
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getObjectEntryTitleWildcardValues(queries));
+
+		List<String> values = new ArrayList<>();
+
+		for (Query query : _getObjectFieldQueries(queries)) {
+			values.addAll(
+				_getNestedValues("nestedFieldArray.value_keyword", query));
+		}
+
+		Assert.assertEquals(
+			Collections.singletonList("\"alpha beta\""), values);
+	}
+
+	private void _testContributeWithSearchByObjectView() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		ObjectField alphaObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, "alpha");
+		ObjectField betaObjectField = _mockObjectField(
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+			ObjectFieldConstants.DB_TYPE_STRING, "beta");
+
+		Mockito.when(
+			objectFieldBag.getNestedIndexedObjectFields()
+		).thenReturn(
+			Arrays.asList(alphaObjectField, betaObjectField)
+		);
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAttribute("searchByObjectView", Boolean.TRUE);
+
+		String keywords = RandomTestUtil.randomString();
+
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_contribute(
+				keywordQueryContributorHelper, keywords, objectDefinition));
+
+		long objectDefinitionId = objectDefinition.getObjectDefinitionId();
+
+		ObjectFieldLocalService objectFieldLocalService = Mockito.mock(
+			ObjectFieldLocalService.class);
+
+		Mockito.when(
+			objectFieldLocalService.fetchObjectField(
+				objectDefinitionId, "alpha")
+		).thenReturn(
+			alphaObjectField
+		);
+
+		ObjectViewLocalService objectViewLocalService = Mockito.mock(
+			ObjectViewLocalService.class);
+		ObjectView objectView = Mockito.mock(ObjectView.class);
+
+		ObjectViewColumn objectViewColumn = Mockito.mock(
+			ObjectViewColumn.class);
+
+		Mockito.when(
+			objectViewColumn.getObjectFieldName()
+		).thenReturn(
+			"alpha"
+		);
+
+		Mockito.when(
+			objectView.getObjectDefinitionId()
+		).thenReturn(
+			objectDefinitionId
+		);
+
+		Mockito.when(
+			objectView.getObjectViewColumns()
+		).thenReturn(
+			Collections.singletonList(objectViewColumn)
+		);
+
+		Mockito.when(
+			objectViewLocalService.fetchDefaultObjectView(objectDefinitionId)
+		).thenReturn(
+			objectView
+		);
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			new ObjectEntryKeywordQueryContributor(
+				objectDefinition, objectFieldLocalService,
+				objectViewLocalService, _mockSearchLocalizationHelper());
+
+		objectEntryKeywordQueryContributor.contribute(
+			keywords, _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		List<String> fieldNames = new ArrayList<>();
+
+		for (Query query : argumentCaptor.getAllValues()) {
+			fieldNames.addAll(
+				_getNestedValues("nestedFieldArray.fieldName", query));
+		}
+
+		Assert.assertEquals(Collections.singletonList("alpha"), fieldNames);
+	}
+
+	private void _testContributeWithoutSearchRequest() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+
+		SearchContext searchContext =
+			keywordQueryContributorHelper.getSearchContext();
+
+		searchContext.setAttribute("search.request", null);
+
+		String keywords = RandomTestUtil.randomString();
+
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_contribute(
+				keywordQueryContributorHelper, keywords, objectDefinition));
+
+		ArgumentCaptor<Query> argumentCaptor = ArgumentCaptor.forClass(
+			Query.class);
+
+		ObjectEntryKeywordQueryContributor objectEntryKeywordQueryContributor =
+			_createObjectEntryKeywordQueryContributor(objectDefinition);
+
+		objectEntryKeywordQueryContributor.contribute(
+			keywords, _mockBooleanQuery(argumentCaptor),
+			keywordQueryContributorHelper);
+
+		Assert.assertEquals(
+			1, _countNestedQueries(argumentCaptor.getAllValues()));
+	}
+
+	private Snapshot<FieldQueryFactory> _fieldQueryFactorySnapshot;
 
 }
