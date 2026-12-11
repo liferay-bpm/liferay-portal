@@ -919,7 +919,7 @@ public class ObjectEntryKeywordQueryContributor
 			return ListUtil.fromArray(entryClassNames);
 		}
 
-		if (searchContext.getAttribute("search.request") == null) {
+		if (!_isSearchRequestSearch(searchContext)) {
 			return Collections.emptyList();
 		}
 
@@ -1068,6 +1068,21 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		return false;
+	}
+
+	private boolean _isSearchRequestSearch(SearchContext searchContext) {
+		Boolean searchRequestSearch = (Boolean)searchContext.getAttribute(
+			_OBJECT_ENTRY_SEARCH_REQUEST_SEARCH);
+
+		if (searchRequestSearch == null) {
+			searchRequestSearch =
+				searchContext.getAttribute("search.request") != null;
+
+			searchContext.setAttribute(
+				_OBJECT_ENTRY_SEARCH_REQUEST_SEARCH, searchRequestSearch);
+		}
+
+		return searchRequestSearch;
 	}
 
 	private boolean _isSharedSearch(SearchContext searchContext) {
@@ -1239,6 +1254,9 @@ public class ObjectEntryKeywordQueryContributor
 	}
 
 	private static final char _IDEOGRAPHIC_SPACE = '\u3000';
+
+	private static final String _OBJECT_ENTRY_SEARCH_REQUEST_SEARCH =
+		"objectEntrySearchRequestSearch";
 
 	private static final String _OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS =
 		"objectEntrySharedObjectDefinitionIds";
