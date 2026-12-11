@@ -86,6 +86,9 @@ public interface EntryService extends BaseService {
 			Date createDateGT, Date createDateLT, boolean andSearch)
 		throws PortalException;
 
+	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+	public Entry getEntry(long entryId) throws PortalException;
+
 	/**
 	 * Returns the OSGi service identifier.
 	 *
@@ -101,4 +104,4 @@ public interface EntryService extends BaseService {
 	public void unscheduleEntry(long entryId) throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:147812284
+// LIFERAY-SERVICE-BUILDER-HASH:-1625142019
