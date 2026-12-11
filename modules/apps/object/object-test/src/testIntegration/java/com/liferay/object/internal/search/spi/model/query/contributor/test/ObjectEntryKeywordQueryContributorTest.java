@@ -24,7 +24,6 @@ import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
 import java.util.Collections;
 
-import org.junit.After;
 import org.junit.Assert;
 import org.junit.ClassRule;
 import org.junit.Rule;
@@ -42,44 +41,34 @@ public class ObjectEntryKeywordQueryContributorTest {
 	public static final AggregateTestRule aggregateTestRule =
 		new LiferayIntegrationTestRule();
 
-	@After
-	public void tearDown() throws Exception {
-		if (_alphaObjectDefinition != null) {
-			_objectDefinitionLocalService.deleteObjectDefinition(
-				_alphaObjectDefinition);
-		}
-
-		if (_betaObjectDefinition != null) {
-			_objectDefinitionLocalService.deleteObjectDefinition(
-				_betaObjectDefinition);
-		}
-	}
-
 	@Test
 	public void testContribute() throws Exception {
-		_alphaObjectDefinition = _addObjectDefinition();
-		_betaObjectDefinition = _addObjectDefinition();
+		ObjectDefinition objectDefinition1 = _addObjectDefinition();
 
 		String keywords = RandomTestUtil.randomString();
 
-		SearchResponse searchResponse = _search(
-			keywords, _alphaObjectDefinition.getClassName());
-
-		String requestString = searchResponse.getRequestString();
-
-		int count = StringUtil.count(requestString, "\"nestedFieldArray\"");
+		int count = _countNestedQueries(_search(keywords));
 
 		Assert.assertTrue(count > 0);
 
-		searchResponse = _search(
-			keywords, _alphaObjectDefinition.getClassName(),
-			_betaObjectDefinition.getClassName());
+		ObjectDefinition objectDefinition2 = _addObjectDefinition();
 
-		requestString = searchResponse.getRequestString();
+		Assert.assertEquals(count, _countNestedQueries(_search(keywords)));
+
+		count = _countNestedQueries(
+			_search(keywords, objectDefinition1.getClassName()));
+
+		Assert.assertTrue(count > 0);
 
 		Assert.assertEquals(
-			requestString, count,
-			StringUtil.count(requestString, "\"nestedFieldArray\""));
+			count,
+			_countNestedQueries(
+				_search(
+					keywords, objectDefinition1.getClassName(),
+					objectDefinition2.getClassName())));
+
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition1);
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition2);
 	}
 
 	@Rule
@@ -106,6 +95,11 @@ public class ObjectEntryKeywordQueryContributorTest {
 			objectDefinition.getObjectDefinitionId());
 	}
 
+	private int _countNestedQueries(SearchResponse searchResponse) {
+		return StringUtil.count(
+			searchResponse.getRequestString(), "\"nestedFieldArray\"");
+	}
+
 	private SearchResponse _search(String keywords, String... entryClassNames)
 		throws Exception {
 
@@ -119,9 +113,6 @@ public class ObjectEntryKeywordQueryContributorTest {
 				keywords
 			).build());
 	}
-
-	private ObjectDefinition _alphaObjectDefinition;
-	private ObjectDefinition _betaObjectDefinition;
 
 	@Inject
 	private ObjectDefinitionLocalService _objectDefinitionLocalService;
