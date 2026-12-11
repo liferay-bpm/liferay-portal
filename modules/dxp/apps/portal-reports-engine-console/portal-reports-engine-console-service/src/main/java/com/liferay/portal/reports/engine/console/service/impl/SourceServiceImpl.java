@@ -5,6 +5,8 @@
 
 package com.liferay.portal.reports.engine.console.service.impl;
 
+import com.liferay.petra.function.transform.TransformUtil;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
@@ -66,7 +68,7 @@ public class SourceServiceImpl extends SourceServiceBaseImpl {
 		_sourceModelResourcePermission.check(
 			getPermissionChecker(), sourceId, ActionKeys.VIEW);
 
-		return sourceLocalService.getSource(sourceId);
+		return _filterDriverPassword(sourceLocalService.getSource(sourceId));
 	}
 
 	@Override
@@ -75,8 +77,11 @@ public class SourceServiceImpl extends SourceServiceBaseImpl {
 			int start, int end, OrderByComparator<Source> orderByComparator)
 		throws PortalException {
 
-		return sourceFinder.filterFindByG_N_DU(
-			groupId, name, driverUrl, andSearch, start, end, orderByComparator);
+		return TransformUtil.transform(
+			sourceFinder.filterFindByG_N_DU(
+				groupId, name, driverUrl, andSearch, start, end,
+				orderByComparator),
+			source -> _filterDriverPassword(source));
 	}
 
 	@Override
@@ -100,6 +105,20 @@ public class SourceServiceImpl extends SourceServiceBaseImpl {
 		return sourceLocalService.updateSource(
 			sourceId, nameMap, driverClassName, driverUrl, driverUserName,
 			driverPassword, serviceContext);
+	}
+
+	private Source _filterDriverPassword(Source source) throws PortalException {
+		if (_sourceModelResourcePermission.contains(
+				getPermissionChecker(), source, ActionKeys.UPDATE)) {
+
+			return source;
+		}
+
+		source = (Source)source.clone();
+
+		source.setDriverPassword(StringPool.BLANK);
+
+		return source;
 	}
 
 	@Reference(
