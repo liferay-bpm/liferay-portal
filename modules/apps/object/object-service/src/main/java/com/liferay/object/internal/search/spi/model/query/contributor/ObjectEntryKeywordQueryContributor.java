@@ -12,6 +12,7 @@ import com.liferay.object.model.ObjectView;
 import com.liferay.object.model.bag.ObjectFieldBag;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectViewLocalService;
+import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
@@ -34,12 +35,20 @@ import com.liferay.portal.kernel.search.TermRangeQuery;
 import com.liferay.portal.kernel.search.TermsQuery;
 import com.liferay.portal.kernel.search.WildcardQuery;
 import com.liferay.portal.kernel.search.facet.util.RangeParserUtil;
+import com.liferay.portal.kernel.search.filter.BooleanFilter;
+import com.liferay.portal.kernel.search.filter.TermsFilter;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.search.asset.SearchableAssetClassNamesProvider;
+import com.liferay.portal.search.constants.SearchContextAttributes;
+import com.liferay.portal.search.legacy.searcher.SearchRequestBuilderFactory;
 import com.liferay.portal.search.localization.SearchLocalizationHelper;
+import com.liferay.portal.search.searcher.SearchRequest;
+import com.liferay.portal.search.searcher.SearchRequestBuilder;
 import com.liferay.portal.search.spi.model.query.contributor.KeywordQueryContributor;
 import com.liferay.portal.search.spi.model.query.contributor.helper.KeywordQueryContributorHelper;
 
@@ -47,8 +56,10 @@ import java.io.Serializable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,6 +86,26 @@ public class ObjectEntryKeywordQueryContributor
 		_objectFieldLocalService = objectFieldLocalService;
 		_objectViewLocalService = objectViewLocalService;
 		_searchLocalizationHelper = searchLocalizationHelper;
+
+		_searchableAssetClassNamesProvider = null;
+		_searchRequestBuilderFactory = null;
+		_serviceTrackerMap = null;
+	}
+
+	public ObjectEntryKeywordQueryContributor(
+		SearchableAssetClassNamesProvider searchableAssetClassNamesProvider,
+		SearchLocalizationHelper searchLocalizationHelper,
+		SearchRequestBuilderFactory searchRequestBuilderFactory,
+		ServiceTrackerMap<String, KeywordQueryContributor> serviceTrackerMap) {
+
+		_searchableAssetClassNamesProvider = searchableAssetClassNamesProvider;
+		_searchLocalizationHelper = searchLocalizationHelper;
+		_searchRequestBuilderFactory = searchRequestBuilderFactory;
+		_serviceTrackerMap = serviceTrackerMap;
+
+		_objectDefinition = null;
+		_objectFieldLocalService = null;
+		_objectViewLocalService = null;
 	}
 
 	@Override
@@ -88,6 +119,86 @@ public class ObjectEntryKeywordQueryContributor
 
 		SearchContext searchContext =
 			keywordQueryContributorHelper.getSearchContext();
+
+		boolean quoted = false;
+
+		if (StringUtil.startsWith(keywords, CharPool.QUOTE) &&
+			StringUtil.endsWith(keywords, CharPool.QUOTE)) {
+
+			quoted = true;
+		}
+
+		if (_objectDefinition == null) {
+			searchContext.setAttribute(
+				_OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS, new long[0]);
+
+			if (!_isSharedSearch(searchContext)) {
+				return;
+			}
+
+			List<ObjectDefinition> objectDefinitions = _getObjectDefinitions(
+				searchContext);
+
+			if (objectDefinitions.isEmpty()) {
+				return;
+			}
+
+			List<String> tokens = Collections.singletonList(keywords);
+
+			if (!quoted) {
+				tokens = _tokenizeKeywords(keywords);
+			}
+
+			BooleanQuery objectEntriesBooleanQuery = new BooleanQuery();
+
+			_contributeObjectEntryTitle(
+				objectEntriesBooleanQuery, keywords, objectDefinitions,
+				searchContext, tokens);
+
+			if (!quoted) {
+				_addObjectEntryTitleWildcardQueries(
+					objectEntriesBooleanQuery, tokens);
+			}
+
+			try {
+				_contributeObjectFields(
+					objectEntriesBooleanQuery, keywords, objectDefinitions,
+					searchContext, tokens);
+			}
+			catch (ParseException parseException) {
+				throw new SystemException(parseException);
+			}
+
+			_addObjectEntriesQuery(
+				booleanQuery, objectDefinitions, objectEntriesBooleanQuery,
+				searchContext);
+
+			searchContext.setAttribute(
+				_OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS,
+				TransformUtil.transformToLongArray(
+					objectDefinitions,
+					ObjectDefinition::getObjectDefinitionId));
+
+			return;
+		}
+
+		Locale defaultLocale = _getDefaultLocale(
+			_objectDefinition, searchContext);
+
+		_addHighlightFieldNames(
+			defaultLocale, searchContext.getQueryConfig(), searchContext);
+
+		if (_isSharedSearch(searchContext) &&
+			ArrayUtil.contains(
+				GetterUtil.getLongValues(
+					searchContext.getAttribute(
+						_OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS)),
+				_objectDefinition.getObjectDefinitionId())) {
+
+			return;
+		}
+
+		_addTerm(booleanQuery, "extension", StringUtil.toLowerCase(keywords));
 
 		AtomicBoolean addObjectEntryTitle = new AtomicBoolean(true);
 		List<ObjectField> objectFields = null;
@@ -126,42 +237,9 @@ public class ObjectEntryKeywordQueryContributor
 			objectFields = objectFieldBag.getNestedIndexedObjectFields();
 		}
 
-		Locale defaultLocale = LocaleUtil.fromLanguageId(
-			_objectDefinition.getDefaultLanguageId());
-		String defaultLocalizedTitleFieldName = null;
-
-		if (Objects.equals(defaultLocale, searchContext.getLocale())) {
-			defaultLocale = null;
-		}
-		else {
-			defaultLocalizedTitleFieldName = Field.getLocalizedName(
-				defaultLocale, "objectEntryTitle");
-		}
-
-		String localizedTitleFieldName = null;
-
-		if (searchContext.getLocale() != null) {
-			localizedTitleFieldName = Field.getLocalizedName(
-				searchContext.getLocale(), "objectEntryTitle");
-		}
-
-		_addHighlightFieldNames(
-			defaultLocale, searchContext.getQueryConfig(), searchContext);
-		_addTerm(booleanQuery, "extension", StringUtil.toLowerCase(keywords));
-
-		if (StringUtil.startsWith(keywords, CharPool.QUOTE) &&
-			StringUtil.endsWith(keywords, CharPool.QUOTE)) {
-
-			if (defaultLocale != null) {
-				_addTerm(
-					booleanQuery, defaultLocalizedTitleFieldName, keywords);
-			}
-
-			if (searchContext.getLocale() != null) {
-				_addTerm(booleanQuery, localizedTitleFieldName, keywords);
-			}
-
-			_addTerm(booleanQuery, "objectEntryTitle", keywords);
+		if (quoted) {
+			_addObjectEntryTitleTerms(
+				booleanQuery, defaultLocale, keywords, searchContext);
 
 			try {
 				for (ObjectField objectField : objectFields) {
@@ -170,7 +248,8 @@ public class ObjectEntryKeywordQueryContributor
 					}
 
 					_contribute(
-						booleanQuery, defaultLocale, objectField,
+						booleanQuery, defaultLocale, objectField.getName(),
+						objectField,
 						Collections.singletonList(objectField.getName()),
 						searchContext, keywords);
 				}
@@ -185,16 +264,8 @@ public class ObjectEntryKeywordQueryContributor
 		}
 		else {
 			if (addObjectEntryTitle.get()) {
-				if (defaultLocale != null) {
-					_addTerm(
-						booleanQuery, defaultLocalizedTitleFieldName, keywords);
-				}
-
-				if (searchContext.getLocale() != null) {
-					_addTerm(booleanQuery, localizedTitleFieldName, keywords);
-				}
-
-				_addTerm(booleanQuery, "objectEntryTitle", keywords);
+				_addObjectEntryTitleTerms(
+					booleanQuery, defaultLocale, keywords, searchContext);
 			}
 
 			try {
@@ -206,18 +277,14 @@ public class ObjectEntryKeywordQueryContributor
 				throw new SystemException(parseException);
 			}
 
-			for (String token : _tokenizeKeywords(keywords)) {
-				if (addObjectEntryTitle.get() && !Validator.isBlank(token)) {
-					booleanQuery.add(
-						new TermQuery(Field.ENTRY_CLASS_PK, token),
-						BooleanClauseOccur.SHOULD);
+			List<String> tokens = _tokenizeKeywords(keywords);
 
-					booleanQuery.add(
-						new WildcardQuery(
-							"objectEntryTitle", token + StringPool.STAR),
-						BooleanClauseOccur.SHOULD);
-				}
+			if (addObjectEntryTitle.get()) {
+				_addEntryClassPKQuery(booleanQuery, tokens);
+				_addObjectEntryTitleWildcardQueries(booleanQuery, tokens);
+			}
 
+			for (String token : tokens) {
 				for (ObjectField objectField : objectFields) {
 					if (_isTextField(objectField)) {
 						continue;
@@ -225,7 +292,8 @@ public class ObjectEntryKeywordQueryContributor
 
 					try {
 						_contribute(
-							booleanQuery, defaultLocale, objectField,
+							booleanQuery, defaultLocale, objectField.getName(),
+							objectField,
 							Collections.singletonList(objectField.getName()),
 							searchContext, token);
 					}
@@ -234,6 +302,19 @@ public class ObjectEntryKeywordQueryContributor
 					}
 				}
 			}
+		}
+	}
+
+	private void _addEntryClassPKQuery(
+		BooleanQuery booleanQuery, List<String> tokens) {
+
+		List<String> entryClassPKs = ListUtil.filter(
+			tokens, Validator::isNumber);
+
+		if (!entryClassPKs.isEmpty()) {
+			booleanQuery.add(
+				_createTermsQuery(Field.ENTRY_CLASS_PK, entryClassPKs),
+				BooleanClauseOccur.SHOULD);
 		}
 	}
 
@@ -251,12 +332,7 @@ public class ObjectEntryKeywordQueryContributor
 			queryConfig.addHighlightFieldNames(localizedNestedFieldName);
 		}
 
-		ObjectFieldBag objectFieldBag = _objectDefinition.getObjectFieldBag();
-
-		ObjectField titleObjectField = objectFieldBag.getObjectField(
-			_objectDefinition.getTitleObjectFieldId());
-
-		if ((titleObjectField != null) && titleObjectField.isLocalized()) {
+		if (_isLocalizedObjectEntryTitle(_objectDefinition)) {
 			queryConfig.addHighlightFieldNames(
 				Field.getLocalizedName(
 					searchContext.getLocale(), "objectEntryTitle"));
@@ -282,6 +358,95 @@ public class ObjectEntryKeywordQueryContributor
 		if (!addedRangeQuery && _isValidInput(token, objectField.getDBType())) {
 			nestedBooleanQuery.add(
 				new TermQuery(fieldName, token), BooleanClauseOccur.MUST);
+		}
+	}
+
+	private void _addObjectDefinitionsQuery(
+		BooleanQuery booleanQuery, List<String> entryClassNames,
+		BooleanQuery objectDefinitionsBooleanQuery) {
+
+		if (!objectDefinitionsBooleanQuery.hasClauses()) {
+			return;
+		}
+
+		objectDefinitionsBooleanQuery.setPreBooleanFilter(
+			_createEntryClassNamesBooleanFilter(entryClassNames));
+
+		booleanQuery.add(
+			objectDefinitionsBooleanQuery, BooleanClauseOccur.SHOULD);
+	}
+
+	private void _addObjectEntriesQuery(
+		BooleanQuery booleanQuery, List<ObjectDefinition> objectDefinitions,
+		BooleanQuery objectEntriesBooleanQuery, SearchContext searchContext) {
+
+		if (!objectEntriesBooleanQuery.hasClauses()) {
+			return;
+		}
+
+		List<String> entryClassNames = TransformUtil.transform(
+			objectDefinitions, ObjectDefinition::getClassName);
+
+		BooleanQuery sharedBooleanQuery = new BooleanQuery();
+
+		if (searchContext.isIncludeAttachments() ||
+			searchContext.isIncludeDiscussions()) {
+
+			sharedBooleanQuery.setPreBooleanFilter(
+				_createEntryClassNamesBooleanFilter(entryClassNames));
+		}
+		else {
+			BooleanQuery entryClassNamesBooleanQuery = new BooleanQuery();
+
+			for (String entryClassName : entryClassNames) {
+				entryClassNamesBooleanQuery.add(
+					new TermQuery(Field.ENTRY_CLASS_NAME, entryClassName),
+					BooleanClauseOccur.SHOULD);
+			}
+
+			sharedBooleanQuery.add(
+				entryClassNamesBooleanQuery, BooleanClauseOccur.MUST);
+		}
+
+		sharedBooleanQuery.add(
+			objectEntriesBooleanQuery, BooleanClauseOccur.MUST);
+
+		booleanQuery.add(sharedBooleanQuery, BooleanClauseOccur.SHOULD);
+	}
+
+	private void _addObjectEntryTitleTerms(
+		BooleanQuery booleanQuery, Locale defaultLocale, String keywords,
+		SearchContext searchContext) {
+
+		if (defaultLocale != null) {
+			_addTerm(
+				booleanQuery,
+				Field.getLocalizedName(defaultLocale, "objectEntryTitle"),
+				keywords);
+		}
+
+		if (searchContext.getLocale() != null) {
+			_addTerm(
+				booleanQuery,
+				Field.getLocalizedName(
+					searchContext.getLocale(), "objectEntryTitle"),
+				keywords);
+		}
+
+		_addTerm(booleanQuery, "objectEntryTitle", keywords);
+	}
+
+	private void _addObjectEntryTitleWildcardQueries(
+		BooleanQuery booleanQuery, List<String> tokens) {
+
+		for (String token : tokens) {
+			if (Validator.isBlank(token)) {
+				continue;
+			}
+
+			booleanQuery.add(
+				new WildcardQuery("objectEntryTitle", token + StringPool.STAR),
+				BooleanClauseOccur.SHOULD);
 		}
 	}
 
@@ -376,8 +541,9 @@ public class ObjectEntryKeywordQueryContributor
 
 	private void _contribute(
 			BooleanQuery booleanQuery, Locale defaultLocale,
-			ObjectField objectField, List<String> objectFieldNames,
-			SearchContext searchContext, String token)
+			String innerHitsName, ObjectField objectField,
+			List<String> objectFieldNames, SearchContext searchContext,
+			String token)
 		throws ParseException {
 
 		if ((objectField == null) || !objectField.isIndexed()) {
@@ -572,17 +738,147 @@ public class ObjectEntryKeywordQueryContributor
 			}
 
 			nestedBooleanQuery.add(
-				_createObjectFieldNameQuery(objectFieldNames),
+				_createTermsQuery(
+					"nestedFieldArray.fieldName", objectFieldNames),
 				BooleanClauseOccur.MUST);
 
 			NestedQuery nestedQuery = new NestedQuery(
 				"nestedFieldArray", nestedBooleanQuery);
 
 			_configureNestedQuery(
-				highlightFieldNames, objectField.getName(), nestedQuery,
-				searchContext);
+				highlightFieldNames, innerHitsName, nestedQuery, searchContext);
 
 			booleanQuery.add(nestedQuery, booleanClauseOccur);
+		}
+	}
+
+	private void _contributeObjectEntryTitle(
+		BooleanQuery booleanQuery, String keywords,
+		List<ObjectDefinition> objectDefinitions, SearchContext searchContext,
+		List<String> tokens) {
+
+		_addEntryClassPKQuery(booleanQuery, tokens);
+		_addObjectEntryTitleTerms(booleanQuery, null, keywords, searchContext);
+		_addTerm(booleanQuery, "extension", StringUtil.toLowerCase(keywords));
+
+		Map<Locale, List<String>> objectEntryTitleEntryClassNamesMap =
+			new LinkedHashMap<>();
+
+		for (ObjectDefinition objectDefinition : objectDefinitions) {
+			Locale defaultLocale = _getDefaultLocale(
+				objectDefinition, searchContext);
+
+			if ((defaultLocale == null) ||
+				!_isLocalizedObjectEntryTitle(objectDefinition)) {
+
+				continue;
+			}
+
+			List<String> objectEntryTitleEntryClassNames =
+				objectEntryTitleEntryClassNamesMap.computeIfAbsent(
+					defaultLocale, key -> new ArrayList<>());
+
+			objectEntryTitleEntryClassNames.add(
+				objectDefinition.getClassName());
+		}
+
+		for (Map.Entry<Locale, List<String>> entry :
+				objectEntryTitleEntryClassNamesMap.entrySet()) {
+
+			BooleanQuery objectEntryTitleBooleanQuery = new BooleanQuery();
+
+			_addTerm(
+				objectEntryTitleBooleanQuery,
+				Field.getLocalizedName(entry.getKey(), "objectEntryTitle"),
+				keywords);
+
+			_addObjectDefinitionsQuery(
+				booleanQuery, entry.getValue(), objectEntryTitleBooleanQuery);
+		}
+	}
+
+	private void _contributeObjectFields(
+			BooleanQuery booleanQuery, String keywords,
+			List<ObjectDefinition> objectDefinitions,
+			SearchContext searchContext, List<String> tokens)
+		throws ParseException {
+
+		Map<String, Set<String>> objectFieldNamesMap = new HashMap<>();
+		Map<String, ObjectFieldsGroup> objectFieldsGroups =
+			new LinkedHashMap<>();
+
+		for (ObjectDefinition objectDefinition : objectDefinitions) {
+			Locale defaultLocale = _getDefaultLocale(
+				objectDefinition, searchContext);
+			ObjectFieldBag objectFieldBag =
+				objectDefinition.getObjectFieldBag();
+			Set<String> objectFieldNames = new HashSet<>();
+
+			for (ObjectField objectField :
+					objectFieldBag.getNestedIndexedObjectFields()) {
+
+				String objectFieldGroupKey = _getObjectFieldGroupKey(
+					objectField);
+
+				if (objectField.isLocalized()) {
+					objectFieldGroupKey = StringBundler.concat(
+						objectFieldGroupKey, StringPool.POUND, defaultLocale);
+				}
+
+				objectFieldNames.add(objectField.getName());
+
+				ObjectFieldsGroup objectFieldsGroup =
+					objectFieldsGroups.computeIfAbsent(
+						objectFieldGroupKey,
+						key -> new ObjectFieldsGroup(
+							defaultLocale, objectField));
+
+				objectFieldsGroup.addObjectFieldName(
+					objectDefinition.getClassName(), objectField.getName());
+			}
+
+			objectFieldNamesMap.put(
+				objectDefinition.getClassName(), objectFieldNames);
+		}
+
+		for (Map.Entry<String, ObjectFieldsGroup> entry :
+				objectFieldsGroups.entrySet()) {
+
+			ObjectFieldsGroup objectFieldsGroup = entry.getValue();
+
+			List<String> objectFieldTokens = tokens;
+
+			if (_isTextField(objectFieldsGroup.getObjectField())) {
+				objectFieldTokens = Collections.singletonList(keywords);
+			}
+
+			int index = 0;
+
+			for (ObjectFieldNamesPartition objectFieldNamesPartition :
+					objectFieldsGroup.getObjectFieldNamesPartitions(
+						objectFieldNamesMap)) {
+
+				String innerHitsName = StringBundler.concat(
+					entry.getKey(), StringPool.POUND, index);
+				BooleanQuery objectDefinitionsBooleanQuery = new BooleanQuery();
+				List<String> objectFieldNames =
+					objectFieldNamesPartition.getObjectFieldNames();
+
+				for (String token : objectFieldTokens) {
+					_contribute(
+						objectDefinitionsBooleanQuery,
+						objectFieldsGroup.getDefaultLocale(), innerHitsName,
+						objectFieldsGroup.getObjectField(), objectFieldNames,
+						searchContext, token);
+				}
+
+				_addObjectDefinitionsQuery(
+					booleanQuery,
+					objectFieldNamesPartition.getEntryClassNames(),
+					objectDefinitionsBooleanQuery);
+
+				index++;
+			}
 		}
 	}
 
@@ -602,7 +898,7 @@ public class ObjectEntryKeywordQueryContributor
 
 			List<ObjectField> textObjectFields =
 				textObjectFieldsMap.computeIfAbsent(
-					_getTextObjectFieldGroupKey(objectField),
+					_getObjectFieldGroupKey(objectField),
 					key -> new ArrayList<>());
 
 			textObjectFields.add(objectField);
@@ -611,11 +907,27 @@ public class ObjectEntryKeywordQueryContributor
 		for (List<ObjectField> textObjectFields :
 				textObjectFieldsMap.values()) {
 
+			ObjectField objectField = textObjectFields.get(0);
+
 			_contribute(
-				booleanQuery, defaultLocale, textObjectFields.get(0),
+				booleanQuery, defaultLocale, objectField.getName(), objectField,
 				TransformUtil.transform(textObjectFields, ObjectField::getName),
 				searchContext, token);
 		}
+	}
+
+	private BooleanFilter _createEntryClassNamesBooleanFilter(
+		List<String> entryClassNames) {
+
+		BooleanFilter booleanFilter = new BooleanFilter();
+
+		TermsFilter termsFilter = new TermsFilter(Field.ENTRY_CLASS_NAME);
+
+		termsFilter.addValues(entryClassNames.toArray(new String[0]));
+
+		booleanFilter.add(termsFilter, BooleanClauseOccur.MUST);
+
+		return booleanFilter;
 	}
 
 	private MatchQuery _createMatchQuery(
@@ -630,13 +942,53 @@ public class ObjectEntryKeywordQueryContributor
 		return matchQuery;
 	}
 
-	private Query _createObjectFieldNameQuery(List<String> objectFieldNames) {
-		if (objectFieldNames.size() == 1) {
-			return new TermQuery(
-				"nestedFieldArray.fieldName", objectFieldNames.get(0));
+	private Query _createTermsQuery(String fieldName, List<String> values) {
+		if (values.size() == 1) {
+			return new TermQuery(fieldName, values.get(0));
 		}
 
-		return new TermsQuery("nestedFieldArray.fieldName", objectFieldNames);
+		return new TermsQuery(fieldName, values);
+	}
+
+	private Locale _getDefaultLocale(
+		ObjectDefinition objectDefinition, SearchContext searchContext) {
+
+		Locale defaultLocale = LocaleUtil.fromLanguageId(
+			objectDefinition.getDefaultLanguageId());
+
+		if (Objects.equals(defaultLocale, searchContext.getLocale())) {
+			return null;
+		}
+
+		return defaultLocale;
+	}
+
+	private List<String> _getEntryClassNames(SearchContext searchContext) {
+		String[] entryClassNames = searchContext.getEntryClassNames();
+
+		if (ArrayUtil.isNotEmpty(entryClassNames)) {
+			return ListUtil.fromArray(entryClassNames);
+		}
+
+		if (!_isSearchRequestSearch(searchContext)) {
+			return Collections.emptyList();
+		}
+
+		SearchRequestBuilder searchRequestBuilder =
+			_searchRequestBuilderFactory.builder(searchContext);
+
+		SearchRequest searchRequest = searchRequestBuilder.build();
+
+		List<String> modelIndexerClassNames =
+			searchRequest.getModelIndexerClassNames();
+
+		if (ListUtil.isNotEmpty(modelIndexerClassNames)) {
+			return modelIndexerClassNames;
+		}
+
+		return ListUtil.fromArray(
+			_searchableAssetClassNamesProvider.getClassNames(
+				searchContext.getCompanyId()));
 	}
 
 	private String[] _getLocalizedNestedFieldNames(
@@ -662,7 +1014,26 @@ public class ObjectEntryKeywordQueryContributor
 		return fieldNames.toArray(new String[0]);
 	}
 
-	private String _getTextObjectFieldGroupKey(ObjectField objectField) {
+	private List<ObjectDefinition> _getObjectDefinitions(
+		SearchContext searchContext) {
+
+		return TransformUtil.transform(
+			_getEntryClassNames(searchContext),
+			entryClassName -> {
+				ObjectEntryKeywordQueryContributor
+					objectEntryKeywordQueryContributor =
+						(ObjectEntryKeywordQueryContributor)
+							_serviceTrackerMap.getService(entryClassName);
+
+				if (objectEntryKeywordQueryContributor == null) {
+					return null;
+				}
+
+				return objectEntryKeywordQueryContributor._objectDefinition;
+			});
+	}
+
+	private String _getObjectFieldGroupKey(ObjectField objectField) {
 		return StringBundler.concat(
 			objectField.getBusinessType(), StringPool.POUND,
 			objectField.getDBType(), StringPool.POUND, objectField.isIndexed(),
@@ -707,6 +1078,50 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		return value;
+	}
+
+	private boolean _isLocalizedObjectEntryTitle(
+		ObjectDefinition objectDefinition) {
+
+		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
+
+		ObjectField titleObjectField = objectFieldBag.getObjectField(
+			objectDefinition.getTitleObjectFieldId());
+
+		if ((titleObjectField != null) && titleObjectField.isLocalized()) {
+			return true;
+		}
+
+		return false;
+	}
+
+	private boolean _isSearchRequestSearch(SearchContext searchContext) {
+		Boolean searchRequestSearch = (Boolean)searchContext.getAttribute(
+			_OBJECT_ENTRY_SEARCH_REQUEST_SEARCH);
+
+		if (searchRequestSearch == null) {
+			searchRequestSearch =
+				searchContext.getAttribute("search.request") != null;
+
+			searchContext.setAttribute(
+				_OBJECT_ENTRY_SEARCH_REQUEST_SEARCH, searchRequestSearch);
+		}
+
+		return searchRequestSearch;
+	}
+
+	private boolean _isSharedSearch(SearchContext searchContext) {
+		if (searchContext.isAndSearch() ||
+			GetterUtil.getBoolean(
+				searchContext.getAttribute("searchByObjectView")) ||
+			GetterUtil.getBoolean(
+				searchContext.getAttribute(
+					SearchContextAttributes.ATTRIBUTE_KEY_LUCENE_SYNTAX))) {
+
+			return false;
+		}
+
+		return true;
 	}
 
 	private boolean _isTextField(ObjectField objectField) {
@@ -785,6 +1200,12 @@ public class ObjectEntryKeywordQueryContributor
 		return keywordTokenizer.tokenize(keywords);
 	}
 
+	private static final String _OBJECT_ENTRY_SEARCH_REQUEST_SEARCH =
+		"objectEntrySearchRequestSearch";
+
+	private static final String _OBJECT_ENTRY_SHARED_OBJECT_DEFINITION_IDS =
+		"objectEntrySharedObjectDefinitionIds";
+
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectEntryKeywordQueryContributor.class);
 
@@ -794,6 +1215,133 @@ public class ObjectEntryKeywordQueryContributor
 	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final ObjectViewLocalService _objectViewLocalService;
 	private final SearchLocalizationHelper _searchLocalizationHelper;
+	private final SearchRequestBuilderFactory _searchRequestBuilderFactory;
+	private final SearchableAssetClassNamesProvider
+		_searchableAssetClassNamesProvider;
+	private final ServiceTrackerMap<String, KeywordQueryContributor>
+		_serviceTrackerMap;
+
+	private static class ObjectFieldNamesPartition {
+
+		public void add(
+			String entryClassName, List<String> objectFieldNames,
+			Set<String> otherObjectFieldNames) {
+
+			_entryClassNames.add(entryClassName);
+			_objectFieldNames.addAll(objectFieldNames);
+			_otherObjectFieldNames.addAll(otherObjectFieldNames);
+		}
+
+		public List<String> getEntryClassNames() {
+			return _entryClassNames;
+		}
+
+		public List<String> getObjectFieldNames() {
+			return new ArrayList<>(_objectFieldNames);
+		}
+
+		public boolean isCompatible(
+			List<String> objectFieldNames, Set<String> otherObjectFieldNames) {
+
+			if (Collections.disjoint(
+					_objectFieldNames, otherObjectFieldNames) &&
+				Collections.disjoint(
+					_otherObjectFieldNames, objectFieldNames)) {
+
+				return true;
+			}
+
+			return false;
+		}
+
+		private final List<String> _entryClassNames = new ArrayList<>();
+		private final Set<String> _objectFieldNames = new LinkedHashSet<>();
+		private final Set<String> _otherObjectFieldNames = new HashSet<>();
+
+	}
+
+	private static class ObjectFieldsGroup {
+
+		public ObjectFieldsGroup(
+			Locale defaultLocale, ObjectField objectField) {
+
+			_defaultLocale = defaultLocale;
+			_objectField = objectField;
+		}
+
+		public void addObjectFieldName(
+			String entryClassName, String objectFieldName) {
+
+			List<String> objectFieldNames =
+				_objectFieldNamesMap.computeIfAbsent(
+					entryClassName, key -> new ArrayList<>());
+
+			objectFieldNames.add(objectFieldName);
+		}
+
+		public Locale getDefaultLocale() {
+			return _defaultLocale;
+		}
+
+		public ObjectField getObjectField() {
+			return _objectField;
+		}
+
+		public List<ObjectFieldNamesPartition> getObjectFieldNamesPartitions(
+			Map<String, Set<String>> objectFieldNamesMap) {
+
+			List<ObjectFieldNamesPartition> objectFieldNamesPartitions =
+				new ArrayList<>();
+
+			for (Map.Entry<String, List<String>> entry :
+					_objectFieldNamesMap.entrySet()) {
+
+				Set<String> otherObjectFieldNames = new HashSet<>(
+					objectFieldNamesMap.get(entry.getKey()));
+
+				otherObjectFieldNames.removeAll(entry.getValue());
+
+				ObjectFieldNamesPartition objectFieldNamesPartition =
+					_getObjectFieldNamesPartition(
+						entry.getValue(), objectFieldNamesPartitions,
+						otherObjectFieldNames);
+
+				objectFieldNamesPartition.add(
+					entry.getKey(), entry.getValue(), otherObjectFieldNames);
+			}
+
+			return objectFieldNamesPartitions;
+		}
+
+		private ObjectFieldNamesPartition _getObjectFieldNamesPartition(
+			List<String> objectFieldNames,
+			List<ObjectFieldNamesPartition> objectFieldNamesPartitions,
+			Set<String> otherObjectFieldNames) {
+
+			for (ObjectFieldNamesPartition objectFieldNamesPartition :
+					objectFieldNamesPartitions) {
+
+				if (objectFieldNamesPartition.isCompatible(
+						objectFieldNames, otherObjectFieldNames)) {
+
+					return objectFieldNamesPartition;
+				}
+			}
+
+			ObjectFieldNamesPartition objectFieldNamesPartition =
+				new ObjectFieldNamesPartition();
+
+			objectFieldNamesPartitions.add(objectFieldNamesPartition);
+
+			return objectFieldNamesPartition;
+		}
+
+		private final Locale _defaultLocale;
+		private final ObjectField _objectField;
+		private final Map<String, List<String>> _objectFieldNamesMap =
+			new LinkedHashMap<>();
+
+	}
 
 	private class KeywordTokenizer {
 
