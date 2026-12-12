@@ -63,6 +63,7 @@ import com.liferay.object.rest.dto.v1_0.Status;
 import com.liferay.object.rest.dto.v1_0.SystemProperties;
 import com.liferay.object.rest.filter.factory.FilterFactory;
 import com.liferay.object.rest.filter.parser.ObjectDefinitionFilterParser;
+import com.liferay.object.rest.internal.io.LimitedInputStream;
 import com.liferay.object.rest.internal.loader.AssetCategorizationLoader;
 import com.liferay.object.rest.internal.loader.FriendlyURLEntryUrlTitlesLoader;
 import com.liferay.object.rest.internal.loader.UsersLoader;
@@ -118,6 +119,7 @@ import com.liferay.portal.kernel.model.ExternalReferenceCodeModel;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.GroupedModel;
 import com.liferay.portal.kernel.model.PersistedModel;
+import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.search.BooleanClauseOccur;
 import com.liferay.portal.kernel.search.Field;
 import com.liferay.portal.kernel.search.Sort;
@@ -153,6 +155,7 @@ import com.liferay.portal.kernel.util.OrderByComparator;
 import com.liferay.portal.kernel.util.OrderByComparatorFactoryUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.UniqueUtil;
 import com.liferay.portal.kernel.util.Validator;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -2573,6 +2576,14 @@ public class DefaultObjectEntryManagerImpl
 		return facets;
 	}
 
+	private long _getFileContentLimit(long maximumFileSize) {
+		if ((maximumFileSize <= 0) || (maximumFileSize == Long.MAX_VALUE)) {
+			return 0;
+		}
+
+		return maximumFileSize + 1;
+	}
+
 	private long _getFileEntryGroupId(
 			String groupExternalReferenceCode,
 			ObjectDefinition objectDefinition, String scopeKey)
@@ -3752,10 +3763,24 @@ public class DefaultObjectEntryManagerImpl
 				URL url = _exportImportAttachmentManager.getURL(
 					fileEntry.getFileURL());
 
+				ObjectConfiguration objectConfiguration =
+					_configurationProvider.getCompanyConfiguration(
+						ObjectConfiguration.class, objectField.getCompanyId());
+
 				_validateFileURL(
-					objectField.getCompanyId(), fileEntry.getFileURL(), url);
+					fileEntry.getFileURL(), objectConfiguration, url);
 
 				URLConnection urlConnection = url.openConnection();
+
+				urlConnection.setConnectTimeout(
+					(int)(objectConfiguration.attachmentFileURLConnectTimeout() *
+						Time.SECOND));
+
+				long readTimeout =
+					objectConfiguration.attachmentFileURLReadTimeout() *
+						Time.SECOND;
+
+				urlConnection.setReadTimeout((int)readTimeout);
 
 				if (urlConnection instanceof
 						HttpURLConnection httpURLConnection) {
@@ -3774,8 +3799,26 @@ public class DefaultObjectEntryManagerImpl
 					}
 				}
 
+				User user = userLocalService.getUser(
+					serviceContext.getUserId());
+
+				boolean signedIn = !user.isGuestUser();
+
+				_attachmentManager.validateFileSize(
+					fileEntry.getName(), urlConnection.getContentLengthLong(),
+					objectField.getObjectFieldId(), signedIn);
+
 				fileContent = StreamUtil.toByteArray(
-					urlConnection.getInputStream());
+					new LimitedInputStream(
+						urlConnection.getInputStream(),
+						_getFileContentLimit(
+							_attachmentManager.getMaximumFileSize(
+								objectField.getObjectFieldId(), signedIn)),
+						readTimeout));
+
+				_attachmentManager.validateFileSize(
+					fileEntry.getName(), fileContent.length,
+					objectField.getObjectFieldId(), signedIn);
 			}
 			catch (IOException ioException) {
 				_log.error(ioException);
@@ -4750,7 +4793,8 @@ public class DefaultObjectEntryManagerImpl
 			serviceContext);
 	}
 
-	private void _validateFileURL(long companyId, String fileURL, URL url)
+	private void _validateFileURL(
+			String fileURL, ObjectConfiguration objectConfiguration, URL url)
 		throws Exception {
 
 		String protocol = url.getProtocol();
@@ -4775,10 +4819,6 @@ public class DefaultObjectEntryManagerImpl
 				"Unable to download file from " + fileURL +
 					" because host is not defined");
 		}
-
-		ObjectConfiguration objectConfiguration =
-			_configurationProvider.getCompanyConfiguration(
-				ObjectConfiguration.class, companyId);
 
 		String[] attachmentFileURLHostsAllowed =
 			objectConfiguration.attachmentFileURLHostsAllowed();
