@@ -8,6 +8,8 @@ package com.liferay.ai.hub.cell.util;
 import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
+import com.liferay.portal.kernel.log.Log;
+import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
@@ -16,6 +18,22 @@ import com.liferay.portal.kernel.service.UserLocalServiceUtil;
  * @author Stefano Motta
  */
 public class AIHubAgentDefinitionServiceAccountUtil {
+
+	public static User fetchServiceAccountUser(
+		String agentDefinitionExternalReferenceCode, long companyId) {
+
+		try {
+			return getServiceAccountUser(
+				agentDefinitionExternalReferenceCode, companyId);
+		}
+		catch (PortalException portalException) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(portalException);
+			}
+
+			return null;
+		}
+	}
 
 	public static String getExternalReferenceCode(
 		String agentDefinitionExternalReferenceCode) {
@@ -57,5 +75,8 @@ public class AIHubAgentDefinitionServiceAccountUtil {
 
 		return false;
 	}
+
+	private static final Log _log = LogFactoryUtil.getLog(
+		AIHubAgentDefinitionServiceAccountUtil.class);
 
 }

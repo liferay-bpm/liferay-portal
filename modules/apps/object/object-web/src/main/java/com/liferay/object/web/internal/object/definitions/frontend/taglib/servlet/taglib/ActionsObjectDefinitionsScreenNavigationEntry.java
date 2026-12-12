@@ -5,6 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.frontend.taglib.servlet.taglib;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.frontend.taglib.servlet.taglib.ScreenNavigationEntry;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutorRegistry;
@@ -64,7 +65,7 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 		httpServletRequest.setAttribute(
 			WebKeys.PORTLET_DISPLAY_CONTEXT,
 			new ObjectDefinitionsActionsDisplayContext(
-				httpServletRequest, _jsonFactory,
+				_aiHubCellClient, httpServletRequest, _jsonFactory,
 				_notificationTemplateLocalService,
 				_objectActionExecutorRegistry, _objectActionTriggerRegistry,
 				_objectDefinitionLocalService,
@@ -74,6 +75,9 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 
 		super.render(httpServletRequest, httpServletResponse);
 	}
+
+	@Reference
+	private AIHubCellClient _aiHubCellClient;
 
 	@Reference
 	private JSONFactory _jsonFactory;
