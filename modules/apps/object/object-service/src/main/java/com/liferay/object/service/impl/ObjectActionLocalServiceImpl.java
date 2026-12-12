@@ -5,6 +5,8 @@
 
 package com.liferay.object.service.impl;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.util.AIHubAgentObjectActionUtil;
 import com.liferay.dynamic.data.mapping.expression.CreateExpressionRequest;
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFactory;
 import com.liferay.notification.constants.NotificationConstants;
@@ -600,6 +602,24 @@ public class ObjectActionLocalServiceImpl
 		return false;
 	}
 
+	private boolean _isValidExpression(String expression) {
+		try {
+			_ddmExpressionFactory.createExpression(
+				CreateExpressionRequest.Builder.newBuilder(
+					expression
+				).build());
+
+			return true;
+		}
+		catch (Exception exception) {
+			if (_log.isDebugEnabled()) {
+				_log.debug(exception);
+			}
+
+			return false;
+		}
+	}
+
 	private Map<Locale, String> _populateLabelMap(
 		Map<Locale, String> labelMap, String name, Locale locale) {
 
@@ -626,6 +646,40 @@ public class ObjectActionLocalServiceImpl
 		populatedLabelMap.put(locale, name);
 
 		return populatedLabelMap;
+	}
+
+	private void _validateAIHubAgentPredefinedValues(
+		Map<String, Object> errorMessageKeys,
+		JSONArray predefinedValuesJSONArray) {
+
+		Map<String, String> predefinedValuesErrorMessageKeys = new HashMap<>();
+
+		for (int i = 0; i < predefinedValuesJSONArray.length(); i++) {
+			JSONObject predefinedValueJSONObject =
+				predefinedValuesJSONArray.getJSONObject(i);
+
+			String name = predefinedValueJSONObject.getString("name");
+			String value = predefinedValueJSONObject.getString("value");
+
+			if (Validator.isNull(value)) {
+				predefinedValuesErrorMessageKeys.put(name, "required");
+
+				continue;
+			}
+
+			if (predefinedValueJSONObject.getBoolean("inputAsValue") ||
+				_isValidExpression(value)) {
+
+				continue;
+			}
+
+			predefinedValuesErrorMessageKeys.put(name, "syntax-error");
+		}
+
+		if (MapUtil.isNotEmpty(predefinedValuesErrorMessageKeys)) {
+			errorMessageKeys.put(
+				"predefinedValues", predefinedValuesErrorMessageKeys);
+		}
 	}
 
 	private void _validateActive(
@@ -730,6 +784,19 @@ public class ObjectActionLocalServiceImpl
 			String objectActionExecutorKey, ObjectDefinition objectDefinition)
 		throws PortalException {
 
+		if (Objects.equals(
+				objectActionExecutorKey,
+				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT) &&
+			!AIHubAgentObjectActionUtil.isEnabled(
+				_aiHubCellClient, objectDefinition.getCompanyId())) {
+
+			throw new ObjectActionExecutorKeyException(
+				StringBundler.concat(
+					"The object action executor key ", objectActionExecutorKey,
+					" is not allowed for company ",
+					objectDefinition.getCompanyId()));
+		}
+
 		if (!_objectActionExecutorRegistry.hasObjectActionExecutor(
 				objectActionExecutorKey)) {
 
@@ -743,8 +810,8 @@ public class ObjectActionLocalServiceImpl
 		}
 
 		if (Objects.equals(
-				ObjectActionExecutorConstants.KEY_GROOVY,
-				objectActionExecutorKey) &&
+				objectActionExecutorKey,
+				ObjectActionExecutorConstants.KEY_GROOVY) &&
 			!_scriptManagementConfigurationHelper.
 				isAllowScriptContentToBeExecutedOrIncluded()) {
 
@@ -865,20 +932,10 @@ public class ObjectActionLocalServiceImpl
 
 		Map<String, Object> errorMessageKeys = new HashMap<>();
 
-		if (Validator.isNotNull(conditionExpression)) {
-			try {
-				_ddmExpressionFactory.createExpression(
-					CreateExpressionRequest.Builder.newBuilder(
-						conditionExpression
-					).build());
-			}
-			catch (Exception exception) {
-				if (_log.isDebugEnabled()) {
-					_log.debug(exception);
-				}
+		if (Validator.isNotNull(conditionExpression) &&
+			!_isValidExpression(conditionExpression)) {
 
-				errorMessageKeys.put("conditionExpression", "syntax-error");
-			}
+			errorMessageKeys.put("conditionExpression", "syntax-error");
 		}
 
 		if (Objects.equals(
@@ -950,6 +1007,23 @@ public class ObjectActionLocalServiceImpl
 					_jsonFactory.createJSONArray(
 						parametersUnicodeProperties.get("predefinedValues")));
 			}
+		}
+		else if (Objects.equals(
+					objectActionExecutorKey,
+					ObjectActionExecutorConstants.KEY_AI_HUB_AGENT)) {
+
+			if (Validator.isNull(
+					parametersUnicodeProperties.get(
+						"agentDefinitionExternalReferenceCode"))) {
+
+				errorMessageKeys.put(
+					"agentDefinitionExternalReferenceCode", "required");
+			}
+
+			_validateAIHubAgentPredefinedValues(
+				errorMessageKeys,
+				_jsonFactory.createJSONArray(
+					parametersUnicodeProperties.get("predefinedValues")));
 		}
 		else if (Objects.equals(
 					objectActionExecutorKey,
@@ -1106,24 +1180,13 @@ public class ObjectActionLocalServiceImpl
 			}
 
 			if (Validator.isNull(value) ||
-				predefinedValueJSONObject.getBoolean("inputAsValue")) {
+				predefinedValueJSONObject.getBoolean("inputAsValue") ||
+				_isValidExpression(value)) {
 
 				continue;
 			}
 
-			try {
-				_ddmExpressionFactory.createExpression(
-					CreateExpressionRequest.Builder.newBuilder(
-						value
-					).build());
-			}
-			catch (Exception exception) {
-				if (_log.isDebugEnabled()) {
-					_log.debug(exception);
-				}
-
-				predefinedValuesErrorMessageKeys.put(name, "syntax-error");
-			}
+			predefinedValuesErrorMessageKeys.put(name, "syntax-error");
 		}
 
 		if (Objects.equals(
@@ -1159,6 +1222,9 @@ public class ObjectActionLocalServiceImpl
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectActionLocalServiceImpl.class);
+
+	@Reference
+	private AIHubCellClient _aiHubCellClient;
 
 	@Reference
 	private DDMExpressionFactory _ddmExpressionFactory;
