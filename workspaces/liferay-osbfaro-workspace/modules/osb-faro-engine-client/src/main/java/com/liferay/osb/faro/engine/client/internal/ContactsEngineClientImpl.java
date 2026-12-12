@@ -18,6 +18,7 @@ import com.liferay.osb.faro.engine.client.model.Account;
 import com.liferay.osb.faro.engine.client.model.AccountDetails;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycle;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleMetric;
+import com.liferay.osb.faro.engine.client.model.AccountLifecycleMetricDefinition;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStageMetric;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStageRule;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStageTransition;
@@ -150,6 +151,24 @@ public class ContactsEngineClientImpl
 		return post(
 			faroProject, Rels.ACCOUNT_LIFECYCLES, accountLifecycle,
 			AccountLifecycle.class, uriVariables);
+	}
+
+	@Override
+	public AccountLifecycleMetricDefinition addAccountLifecycleMetricDefinition(
+		FaroProject faroProject,
+		AccountLifecycleMetricDefinition accountLifecycleMetricDefinition,
+		String channelId, long userId) {
+
+		_setAuthor(accountLifecycleMetricDefinition, userId);
+
+		Map<String, Object> uriVariables = getUriVariables(faroProject);
+
+		uriVariables.put("channelId", channelId);
+
+		return post(
+			faroProject, Rels.ACCOUNT_LIFECYCLE_METRICS,
+			accountLifecycleMetricDefinition,
+			AccountLifecycleMetricDefinition.class, uriVariables);
 	}
 
 	@Override
@@ -491,6 +510,21 @@ public class ContactsEngineClientImpl
 	}
 
 	@Override
+	public void deleteAccountLifecycleMetricDefinition(
+			FaroProject faroProject, String id,
+			String replacementAccountLifecycleMetricId)
+		throws FaroEngineClientException {
+
+		Map<String, Object> uriVariables = getUriVariables(faroProject, id);
+
+		uriVariables.put(
+			"replacementAccountLifecycleMetricId",
+			replacementAccountLifecycleMetricId);
+
+		delete(faroProject, Rels.ACCOUNT_LIFECYCLE_METRIC, uriVariables);
+	}
+
+	@Override
 	public void deleteBlockedKeywords(FaroProject faroProject, List<String> ids)
 		throws FaroEngineClientException {
 
@@ -815,6 +849,38 @@ public class ContactsEngineClientImpl
 		PagedModel<?, Account> pagedModel = get(
 			faroProject, Rels.ACCOUNT_LIFECYCLE_ACCOUNTS,
 			new ParameterizedTypeReference<EntityModelPagedModel<Account>>() {
+			},
+			uriVariables);
+
+		return pagedModel.getResults();
+	}
+
+	@Override
+	public Results<AccountLifecycleMetricDefinition>
+			getAccountLifecycleMetricDefinitions(
+				FaroProject faroProject, Long channelId, String query,
+				String source, int cur, int delta)
+		throws FaroEngineClientException {
+
+		Map<String, Object> uriVariables = getUriVariables(
+			faroProject, cur, delta, null);
+
+		if (Validator.isNotNull(channelId)) {
+			uriVariables.put("channelId", channelId);
+		}
+
+		if (Validator.isNotNull(query)) {
+			uriVariables.put("query", query);
+		}
+
+		if (Validator.isNotNull(source)) {
+			uriVariables.put("source", StringUtil.toUpperCase(source));
+		}
+
+		PagedModel<?, AccountLifecycleMetricDefinition> pagedModel = get(
+			faroProject, Rels.ACCOUNT_LIFECYCLE_METRICS,
+			new ParameterizedTypeReference
+				<EntityModelPagedModel<AccountLifecycleMetricDefinition>>() {
 			},
 			uriVariables);
 
@@ -3860,11 +3926,18 @@ public class ContactsEngineClientImpl
 
 	@Override
 	public AccountLifecycle patchAccountLifecycle(
-		FaroProject faroProject, String id, Boolean defaultAccountLifecycle) {
+		FaroProject faroProject, String id,
+		List<AccountLifecycleMetricDefinition>
+			accountLifecycleMetricDefinitions,
+		Boolean defaultAccountLifecycle, long userId) {
 
 		AccountLifecycle accountLifecycle = new AccountLifecycle();
 
+		accountLifecycle.setAccountLifecycleMetricDefinitions(
+			accountLifecycleMetricDefinitions);
 		accountLifecycle.setDefaultAccountLifecycle(defaultAccountLifecycle);
+
+		_setAuthor(accountLifecycle, userId);
 
 		return patch(
 			faroProject, Rels.ACCOUNT_LIFECYCLE, id, accountLifecycle,
@@ -3996,6 +4069,23 @@ public class ContactsEngineClientImpl
 			faroProject, Rels.ACCOUNT_LIFECYCLE, accountLifecycle,
 			AccountLifecycle.class,
 			getUriVariables(faroProject, accountLifecycle.getId()));
+	}
+
+	@Override
+	public AccountLifecycleMetricDefinition
+		updateAccountLifecycleMetricDefinition(
+			FaroProject faroProject,
+			AccountLifecycleMetricDefinition accountLifecycleMetricDefinition,
+			long userId) {
+
+		_setAuthor(accountLifecycleMetricDefinition, userId);
+
+		return put(
+			faroProject, Rels.ACCOUNT_LIFECYCLE_METRIC,
+			accountLifecycleMetricDefinition,
+			AccountLifecycleMetricDefinition.class,
+			getUriVariables(
+				faroProject, accountLifecycleMetricDefinition.getId()));
 	}
 
 	@Override
@@ -4332,6 +4422,20 @@ public class ContactsEngineClientImpl
 
 		accountLifecycle.setAuthorId(author.getId());
 		accountLifecycle.setAuthorName(author.getName());
+	}
+
+	private void _setAuthor(
+		AccountLifecycleMetricDefinition accountLifecycleMetricDefinition,
+		long userId) {
+
+		Author author = getAuthor(userId);
+
+		if (author == null) {
+			return;
+		}
+
+		accountLifecycleMetricDefinition.setAuthorId(author.getId());
+		accountLifecycleMetricDefinition.setAuthorName(author.getName());
 	}
 
 	private static final String _FARO_TEMP_FIELD = "faro_temp_field";

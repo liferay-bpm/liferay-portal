@@ -11,11 +11,13 @@ export type DefaultValue = {
 };
 
 export type DefaultValuesProps = {
+	entriesCount: number;
 	externalReferenceCode: string | null;
 	folderExternalReferenceCode: string;
 	groupId: number;
 	inheritedItems: InheritedDefaultValue[];
 	items: DefaultValue[];
+	subfoldersCount: number;
 };
 
 export type EditFolderNavigation = 'default-values' | 'general';
@@ -23,7 +25,7 @@ export type EditFolderNavigation = 'default-values' | 'general';
 export type EditFolderValues = {
 	defaultValues: DefaultValue[];
 	description: string;
-	name: string;
+	name: Liferay.Language.LocalizedValue<string>;
 };
 
 export type InheritedDefaultValue = DefaultValue & {

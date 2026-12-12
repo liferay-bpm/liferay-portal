@@ -605,6 +605,7 @@ test(
 		apiHelpers,
 		commerceAdminChannelsPage,
 		commerceThemeMiniumCatalogPage,
+		commerceThemeMiniumPage,
 		page,
 		site,
 	}) => {
@@ -663,6 +664,8 @@ test(
 			await page.goto(`/web/${site.name}${layout.friendlyUrlPath}`, {
 				waitUntil: 'networkidle',
 			});
+
+			await commerceThemeMiniumPage.closeProductMenu();
 
 			await commerceThemeMiniumCatalogPage.openAccountSelectorDropdown();
 

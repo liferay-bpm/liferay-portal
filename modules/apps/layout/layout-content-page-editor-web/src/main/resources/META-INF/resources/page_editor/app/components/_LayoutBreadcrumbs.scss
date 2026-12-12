@@ -3,7 +3,9 @@ $prefix: '.page-editor__layout-breadcrumbs';
 
 html#{$cadmin-selector} {
 	#{$prefix} {
+		background-color: $cadmin-white;
 		bottom: 0;
+		box-shadow: 0 -1px 0 0 $cadmin-c-divider-color;
 		height: $layoutBreadcrumbHeight;
 		left: $sidebarButtonWidth;
 		right: $defaultSidebarContentWidth;
@@ -28,6 +30,14 @@ html#{$cadmin-selector} {
 
 	#{$prefix} .breadcrumb {
 		flex-wrap: nowrap;
+	}
+
+	#{$prefix} .breadcrumb-bar {
+		align-items: center;
+	}
+
+	#{$prefix} .breadcrumb-toggle {
+		margin-top: 0;
 	}
 
 	#{$prefix} .breadcrumb-item {

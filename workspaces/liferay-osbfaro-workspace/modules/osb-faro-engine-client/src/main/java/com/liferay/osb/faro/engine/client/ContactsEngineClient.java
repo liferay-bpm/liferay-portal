@@ -10,6 +10,7 @@ import com.liferay.osb.faro.engine.client.model.Account;
 import com.liferay.osb.faro.engine.client.model.AccountDetails;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycle;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleMetric;
+import com.liferay.osb.faro.engine.client.model.AccountLifecycleMetricDefinition;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStageMetric;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStageTransition;
 import com.liferay.osb.faro.engine.client.model.AccountLifecycleStatus;
@@ -85,6 +86,11 @@ public interface ContactsEngineClient {
 		FaroProject faroProject, AccountLifecycle accountLifecycle,
 		String channelId, long userId);
 
+	public AccountLifecycleMetricDefinition addAccountLifecycleMetricDefinition(
+		FaroProject faroProject,
+		AccountLifecycleMetricDefinition accountLifecycleMetricDefinition,
+		String channelId, long userId);
+
 	public Results<BlockedKeyword> addBlockedKeywords(
 		FaroProject faroProject, List<String> keywords);
 
@@ -148,6 +154,11 @@ public interface ContactsEngineClient {
 		FaroProject faroProject, FaroUser faroUser, List<String> ids);
 
 	public void deleteAccountLifecycle(FaroProject faroProject, String id)
+		throws FaroEngineClientException;
+
+	public void deleteAccountLifecycleMetricDefinition(
+			FaroProject faroProject, String id,
+			String replacementAccountLifecycleMetricId)
 		throws FaroEngineClientException;
 
 	public void deleteBlockedKeywords(FaroProject faroProject, List<String> ids)
@@ -223,6 +234,12 @@ public interface ContactsEngineClient {
 	public Results<Account> getAccountLifecycleAccounts(
 			FaroProject faroProject, String filterString, String id,
 			String query, int cur, int delta, String sortString)
+		throws FaroEngineClientException;
+
+	public Results<AccountLifecycleMetricDefinition>
+			getAccountLifecycleMetricDefinitions(
+				FaroProject faroProject, Long channelId, String query,
+				String source, int cur, int delta)
 		throws FaroEngineClientException;
 
 	public List<AccountLifecycleMetric> getAccountLifecycleMetrics(
@@ -685,7 +702,10 @@ public interface ContactsEngineClient {
 		throws Exception;
 
 	public AccountLifecycle patchAccountLifecycle(
-		FaroProject faroProject, String id, Boolean defaultAccountLifecycle);
+		FaroProject faroProject, String id,
+		List<AccountLifecycleMetricDefinition>
+			accountLifecycleMetricDefinitions,
+		Boolean defaultAccountLifecycle, long userId);
 
 	public Channel patchChannel(
 		FaroProject faroProject, String id, String name);
@@ -724,6 +744,12 @@ public interface ContactsEngineClient {
 	public AccountLifecycle updateAccountLifecycle(
 		FaroProject faroProject, AccountLifecycle accountLifecycle,
 		long userId);
+
+	public AccountLifecycleMetricDefinition
+		updateAccountLifecycleMetricDefinition(
+			FaroProject faroProject,
+			AccountLifecycleMetricDefinition accountLifecycleMetricDefinition,
+			long userId);
 
 	public AccountLifecycle updateAccountLifecycleStageRule(
 		FaroProject faroProject, String filterMetadata, String filterString,

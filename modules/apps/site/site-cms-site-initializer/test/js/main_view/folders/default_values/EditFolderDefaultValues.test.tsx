@@ -23,6 +23,10 @@ jest.mock('frontend-js-components-web', () => ({
 const mockFolder = {
 	description: 'Folder description',
 	id: 123,
+	label_i18n: {
+		en_US: 'My Folder',
+		es_ES: 'Mi carpeta',
+	},
 	scopeKey: 'Default',
 	title: 'My Folder',
 };
@@ -74,12 +78,14 @@ describe('EditFolderDefaultValues', () => {
 
 	const renderComponent = async (
 		skipFirstRender = false,
-		navigation = ''
+		navigation = '',
+		entriesCount = 5
 	) => {
 		const renderResult = render(
 			<EditFolderDefaultValues
 				backURL="/back"
 				defaultValues={{
+					entriesCount,
 					externalReferenceCode: 'defaultValuesERC',
 					folderExternalReferenceCode: 'folderERC',
 					groupId: 20121,
@@ -91,6 +97,7 @@ describe('EditFolderDefaultValues', () => {
 							value: {en_US: 'Title'},
 						},
 					],
+					subfoldersCount: 2,
 				}}
 				folderId={String(mockFolder.id)}
 				navigation={navigation}
@@ -138,6 +145,21 @@ describe('EditFolderDefaultValues', () => {
 			expect(combobox).toHaveValue(mockFolder.scopeKey);
 		});
 		expect(combobox).toHaveAttribute('aria-readonly', 'true');
+	});
+
+	it('shows the subfolders and entries inside the folder', async () => {
+		await renderComponent();
+
+		const summary = screen
+			.getByText('inside-this-folder')
+			.closest('section') as HTMLElement;
+
+		expect(
+			within(summary).getByText('subfolders').nextElementSibling
+		).toHaveTextContent('2');
+		expect(
+			within(summary).getByText('entries').nextElementSibling
+		).toHaveTextContent('5');
 	});
 
 	it('lists the unsaved changes', async () => {
@@ -270,6 +292,10 @@ describe('EditFolderDefaultValues', () => {
 				description: 'Updated Description',
 				id: 123,
 				label: 'Updated Folder Name',
+				label_i18n: {
+					en_US: 'Updated Folder Name',
+					es_ES: 'Mi carpeta',
+				},
 				title: 'Updated Folder Name',
 			});
 		});
@@ -282,6 +308,31 @@ describe('EditFolderDefaultValues', () => {
 				type: 'success',
 			})
 		);
+	});
+
+	it('keeps the title in the default language when the user language is not the default one', async () => {
+		const getLanguageIdSpy = jest
+			.spyOn(Liferay.ThemeDisplay, 'getLanguageId')
+			.mockReturnValue('es_ES');
+
+		try {
+			await renderComponent();
+
+			await userEvent.click(screen.getByRole('button', {name: 'save'}));
+
+			await waitFor(() => {
+				expect(updateFolderSpy).toHaveBeenCalledWith({
+					description: mockFolder.description,
+					id: 123,
+					label: 'Mi carpeta',
+					label_i18n: mockFolder.label_i18n,
+					title: 'My Folder',
+				});
+			});
+		}
+		finally {
+			getLanguageIdSpy.mockRestore();
+		}
 	});
 
 	it('saves the changed default values after the folder', async () => {
@@ -340,7 +391,9 @@ describe('EditFolderDefaultValues', () => {
 				'all-values,-including-overridden-ones'
 			)
 		);
-		await userEvent.click(screen.getByRole('button', {name: 'apply'}));
+		await userEvent.click(
+			screen.getByRole('button', {name: 'apply-to-x-items'})
+		);
 
 		await waitFor(() => {
 			expect(postSpy).toHaveBeenCalledWith('/o/bulk/v1.0/bulk-action', {
@@ -369,6 +422,20 @@ describe('EditFolderDefaultValues', () => {
 		});
 	});
 
+	it('disables applying the default values without entries to apply them to', async () => {
+		await renderComponent(false, '', 0);
+
+		await userEvent.click(
+			screen.getByRole('button', {name: 'more-options'})
+		);
+
+		expect(
+			await screen.findByRole('menuitem', {
+				name: 'save-and-apply-to-items',
+			})
+		).toBeDisabled();
+	});
+
 	it('stays on the page when the default values cannot be applied', async () => {
 		postSpy.mockResolvedValue({data: null, error: 'Apply failed!'});
 
@@ -376,7 +443,7 @@ describe('EditFolderDefaultValues', () => {
 
 		await openApplyModal();
 		await userEvent.click(
-			await screen.findByRole('button', {name: 'apply'})
+			await screen.findByRole('button', {name: 'apply-to-x-items'})
 		);
 
 		await waitFor(() => {

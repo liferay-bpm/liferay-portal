@@ -43,6 +43,7 @@ import com.liferay.headless.admin.user.internal.dto.v1_0.util.ServiceBuilderEmai
 import com.liferay.headless.admin.user.internal.dto.v1_0.util.ServiceBuilderPhoneUtil;
 import com.liferay.headless.admin.user.internal.dto.v1_0.util.ServiceBuilderWebsiteUtil;
 import com.liferay.headless.admin.user.internal.odata.entity.v1_0.AccountEntityModel;
+import com.liferay.headless.admin.user.internal.util.v1_0.OrganizationUtil;
 import com.liferay.headless.admin.user.internal.util.v1_0.ResourcePermissionUtil;
 import com.liferay.headless.admin.user.resource.v1_0.AccountResource;
 import com.liferay.headless.common.spi.odata.entity.EntityFieldsUtil;
@@ -68,6 +69,7 @@ import com.liferay.portal.kernel.search.filter.TermFilter;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.service.AddressLocalService;
+import com.liferay.portal.kernel.service.AddressService;
 import com.liferay.portal.kernel.service.ContactService;
 import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ListTypeLocalService;
@@ -372,6 +374,10 @@ public class AccountResourceImpl
 			Filter filter, Pagination pagination, Sort[] sorts)
 		throws Exception {
 
+		com.liferay.portal.kernel.model.Organization
+			serviceBuilderOrganization = OrganizationUtil.getOrganization(
+				_organizationResourceDTOConverter, organizationId);
+
 		return _getOrganizationAccountsPage(
 			Collections.emptyMap(),
 			booleanQuery -> {
@@ -382,9 +388,7 @@ public class AccountResourceImpl
 					new TermFilter(
 						"organizationIds",
 						String.valueOf(
-							DTOConverterUtil.getModelPrimaryKey(
-								_organizationResourceDTOConverter,
-								organizationId))),
+							serviceBuilderOrganization.getOrganizationId())),
 					BooleanClauseOccur.MUST);
 			},
 			search, filter, pagination, sorts);
@@ -967,9 +971,8 @@ public class AccountResourceImpl
 		if (Validator.isNotNull(
 				account.getDefaultBillingAddressExternalReferenceCode())) {
 
-			Address address = _addressLocalService.getOrAddEmptyAddress(
+			Address address = _addressService.getOrAddEmptyAddress(
 				account.getDefaultBillingAddressExternalReferenceCode(),
-				contextCompany.getCompanyId(), contextUser.getUserId(),
 				AccountEntry.class.getName(), accountEntryId);
 
 			return address.getAddressId();
@@ -979,13 +982,14 @@ public class AccountResourceImpl
 			account.getDefaultBillingAddressId());
 
 		if (billingAddressId != 0) {
-			return billingAddressId;
+			Address address = _addressService.getAddress(billingAddressId);
+
+			return address.getAddressId();
 		}
 
-		Address address =
-			_addressLocalService.fetchAddressByExternalReferenceCode(
-				account.getDefaultBillingAddressExternalReferenceCode(),
-				contextCompany.getCompanyId());
+		Address address = _addressService.fetchAddressByExternalReferenceCode(
+			account.getDefaultBillingAddressExternalReferenceCode(),
+			contextCompany.getCompanyId());
 
 		if (address != null) {
 			return address.getAddressId();
@@ -1001,9 +1005,8 @@ public class AccountResourceImpl
 		if (Validator.isNotNull(
 				account.getDefaultShippingAddressExternalReferenceCode())) {
 
-			Address address = _addressLocalService.getOrAddEmptyAddress(
+			Address address = _addressService.getOrAddEmptyAddress(
 				account.getDefaultShippingAddressExternalReferenceCode(),
-				contextCompany.getCompanyId(), contextUser.getUserId(),
 				AccountEntry.class.getName(), accountEntryId);
 
 			return address.getAddressId();
@@ -1013,13 +1016,14 @@ public class AccountResourceImpl
 			account.getDefaultShippingAddressId());
 
 		if (shippingAddressId != 0) {
-			return shippingAddressId;
+			Address address = _addressService.getAddress(shippingAddressId);
+
+			return address.getAddressId();
 		}
 
-		Address address =
-			_addressLocalService.fetchAddressByExternalReferenceCode(
-				account.getDefaultShippingAddressExternalReferenceCode(),
-				contextCompany.getCompanyId());
+		Address address = _addressService.fetchAddressByExternalReferenceCode(
+			account.getDefaultShippingAddressExternalReferenceCode(),
+			contextCompany.getCompanyId());
 
 		if (address != null) {
 			return address.getAddressId();
@@ -1290,7 +1294,8 @@ public class AccountResourceImpl
 
 	private Account _toAccount(AccountEntry accountEntry) throws Exception {
 		return _accountResourceDTOConverter.toDTO(
-			_getDTOConverterContext(accountEntry.getAccountEntryId()));
+			_getDTOConverterContext(accountEntry.getAccountEntryId()),
+			accountEntry);
 	}
 
 	private Account _toAccount(
@@ -1313,7 +1318,8 @@ public class AccountResourceImpl
 				contextAcceptLanguage.isAcceptAllLanguages(), actionsMap,
 				_dtoConverterRegistry, accountId,
 				contextAcceptLanguage.getPreferredLocale(), contextUriInfo,
-				contextUser));
+				contextUser),
+			_accountEntryLocalService.getAccountEntry(accountId));
 	}
 
 	private AccountEntry _updateNestedResources(
@@ -1472,6 +1478,9 @@ public class AccountResourceImpl
 
 	@Reference
 	private AddressLocalService _addressLocalService;
+
+	@Reference
+	private AddressService _addressService;
 
 	@Reference
 	private AssetCategoryService _assetCategoryService;

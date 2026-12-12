@@ -57,6 +57,8 @@ import com.mashape.unirest.http.exceptions.UnirestException;
 import com.mashape.unirest.request.GetRequest;
 import com.mashape.unirest.request.HttpRequestWithBody;
 
+import com.microsoft.aad.msal4j.MsalInteractionRequiredException;
+
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -65,6 +67,7 @@ import java.net.MalformedURLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -784,6 +787,14 @@ public class SharepointExtRepository implements ExtRepository {
 					sharepointRepositoryTokenBroker.requestAccessTokenSilently(
 						token);
 
+			if (sharepointRepositoryAuthenticationResult == null) {
+				_tokenStore.delete(
+					_sharepointRepositoryConfiguration.name(),
+					PrincipalThreadLocal.getUserId());
+
+				throw new PrincipalException();
+			}
+
 			_tokenStore.save(
 				_sharepointRepositoryConfiguration.name(),
 				PrincipalThreadLocal.getUserId(),
@@ -791,10 +802,28 @@ public class SharepointExtRepository implements ExtRepository {
 
 			return sharepointRepositoryAuthenticationResult.getAccessToken();
 		}
-		catch (ExecutionException | InterruptedException | MalformedURLException
-					exception) {
+		catch (ExecutionException executionException) {
+			if (!(executionException.getCause() instanceof
+					MsalInteractionRequiredException)) {
 
+				throw new PortalException(executionException);
+			}
+
+			_tokenStore.delete(
+				_sharepointRepositoryConfiguration.name(),
+				PrincipalThreadLocal.getUserId());
+
+			throw new PrincipalException(executionException);
+		}
+		catch (InterruptedException | MalformedURLException exception) {
 			throw new PortalException(exception);
+		}
+		catch (NoSuchElementException noSuchElementException) {
+			_tokenStore.delete(
+				_sharepointRepositoryConfiguration.name(),
+				PrincipalThreadLocal.getUserId());
+
+			throw new PrincipalException(noSuchElementException);
 		}
 	}
 
