@@ -5,6 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.frontend.taglib.servlet.taglib;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.frontend.taglib.servlet.taglib.ScreenNavigationEntry;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutorRegistry;
@@ -17,7 +18,9 @@ import com.liferay.object.web.internal.object.definitions.constants.ObjectDefini
 import com.liferay.object.web.internal.object.definitions.display.context.ObjectDefinitionsActionsDisplayContext;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.util.WebKeys;
 import com.liferay.portal.security.script.management.configuration.helper.ScriptManagementConfigurationHelper;
 
@@ -64,16 +67,21 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 		httpServletRequest.setAttribute(
 			WebKeys.PORTLET_DISPLAY_CONTEXT,
 			new ObjectDefinitionsActionsDisplayContext(
-				httpServletRequest, _jsonFactory,
-				_notificationTemplateLocalService,
+				_aiHubCellClientSnapshot.get(), httpServletRequest,
+				_jsonFactory, _notificationTemplateLocalService,
 				_objectActionExecutorRegistry, _objectActionTriggerRegistry,
 				_objectDefinitionLocalService,
 				_objectDefinitionModelResourcePermission,
 				_objectFieldLocalService, _objectFolderLocalService,
-				_scriptManagementConfigurationHelper));
+				_scriptManagementConfigurationHelper, _userLocalService));
 
 		super.render(httpServletRequest, httpServletResponse);
 	}
+
+	private static final Snapshot<AIHubCellClient> _aiHubCellClientSnapshot =
+		new Snapshot<>(
+			ActionsObjectDefinitionsScreenNavigationEntry.class,
+			AIHubCellClient.class, null, true);
 
 	@Reference
 	private JSONFactory _jsonFactory;
@@ -105,5 +113,8 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 	@Reference
 	private ScriptManagementConfigurationHelper
 		_scriptManagementConfigurationHelper;
+
+	@Reference
+	private UserLocalService _userLocalService;
 
 }
