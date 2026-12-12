@@ -62,7 +62,6 @@ public interface ObjectEntryService extends BaseService {
 			ServiceContext serviceContext)
 		throws PortalException;
 
-	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public void checkAddObjectEntryPermission(
 			long groupId, long objectDefinitionId, long objectEntryFolderId,
 			Map<String, Serializable> values)
@@ -227,4 +226,4 @@ public interface ObjectEntryService extends BaseService {
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:984505070
+// LIFERAY-SERVICE-BUILDER-HASH:363587643
