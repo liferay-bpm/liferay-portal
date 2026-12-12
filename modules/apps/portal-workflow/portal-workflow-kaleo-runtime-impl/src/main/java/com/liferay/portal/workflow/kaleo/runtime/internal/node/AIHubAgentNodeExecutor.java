@@ -163,7 +163,7 @@ public class AIHubAgentNodeExecutor extends BaseNodeExecutor {
 
 			responseBodyJSONObject =
 				_aiHubCellClient.postAIHubAgentInstanceAsServiceAccount(
-					kaleoInstanceToken.getCompanyId(), contextJSONObject,
+					false, kaleoInstanceToken.getCompanyId(), contextJSONObject,
 					kaleoNodeSettingValues.get(
 						"agentDefinitionExternalReferenceCode"),
 					GetterUtil.getInteger(
@@ -172,7 +172,7 @@ public class AIHubAgentNodeExecutor extends BaseNodeExecutor {
 		else {
 			responseBodyJSONObject =
 				_aiHubCellClient.postAIHubAgentInstanceAsUser(
-					kaleoInstanceToken.getCompanyId(), contextJSONObject,
+					false, kaleoInstanceToken.getCompanyId(), contextJSONObject,
 					kaleoNodeSettingValues.get(
 						"agentDefinitionExternalReferenceCode"),
 					GetterUtil.getInteger(
