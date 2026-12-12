@@ -3812,8 +3812,9 @@ public class DefaultObjectEntryManagerImpl
 				URLConnection urlConnection = url.openConnection();
 
 				urlConnection.setConnectTimeout(
-					(int)(objectConfiguration.attachmentFileURLConnectTimeout() *
-						Time.SECOND));
+					(int)
+						(objectConfiguration.attachmentFileURLConnectTimeout() *
+							Time.SECOND));
 
 				long readTimeout =
 					objectConfiguration.attachmentFileURLReadTimeout() *
