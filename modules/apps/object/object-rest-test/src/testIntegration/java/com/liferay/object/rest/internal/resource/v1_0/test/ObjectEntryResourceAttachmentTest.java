@@ -520,6 +520,7 @@ public class ObjectEntryResourceAttachmentTest
 
 					Assert.assertEquals(
 						"FORBIDDEN", jsonObject.getString("status"));
+
 					Assert.assertEquals(0, requestsCount.get());
 				}
 			));
@@ -888,9 +889,7 @@ public class ObjectEntryResourceAttachmentTest
 
 			// Host sending the file too slowly
 
-			countDownLatch = new CountDownLatch(1);
-
-			CountDownLatch slowCountDownLatch = countDownLatch;
+			CountDownLatch slowCountDownLatch = new CountDownLatch(1);
 
 			try {
 				_testFileURL(
@@ -911,7 +910,7 @@ public class ObjectEntryResourceAttachmentTest
 						fileURL, objectDefinition));
 			}
 			finally {
-				countDownLatch.countDown();
+				slowCountDownLatch.countDown();
 			}
 		}
 	}

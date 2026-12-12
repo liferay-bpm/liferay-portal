@@ -10,7 +10,6 @@ import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
 
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
 
 import java.net.SocketTimeoutException;
@@ -121,7 +120,7 @@ public class LimitedInputStreamTest {
 	}
 
 	private byte[] _toByteArray(byte[] bytes, long limit, long timeout)
-		throws IOException {
+		throws Exception {
 
 		return StreamUtil.toByteArray(
 			new LimitedInputStream(
