@@ -5,6 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.portlet.action;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutorRegistry;
 import com.liferay.object.action.trigger.ObjectActionTriggerRegistry;
@@ -61,6 +62,7 @@ public class AddObjectActionMVCRenderCommand implements MVCRenderCommand {
 			renderRequest.setAttribute(
 				WebKeys.PORTLET_DISPLAY_CONTEXT,
 				new ObjectDefinitionsActionsDisplayContext(
+					_aiHubCellClient,
 					_portal.getHttpServletRequest(renderRequest), _jsonFactory,
 					_notificationTemplateLocalService,
 					_objectActionExecutorRegistry, _objectActionTriggerRegistry,
@@ -75,6 +77,9 @@ public class AddObjectActionMVCRenderCommand implements MVCRenderCommand {
 
 		return "/object_definitions/add_object_action.jsp";
 	}
+
+	@Reference
+	private AIHubCellClient _aiHubCellClient;
 
 	@Reference
 	private JSONFactory _jsonFactory;
