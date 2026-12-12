@@ -90,7 +90,7 @@ public class AIHubCellClientImpl implements AIHubCellClient {
 
 	@Override
 	public JSONObject postAIHubAgentInstanceAsServiceAccount(
-			long companyId, JSONObject contextJSONObject,
+			boolean asynchronous, long companyId, JSONObject contextJSONObject,
 			String externalReferenceCode, int timeout)
 		throws Exception {
 
@@ -115,15 +115,16 @@ public class AIHubCellClientImpl implements AIHubCellClient {
 				externalReferenceCode, companyId);
 
 		return _postAIHubAgentInstance(
-			accessTokenJSONObject.getString("access_token"), contextJSONObject,
-			externalReferenceCode, aiHubCellConfiguration.serviceURL(), timeout,
+			accessTokenJSONObject.getString("access_token"), asynchronous,
+			contextJSONObject, externalReferenceCode,
+			aiHubCellConfiguration.serviceURL(), timeout,
 			AIHubCellUserTokenWebCacheItem.get(
 				_localOAuthClient, oAuth2Application, user.getUserId()));
 	}
 
 	@Override
 	public JSONObject postAIHubAgentInstanceAsUser(
-			long companyId, JSONObject contextJSONObject,
+			boolean asynchronous, long companyId, JSONObject contextJSONObject,
 			String externalReferenceCode, int timeout, long userId)
 		throws Exception {
 
@@ -132,7 +133,7 @@ public class AIHubCellClientImpl implements AIHubCellClient {
 				getAuthorizationTokenJSONObject(companyId, userId);
 
 		return _postAIHubAgentInstance(
-			authorizationTokenJSONObject.getString("accessToken"),
+			authorizationTokenJSONObject.getString("accessToken"), asynchronous,
 			contextJSONObject, externalReferenceCode,
 			authorizationTokenJSONObject.getString("serviceURL"), timeout,
 			authorizationTokenJSONObject.getString("userToken"));
@@ -191,9 +192,9 @@ public class AIHubCellClientImpl implements AIHubCellClient {
 	}
 
 	private JSONObject _postAIHubAgentInstance(
-			String accessToken, JSONObject contextJSONObject,
-			String externalReferenceCode, String serviceURL, int timeout,
-			String userToken)
+			String accessToken, boolean asynchronous,
+			JSONObject contextJSONObject, String externalReferenceCode,
+			String serviceURL, int timeout, String userToken)
 		throws Exception {
 
 		Http.Options options = new Http.Options();
@@ -207,7 +208,7 @@ public class AIHubCellClientImpl implements AIHubCellClient {
 			JSONUtil.put(
 				"agentDefinitionExternalReferenceCode", externalReferenceCode
 			).put(
-				"asynchronous", false
+				"asynchronous", asynchronous
 			).put(
 				"context", contextJSONObject
 			).toString(),
