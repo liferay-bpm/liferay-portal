@@ -494,10 +494,10 @@ public class ObjectEntryResourceAttachmentTest
 
 		roleLocalService.addUserRole(user.getUserId(), role.getRoleId());
 
-		AtomicInteger requestCount = new AtomicInteger();
+		AtomicInteger requestsCount = new AtomicInteger();
 
 		_testFileURL(
-			httpExchange -> _sendTextFile(httpExchange, requestCount),
+			httpExchange -> _sendTextFile(httpExchange, requestsCount),
 			fileURL -> HTTPTestUtil.customize(
 			).withCredentials(
 				userName + "@liferay.com", userPassword
@@ -520,7 +520,7 @@ public class ObjectEntryResourceAttachmentTest
 
 					Assert.assertEquals(
 						"FORBIDDEN", jsonObject.getString("status"));
-					Assert.assertEquals(0, requestCount.get());
+					Assert.assertEquals(0, requestsCount.get());
 				}
 			));
 	}
@@ -766,6 +766,27 @@ public class ObjectEntryResourceAttachmentTest
 
 		long maximumFileSize = MAX_FILE_SIZE_VALUE * 1024 * 1024;
 
+		// Content length exceeding the maximum file size, body never sent
+
+		CountDownLatch countDownLatch = new CountDownLatch(1);
+
+		try {
+			_testFileURL(
+				httpExchange -> {
+					httpExchange.sendResponseHeaders(
+						HttpURLConnection.HTTP_OK, maximumFileSize + 1);
+
+					_await(countDownLatch);
+
+					httpExchange.close();
+				},
+				fileURL -> _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
+					fileURL, objectDefinition));
+		}
+		finally {
+			countDownLatch.countDown();
+		}
+
 		// File within the maximum file size
 
 		byte[] bytes = DLTestUtil.randomTextFileBytes();
@@ -792,27 +813,6 @@ public class ObjectEntryResourceAttachmentTest
 					group.getGroupId()),
 				null, objectDefinition,
 				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE));
-
-		// Content length exceeding the maximum file size, body never sent
-
-		CountDownLatch countDownLatch = new CountDownLatch(1);
-
-		try {
-			_testFileURL(
-				httpExchange -> {
-					httpExchange.sendResponseHeaders(
-						HttpURLConnection.HTTP_OK, maximumFileSize + 1);
-
-					_await(countDownLatch);
-
-					httpExchange.close();
-				},
-				fileURL -> _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
-					fileURL, objectDefinition));
-		}
-		finally {
-			countDownLatch.countDown();
-		}
 
 		// Unknown content length, body exceeding the maximum file size
 
@@ -927,10 +927,10 @@ public class ObjectEntryResourceAttachmentTest
 
 		addUser(userName, userPassword);
 
-		AtomicInteger requestCount = new AtomicInteger();
+		AtomicInteger requestsCount = new AtomicInteger();
 
 		_testFileURL(
-			httpExchange -> _sendTextFile(httpExchange, requestCount),
+			httpExchange -> _sendTextFile(httpExchange, requestsCount),
 			fileURL -> HTTPTestUtil.customize(
 			).withCredentials(
 				userName + "@liferay.com", userPassword
@@ -944,7 +944,7 @@ public class ObjectEntryResourceAttachmentTest
 						null, objectDefinition,
 						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
 
-					Assert.assertEquals(0, requestCount.get());
+					Assert.assertEquals(0, requestsCount.get());
 				}
 			));
 	}
@@ -1546,15 +1546,6 @@ public class ObjectEntryResourceAttachmentTest
 			objectFieldName);
 	}
 
-	private void _await(CountDownLatch countDownLatch) throws IOException {
-		try {
-			countDownLatch.await();
-		}
-		catch (InterruptedException interruptedException) {
-			throw new IOException(interruptedException);
-		}
-	}
-
 	private void _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
 			String fileURL, ObjectDefinition objectDefinition)
 		throws Exception {
@@ -1588,9 +1579,7 @@ public class ObjectEntryResourceAttachmentTest
 
 		long elapsedTime = System.currentTimeMillis() - startTime;
 
-		Assert.assertTrue(
-			"Download took " + elapsedTime + " ms",
-			elapsedTime < (_TIMEOUT * 5 * Time.SECOND));
+		Assert.assertTrue(elapsedTime < (_TIMEOUT * 5 * Time.SECOND));
 	}
 
 	private void _assertPostCustomObjectEntryWithInvalidFileURL(
@@ -1609,6 +1598,15 @@ public class ObjectEntryResourceAttachmentTest
 				group.getGroupId()),
 			null, objectDefinition,
 			OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+	}
+
+	private void _await(CountDownLatch countDownLatch) throws IOException {
+		try {
+			countDownLatch.await();
+		}
+		catch (InterruptedException interruptedException) {
+			throw new IOException(interruptedException);
+		}
 	}
 
 	private JSONObject _createFileEntryJSONObject(
@@ -1926,10 +1924,10 @@ public class ObjectEntryResourceAttachmentTest
 	}
 
 	private void _sendTextFile(
-			HttpExchange httpExchange, AtomicInteger requestCount)
+			HttpExchange httpExchange, AtomicInteger requestsCount)
 		throws IOException {
 
-		requestCount.incrementAndGet();
+		requestsCount.incrementAndGet();
 
 		byte[] bytes = DLTestUtil.randomTextFileBytes();
 
