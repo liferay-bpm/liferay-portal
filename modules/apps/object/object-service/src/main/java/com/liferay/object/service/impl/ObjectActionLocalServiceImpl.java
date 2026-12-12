@@ -990,11 +990,11 @@ public class ObjectActionLocalServiceImpl
 				errorMessageKeys.put("agentExternalReferenceCode", "required");
 			}
 
-			Map<String, String> predefinedValuesErrorMessageKeys =
-				new HashMap<>();
-
 			JSONArray predefinedValuesJSONArray = _jsonFactory.createJSONArray(
 				parametersUnicodeProperties.get("predefinedValues"));
+
+			Map<String, String> predefinedValuesErrorMessageKeys =
+				new HashMap<>();
 
 			for (int i = 0; i < predefinedValuesJSONArray.length(); i++) {
 				JSONObject predefinedValueJSONObject =

@@ -239,7 +239,36 @@ public class ObjectActionLocalServiceTest {
 
 		BundleContext bundleContext = bundle.getBundleContext();
 
-		AIHubCellClient aiHubCellClient = _getAIHubCellClient();
+		AIHubCellClient aiHubCellClient =
+			(AIHubCellClient)ProxyUtil.newProxyInstance(
+				AIHubCellClient.class.getClassLoader(),
+				new Class<?>[] {AIHubCellClient.class},
+				(proxy, method, arguments) -> {
+					if (Objects.equals(
+							method.getName(),
+							"getAIHubAgentDefinitionJSONObject")) {
+
+						return JSONUtil.put(
+							"active", _aiHubAgentDefinitionActive);
+					}
+
+					if (Objects.equals(
+							method.getName(), "isAIHubCellConfigured")) {
+
+						return true;
+					}
+
+					if (Objects.equals(
+							method.getName(),
+							"postAIHubAgentInstanceAsServiceAccount")) {
+
+						_argumentsList.add(arguments);
+
+						return _jsonFactory.createJSONObject();
+					}
+
+					return null;
+				});
 
 		_aiHubCellClientServiceRegistration = bundleContext.registerService(
 			AIHubCellClient.class, aiHubCellClient,
@@ -4537,35 +4566,6 @@ public class ObjectActionLocalServiceTest {
 				)
 			).toString()
 		).build();
-	}
-
-	private AIHubCellClient _getAIHubCellClient() {
-		return (AIHubCellClient)ProxyUtil.newProxyInstance(
-			AIHubCellClient.class.getClassLoader(),
-			new Class<?>[] {AIHubCellClient.class},
-			(proxy, method, arguments) -> {
-				if (Objects.equals(
-						method.getName(),
-						"getAIHubAgentDefinitionJSONObject")) {
-
-					return JSONUtil.put("active", _aiHubAgentDefinitionActive);
-				}
-
-				if (Objects.equals(method.getName(), "isAIHubCellConfigured")) {
-					return true;
-				}
-
-				if (Objects.equals(
-						method.getName(),
-						"postAIHubAgentInstanceAsServiceAccount")) {
-
-					_argumentsList.add(arguments);
-
-					return _jsonFactory.createJSONObject();
-				}
-
-				return null;
-			});
 	}
 
 	private FutureTask<Void> _getAddObjectEntryFutureTask(String firstName) {
