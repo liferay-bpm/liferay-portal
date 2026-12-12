@@ -55,6 +55,15 @@ public class ObjectEntryServiceUtil {
 			objectEntryFolderId, values, serviceContext);
 	}
 
+	public static void checkAddObjectEntryPermission(
+			long groupId, long objectDefinitionId, long objectEntryFolderId,
+			Map<String, Serializable> values)
+		throws PortalException {
+
+		getService().checkAddObjectEntryPermission(
+			groupId, objectDefinitionId, objectEntryFolderId, values);
+	}
+
 	public static void checkModelResourcePermission(
 			long objectDefinitionId, long objectEntryId, String actionId)
 		throws PortalException {
@@ -335,4 +344,4 @@ public class ObjectEntryServiceUtil {
 		new Snapshot<>(ObjectEntryServiceUtil.class, ObjectEntryService.class);
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-2128692283
+// LIFERAY-SERVICE-BUILDER-HASH:145527258
