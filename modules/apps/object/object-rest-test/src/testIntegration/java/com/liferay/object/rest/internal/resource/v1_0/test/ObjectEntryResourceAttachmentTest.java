@@ -99,6 +99,7 @@ import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.portal.vulcan.util.ObjectMapperUtil;
 import com.liferay.portlet.documentlibrary.constants.DLConstants;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
@@ -118,6 +119,7 @@ import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import org.junit.After;
@@ -464,6 +466,63 @@ public class ObjectEntryResourceAttachmentTest
 					endpoint, "?nestedFields=",
 					OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1,
 					".metadata")));
+	}
+
+	@Test
+	@TestInfo("LPD-120174")
+	public void testPatchCustomObjectEntryWithAttachmentObjectFieldFileURLWithoutPermission()
+		throws Exception {
+
+		ObjectDefinition objectDefinition = getObjectDefinition1();
+
+		JSONObject objectEntryJSONObject = HTTPTestUtil.invokeToJSONObject(
+			JSONUtil.put(
+				OBJECT_FIELD_NAME_1, RandomTestUtil.randomString()
+			).toString(),
+			getEndpoint(objectDefinition, testGroupId), Http.Method.POST);
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		addResourcePermission(
+			ActionKeys.VIEW, objectDefinition.getClassName(), role);
+
+		String userName = RandomTestUtil.randomString(
+			UniqueStringRandomizerBumper.INSTANCE);
+		String userPassword = RandomTestUtil.randomString();
+
+		User user = addUser(userName, userPassword);
+
+		roleLocalService.addUserRole(user.getUserId(), role.getRoleId());
+
+		AtomicInteger requestCount = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestCount),
+			fileURL -> HTTPTestUtil.customize(
+			).withCredentials(
+				userName + "@liferay.com", userPassword
+			).apply(
+				() -> {
+					JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+						JSONUtil.put(
+							OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+							JSONFactoryUtil.createJSONObject(
+								String.valueOf(
+									_toFileEntryWithFileURL(
+										RandomTestUtil.randomString() + ".txt",
+										fileURL, group.getGroupId())))
+						).toString(),
+						StringBundler.concat(
+							objectDefinition.getRESTContextPath(),
+							StringPool.SLASH,
+							objectEntryJSONObject.getLong("id")),
+						Http.Method.PATCH);
+
+					Assert.assertEquals(
+						"FORBIDDEN", jsonObject.getString("status"));
+					Assert.assertEquals(0, requestCount.get());
+				}
+			));
 	}
 
 	@Test
@@ -853,6 +912,41 @@ public class ObjectEntryResourceAttachmentTest
 				countDownLatch.countDown();
 			}
 		}
+	}
+
+	@Test
+	@TestInfo("LPD-120174")
+	public void testPostCustomObjectEntryWithAttachmentObjectFieldFileURLWithoutPermission()
+		throws Exception {
+
+		ObjectDefinition objectDefinition = getObjectDefinition1();
+
+		String userName = RandomTestUtil.randomString(
+			UniqueStringRandomizerBumper.INSTANCE);
+		String userPassword = RandomTestUtil.randomString();
+
+		addUser(userName, userPassword);
+
+		AtomicInteger requestCount = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestCount),
+			fileURL -> HTTPTestUtil.customize(
+			).withCredentials(
+				userName + "@liferay.com", userPassword
+			).apply(
+				() -> {
+					_assertPostCustomObjectEntryWithAttachmentObjectField(
+						fileEntry -> JSONUtil.put("status", "FORBIDDEN"),
+						_toFileEntryWithFileURL(
+							RandomTestUtil.randomString() + ".txt", fileURL,
+							group.getGroupId()),
+						null, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+
+					Assert.assertEquals(0, requestCount.get());
+				}
+			));
 	}
 
 	@Test
@@ -1829,6 +1923,22 @@ public class ObjectEntryResourceAttachmentTest
 						).build())
 				).build()),
 			ObjectDefinitionConstants.SCOPE_COMPANY);
+	}
+
+	private void _sendTextFile(
+			HttpExchange httpExchange, AtomicInteger requestCount)
+		throws IOException {
+
+		requestCount.incrementAndGet();
+
+		byte[] bytes = DLTestUtil.randomTextFileBytes();
+
+		httpExchange.sendResponseHeaders(
+			HttpURLConnection.HTTP_OK, bytes.length);
+
+		try (OutputStream outputStream = httpExchange.getResponseBody()) {
+			outputStream.write(bytes);
+		}
 	}
 
 	private CompanyConfigurationTemporarySwapper _swapObjectConfiguration(

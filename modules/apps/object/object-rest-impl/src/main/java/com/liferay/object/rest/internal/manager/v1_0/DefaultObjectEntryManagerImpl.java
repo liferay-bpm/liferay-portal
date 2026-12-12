@@ -94,6 +94,7 @@ import com.liferay.object.service.ObjectRelationshipService;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.util.comparator.ObjectEntryVersionVersionComparator;
+import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.function.UnsafeFunction;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.io.StreamUtil;
@@ -252,8 +253,16 @@ public class DefaultObjectEntryManagerImpl
 		ServiceContext serviceContext = _createServiceContext(
 			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
+		long groupId = getGroupId(objectDefinition, scopeKey);
+
 		Map<String, Serializable> values = _toObjectValues(
 			0L, dtoConverterContext.getLocale(), objectDefinition, objectEntry,
+			partialValues -> _objectEntryService.checkAddObjectEntryPermission(
+				groupId, objectDefinition.getObjectDefinitionId(),
+				_getObjectEntryFolderId(
+					objectDefinition.getCompanyId(), groupId, objectEntry,
+					objectDefinition, serviceContext),
+				partialValues),
 			scopeKey, serviceContext);
 
 		return _addObjectEntry(
@@ -1531,7 +1540,11 @@ public class DefaultObjectEntryManagerImpl
 					objectDefinition, serviceContext),
 				_toObjectValues(
 					0L, dtoConverterContext.getLocale(), objectDefinition,
-					objectEntry, scopeKey, serviceContext),
+					objectEntry,
+					partialValues -> _checkUpdateObjectEntryPermission(
+						serviceBuilderObjectEntry.getObjectDefinitionId(),
+						serviceBuilderObjectEntry.getObjectEntryId()),
+					scopeKey, serviceContext),
 				serviceContext),
 			serviceContext);
 	}
@@ -1592,7 +1605,14 @@ public class DefaultObjectEntryManagerImpl
 		serviceBuilderObjectEntry.setValues(
 			_toObjectValues(
 				0L, dtoConverterContext.getLocale(), objectDefinition,
-				objectEntry, scopeKey,
+				objectEntry,
+				partialValues ->
+					_objectEntryService.checkAddObjectEntryPermission(
+						getGroupId(objectDefinition, scopeKey),
+						objectDefinition.getObjectDefinitionId(),
+						serviceBuilderObjectEntry.getObjectEntryFolderId(),
+						partialValues),
+				scopeKey,
 				_createServiceContext(
 					dtoConverterContext, objectDefinition, objectEntry,
 					scopeKey)));
@@ -2023,7 +2043,15 @@ public class DefaultObjectEntryManagerImpl
 					_toObjectValues(
 						objectField.getObjectFieldId(),
 						dtoConverterContext.getLocale(), objectDefinition,
-						objectEntry, scopeKey, serviceContext),
+						objectEntry,
+						partialValues ->
+							_objectEntryService.checkAddObjectEntryPermission(
+								groupId,
+								objectDefinition.getObjectDefinitionId(),
+								GetterUtil.getLong(
+									objectEntry.getObjectEntryFolderId()),
+								partialValues),
+						scopeKey, serviceContext),
 					serviceContext)),
 			_objectEntryService.fetchObjectEntry(objectEntryId));
 	}
@@ -2140,6 +2168,18 @@ public class DefaultObjectEntryManagerImpl
 					serviceBuilderObjectEntry.getObjectEntryId(),
 					", rootObjectEntryId=0}"));
 		}
+	}
+
+	private void _checkUpdateObjectEntryPermission(
+			long objectDefinitionId, long objectEntryId)
+		throws Exception {
+
+		if (ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
+			return;
+		}
+
+		_objectEntryService.checkModelResourcePermission(
+			objectDefinitionId, objectEntryId, ActionKeys.UPDATE);
 	}
 
 	private ServiceContext _createServiceContext(
@@ -3951,6 +3991,83 @@ public class DefaultObjectEntryManagerImpl
 		}
 	}
 
+	private void _putObjectValue(
+			Locale locale, ObjectDefinition objectDefinition,
+			ObjectEntry objectEntry, ObjectField objectField,
+			Map<String, Object> properties, String scopeKey,
+			ServiceContext serviceContext, Map<String, Serializable> values)
+		throws Exception {
+
+		if (objectField.isLocalized()) {
+			ObjectFieldBusinessType objectFieldBusinessType =
+				_objectFieldBusinessTypeRegistry.getObjectFieldBusinessType(
+					objectField.getBusinessType());
+
+			Map<String, Object> localizedValues =
+				objectFieldBusinessType.getLocalizedValues(
+					getGroupId(objectDefinition, scopeKey), objectField,
+					serviceContext.getUserId(), properties);
+
+			if (localizedValues != null) {
+				values.put(
+					objectField.getI18nObjectFieldName(),
+					(Serializable)localizedValues);
+
+				return;
+			}
+		}
+
+		Object value = ObjectEntryValuesUtil.getValue(
+			getGroupId(objectDefinition, scopeKey),
+			_objectDefinitionLocalService, objectEntryLocalService, objectField,
+			_objectFieldBusinessTypeRegistry, serviceContext.getUserId(),
+			properties);
+
+		if (Objects.equals(objectField.getName(), "externalReferenceCode") &&
+			Validator.isNull(value) &&
+			Validator.isNotNull(objectEntry.getExternalReferenceCode())) {
+
+			values.put(
+				objectField.getName(),
+				(Serializable)objectEntry.getExternalReferenceCode());
+
+			return;
+		}
+
+		if (objectField.isLocalized()) {
+			if (value != null) {
+				String defaultLanguageId = objectEntry.getDefaultLanguageId();
+
+				if (Validator.isNull(defaultLanguageId)) {
+					defaultLanguageId = _language.getLanguageId(
+						_portal.getSiteDefaultLocale(
+							GetterUtil.getLong(scopeKey)));
+				}
+
+				values.put(
+					objectField.getI18nObjectFieldName(),
+					HashMapBuilder.put(
+						defaultLanguageId, _getValue(locale, objectField, value)
+					).build());
+			}
+
+			return;
+		}
+
+		if (!Objects.equals(
+				objectField.getDBType(),
+				ObjectFieldConstants.DB_TYPE_DATE_TIME) &&
+			(value == null) &&
+			(!objectField.isRequired() ||
+			 _isObjectEntryDraft(objectEntry.getStatus()))) {
+
+			return;
+		}
+
+		values.put(
+			objectField.getName(), _getValue(locale, objectField, value));
+	}
+
 	private void _relateNestedObjectEntry(
 			ObjectDefinition objectDefinition,
 			ObjectRelationship objectRelationship, long primaryKey,
@@ -4384,6 +4501,19 @@ public class DefaultObjectEntryManagerImpl
 			String scopeKey, ServiceContext serviceContext)
 		throws Exception {
 
+		return _toObjectValues(
+			allowedRelationshipObjectFieldId, locale, objectDefinition,
+			objectEntry, null, scopeKey, serviceContext);
+	}
+
+	private Map<String, Serializable> _toObjectValues(
+			long allowedRelationshipObjectFieldId, Locale locale,
+			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
+			UnsafeConsumer<Map<String, Serializable>, Exception>
+				permissionCheckUnsafeConsumer,
+			String scopeKey, ServiceContext serviceContext)
+		throws Exception {
+
 		Map<String, Serializable> values = new HashMap<>();
 
 		Map<String, Object> properties = HashMapBuilder.<String, Object>putAll(
@@ -4406,6 +4536,8 @@ public class DefaultObjectEntryManagerImpl
 
 		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
 
+		List<ObjectField> attachmentObjectFields = new ArrayList<>();
+
 		for (ObjectField objectField : objectFieldBag.getObjectFields()) {
 			if (relationshipObjectFieldIds.contains(
 					objectField.getObjectFieldId())) {
@@ -4417,82 +4549,28 @@ public class DefaultObjectEntryManagerImpl
 					objectField.getBusinessType(),
 					ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT)) {
 
-				_processAttachment(
-					objectDefinition, objectField, scopeKey, serviceContext,
-					properties);
-			}
-
-			if (objectField.isLocalized()) {
-				ObjectFieldBusinessType objectFieldBusinessType =
-					_objectFieldBusinessTypeRegistry.getObjectFieldBusinessType(
-						objectField.getBusinessType());
-
-				Map<String, Object> localizedValues =
-					objectFieldBusinessType.getLocalizedValues(
-						getGroupId(objectDefinition, scopeKey), objectField,
-						serviceContext.getUserId(), properties);
-
-				if (localizedValues != null) {
-					values.put(
-						objectField.getI18nObjectFieldName(),
-						(Serializable)localizedValues);
-
-					continue;
-				}
-			}
-
-			Object value = ObjectEntryValuesUtil.getValue(
-				getGroupId(objectDefinition, scopeKey),
-				_objectDefinitionLocalService, objectEntryLocalService,
-				objectField, _objectFieldBusinessTypeRegistry,
-				serviceContext.getUserId(), properties);
-
-			if (Objects.equals(
-					objectField.getName(), "externalReferenceCode") &&
-				Validator.isNull(value) &&
-				Validator.isNotNull(objectEntry.getExternalReferenceCode())) {
-
-				values.put(
-					objectField.getName(),
-					(Serializable)objectEntry.getExternalReferenceCode());
+				attachmentObjectFields.add(objectField);
 
 				continue;
 			}
 
-			if (objectField.isLocalized()) {
-				if (value != null) {
-					String defaultLanguageId =
-						objectEntry.getDefaultLanguageId();
+			_putObjectValue(
+				locale, objectDefinition, objectEntry, objectField, properties,
+				scopeKey, serviceContext, values);
+		}
 
-					if (Validator.isNull(defaultLanguageId)) {
-						defaultLanguageId = _language.getLanguageId(
-							_portal.getSiteDefaultLocale(
-								GetterUtil.getLong(scopeKey)));
-					}
+		if (permissionCheckUnsafeConsumer != null) {
+			permissionCheckUnsafeConsumer.accept(values);
+		}
 
-					values.put(
-						objectField.getI18nObjectFieldName(),
-						HashMapBuilder.put(
-							defaultLanguageId,
-							_getValue(locale, objectField, value)
-						).build());
-				}
+		for (ObjectField objectField : attachmentObjectFields) {
+			_processAttachment(
+				objectDefinition, objectField, scopeKey, serviceContext,
+				properties);
 
-				continue;
-			}
-
-			if (!Objects.equals(
-					objectField.getDBType(),
-					ObjectFieldConstants.DB_TYPE_DATE_TIME) &&
-				(value == null) &&
-				(!objectField.isRequired() ||
-				 _isObjectEntryDraft(objectEntry.getStatus()))) {
-
-				continue;
-			}
-
-			values.put(
-				objectField.getName(), _getValue(locale, objectField, value));
+			_putObjectValue(
+				locale, objectDefinition, objectEntry, objectField, properties,
+				scopeKey, serviceContext, values);
 		}
 
 		return values;
@@ -4617,9 +4695,15 @@ public class DefaultObjectEntryManagerImpl
 		ServiceContext serviceContext = _createServiceContext(
 			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
+		long objectDefinitionId =
+			serviceBuilderObjectEntry.getObjectDefinitionId();
+
 		Map<String, Serializable> values = _toObjectValues(
 			allowedRelationshipObjectFieldId, dtoConverterContext.getLocale(),
-			objectDefinition, objectEntry, scopeKey, serviceContext);
+			objectDefinition, objectEntry,
+			partialValues -> _checkUpdateObjectEntryPermission(
+				objectDefinitionId, objectEntryId),
+			scopeKey, serviceContext);
 
 		if (partialUpdate) {
 			Set<Map.Entry<String, Serializable>> entries = values.entrySet();
@@ -4696,7 +4780,26 @@ public class DefaultObjectEntryManagerImpl
 					objectDefinition, serviceContext),
 				_toObjectValues(
 					0L, dtoConverterContext.getLocale(), objectDefinition,
-					objectEntry, scopeKey, serviceContext),
+					objectEntry,
+					partialValues -> {
+						if (serviceBuilderObjectEntry == null) {
+							_objectEntryService.checkAddObjectEntryPermission(
+								groupId,
+								objectDefinition.getObjectDefinitionId(),
+								_getObjectEntryFolderId(
+									objectDefinition.getCompanyId(), groupId,
+									objectEntry, objectDefinition,
+									serviceContext),
+								partialValues);
+						}
+						else {
+							_checkUpdateObjectEntryPermission(
+								serviceBuilderObjectEntry.
+									getObjectDefinitionId(),
+								serviceBuilderObjectEntry.getObjectEntryId());
+						}
+					},
+					scopeKey, serviceContext),
 				serviceContext),
 			serviceContext);
 	}
