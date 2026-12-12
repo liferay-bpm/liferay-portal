@@ -780,8 +780,9 @@ public class ObjectEntryResourceAttachmentTest
 
 					httpExchange.close();
 				},
-				fileURL -> _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
-					fileURL, objectDefinition));
+				fileURL ->
+					_assertPostCustomObjectEntryWithFileURLMaximumFileSize(
+						fileURL, objectDefinition));
 		}
 		finally {
 			countDownLatch.countDown();
@@ -825,7 +826,9 @@ public class ObjectEntryResourceAttachmentTest
 				try (OutputStream outputStream =
 						httpExchange.getResponseBody()) {
 
-					for (long i = 0; i < (maximumFileSize * 2); i += chunk.length) {
+					for (long i = 0; i < (maximumFileSize * 2);
+						 i += chunk.length) {
+
 						outputStream.write(chunk);
 					}
 				}
@@ -859,8 +862,7 @@ public class ObjectEntryResourceAttachmentTest
 							_TIMEOUT, new String[0], false, _TIMEOUT)) {
 
 				String fileURL = StringBundler.concat(
-					"http://192.0.2.1/", RandomTestUtil.randomString(),
-					".txt");
+					"http://192.0.2.1/", RandomTestUtil.randomString(), ".txt");
 
 				_assertPostCustomObjectEntryWithFileURLTimeout(
 					fileURL, objectDefinition);
