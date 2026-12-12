@@ -5,6 +5,8 @@
 
 package com.liferay.object.service.impl;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
 import com.liferay.dynamic.data.mapping.expression.CreateExpressionRequest;
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFactory;
 import com.liferay.notification.constants.NotificationConstants;
@@ -50,6 +52,7 @@ import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -60,6 +63,7 @@ import com.liferay.portal.kernel.messaging.DestinationNames;
 import com.liferay.portal.kernel.messaging.MessageBus;
 import com.liferay.portal.kernel.model.SystemEventConstants;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.search.Indexable;
 import com.liferay.portal.kernel.search.IndexableType;
 import com.liferay.portal.kernel.security.permission.ResourceActions;
@@ -565,6 +569,20 @@ public class ObjectActionLocalServiceImpl
 		return descriptionMap;
 	}
 
+	private boolean _isAIHubAgentEnabled(long companyId) {
+		AIHubCellClient aiHubCellClient = _aiHubCellClientSnapshot.get();
+
+		if ((aiHubCellClient != null) &&
+			FeatureFlagManagerUtil.isEnabled(companyId, "LPD-65215") &&
+			AIHubAgentDefinitionServiceAccountUtil.isEnabled(
+				aiHubCellClient, companyId)) {
+
+			return true;
+		}
+
+		return false;
+	}
+
 	private boolean _isUsePreferredLanguageForGuestsSupported(
 			String objectActionExecutorKey, String objectActionTriggerKey,
 			UnicodeProperties parametersUnicodeProperties)
@@ -730,6 +748,16 @@ public class ObjectActionLocalServiceImpl
 			String objectActionExecutorKey, ObjectDefinition objectDefinition)
 		throws PortalException {
 
+		if (Objects.equals(
+				objectActionExecutorKey,
+				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT) &&
+			!_isAIHubAgentEnabled(objectDefinition.getCompanyId())) {
+
+			throw new ObjectActionExecutorKeyException(
+				"The Run AI Hub Agent action is disabled for company " +
+					objectDefinition.getCompanyId());
+		}
+
 		if (!_objectActionExecutorRegistry.hasObjectActionExecutor(
 				objectActionExecutorKey)) {
 
@@ -743,8 +771,8 @@ public class ObjectActionLocalServiceImpl
 		}
 
 		if (Objects.equals(
-				ObjectActionExecutorConstants.KEY_GROOVY,
-				objectActionExecutorKey) &&
+				objectActionExecutorKey,
+				ObjectActionExecutorConstants.KEY_GROOVY) &&
 			!_scriptManagementConfigurationHelper.
 				isAllowScriptContentToBeExecutedOrIncluded()) {
 
@@ -949,6 +977,63 @@ public class ObjectActionLocalServiceImpl
 					objectDefinition.getObjectDefinitionId(),
 					_jsonFactory.createJSONArray(
 						parametersUnicodeProperties.get("predefinedValues")));
+			}
+		}
+		else if (Objects.equals(
+					objectActionExecutorKey,
+					ObjectActionExecutorConstants.KEY_AI_HUB_AGENT)) {
+
+			if (Validator.isNull(
+					parametersUnicodeProperties.get(
+						"agentExternalReferenceCode"))) {
+
+				errorMessageKeys.put("agentExternalReferenceCode", "required");
+			}
+
+			JSONArray predefinedValuesJSONArray = _jsonFactory.createJSONArray(
+				parametersUnicodeProperties.get("predefinedValues"));
+
+			Map<String, String> predefinedValuesErrorMessageKeys =
+				new HashMap<>();
+
+			for (int i = 0; i < predefinedValuesJSONArray.length(); i++) {
+				JSONObject predefinedValueJSONObject =
+					predefinedValuesJSONArray.getJSONObject(i);
+
+				String value = predefinedValueJSONObject.getString("value");
+
+				if (Validator.isNull(value)) {
+					predefinedValuesErrorMessageKeys.put(
+						predefinedValueJSONObject.getString("name"),
+						"required");
+
+					continue;
+				}
+
+				if (predefinedValueJSONObject.getBoolean("inputAsValue")) {
+					continue;
+				}
+
+				try {
+					_ddmExpressionFactory.createExpression(
+						CreateExpressionRequest.Builder.newBuilder(
+							value
+						).build());
+				}
+				catch (Exception exception) {
+					if (_log.isDebugEnabled()) {
+						_log.debug(exception);
+					}
+
+					predefinedValuesErrorMessageKeys.put(
+						predefinedValueJSONObject.getString("name"),
+						"syntax-error");
+				}
+			}
+
+			if (MapUtil.isNotEmpty(predefinedValuesErrorMessageKeys)) {
+				errorMessageKeys.put(
+					"predefinedValues", predefinedValuesErrorMessageKeys);
 			}
 		}
 		else if (Objects.equals(
@@ -1159,6 +1244,11 @@ public class ObjectActionLocalServiceImpl
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectActionLocalServiceImpl.class);
+
+	private static final Snapshot<AIHubCellClient> _aiHubCellClientSnapshot =
+		new Snapshot<>(
+			ObjectActionLocalServiceImpl.class, AIHubCellClient.class, null,
+			true);
 
 	@Reference
 	private DDMExpressionFactory _ddmExpressionFactory;

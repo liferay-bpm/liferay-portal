@@ -1,0 +1,538 @@
+/**
+ * SPDX-FileCopyrightText: (c) 2026 Liferay, Inc. https://liferay.com
+ * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
+ */
+
+package com.liferay.ai.hub.cell.rest.internal.client;
+
+import com.liferay.ai.hub.cell.authorization.AIHubCellAuthorizationTokenProvider;
+import com.liferay.ai.hub.cell.configuration.AIHubCellConfiguration;
+import com.liferay.ai.hub.cell.rest.internal.web.cache.AIHubCellAccessTokenWebCacheItem;
+import com.liferay.ai.hub.cell.rest.internal.web.cache.AIHubCellUserTokenWebCacheItem;
+import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
+import com.liferay.oauth.client.LocalOAuthClient;
+import com.liferay.oauth2.provider.model.OAuth2Application;
+import com.liferay.oauth2.provider.service.OAuth2ApplicationLocalService;
+import com.liferay.petra.string.StringBundler;
+import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
+import com.liferay.portal.kernel.exception.NoSuchModelException;
+import com.liferay.portal.kernel.exception.NoSuchUserException;
+import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.json.JSONArray;
+import com.liferay.portal.kernel.json.JSONFactory;
+import com.liferay.portal.kernel.json.JSONFactoryUtil;
+import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.servlet.HttpHeaders;
+import com.liferay.portal.kernel.test.ReflectionTestUtil;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.util.Http;
+import com.liferay.portal.test.rule.LiferayUnitTestRule;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.Assert;
+import org.junit.Before;
+import org.junit.ClassRule;
+import org.junit.Test;
+
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
+
+/**
+ * @author Stefano Motta
+ */
+public class AIHubCellClientImplTest {
+
+	@ClassRule
+	public static final LiferayUnitTestRule liferayUnitTestRule =
+		LiferayUnitTestRule.INSTANCE;
+
+	@Before
+	public void setUp() throws Exception {
+		Mockito.when(
+			_aiHubCellConfiguration.clientId()
+		).thenReturn(
+			RandomTestUtil.randomString()
+		);
+
+		Mockito.when(
+			_aiHubCellConfiguration.clientSecret()
+		).thenReturn(
+			RandomTestUtil.randomString()
+		);
+
+		Mockito.when(
+			_aiHubCellConfiguration.serviceURL()
+		).thenReturn(
+			_SERVICE_URL
+		);
+
+		ConfigurationProvider configurationProvider = Mockito.mock(
+			ConfigurationProvider.class);
+
+		Mockito.when(
+			configurationProvider.getCompanyConfiguration(
+				AIHubCellConfiguration.class, _COMPANY_ID)
+		).thenReturn(
+			_aiHubCellConfiguration
+		);
+
+		ReflectionTestUtil.setFieldValue(
+			_aiHubCellClientImpl, "_aiHubCellAuthorizationTokenProvider",
+			_aiHubCellAuthorizationTokenProvider);
+		ReflectionTestUtil.setFieldValue(
+			_aiHubCellClientImpl, "_configurationProvider",
+			configurationProvider);
+		ReflectionTestUtil.setFieldValue(_aiHubCellClientImpl, "_http", _http);
+		ReflectionTestUtil.setFieldValue(
+			_aiHubCellClientImpl, "_jsonFactory", _jsonFactory);
+		ReflectionTestUtil.setFieldValue(
+			_aiHubCellClientImpl, "_localOAuthClient", _localOAuthClient);
+		ReflectionTestUtil.setFieldValue(
+			_aiHubCellClientImpl, "_oAuth2ApplicationLocalService",
+			_oAuth2ApplicationLocalService);
+	}
+
+	@Test
+	public void testGetAIHubAgentDefinitionJSONObject() throws Exception {
+		String json = RandomTestUtil.randomString();
+		JSONObject jsonObject = JSONUtil.put(
+			RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+		Mockito.when(
+			_jsonFactory.createJSONObject(json)
+		).thenReturn(
+			jsonObject
+		);
+
+		try (MockedStatic<AIHubCellAccessTokenWebCacheItem>
+				aiHubCellAccessTokenWebCacheItemMockedStatic =
+					Mockito.mockStatic(
+						AIHubCellAccessTokenWebCacheItem.class)) {
+
+			String accessToken = RandomTestUtil.randomString();
+
+			aiHubCellAccessTokenWebCacheItemMockedStatic.when(
+				() -> AIHubCellAccessTokenWebCacheItem.get(
+					_aiHubCellConfiguration, _COMPANY_ID)
+			).thenReturn(
+				JSONUtil.put("access_token", accessToken)
+			);
+
+			List<Http.Options> optionsList = new ArrayList<>();
+
+			_mockHttp(json, optionsList, 200);
+
+			String externalReferenceCode = RandomTestUtil.randomString();
+			String languageId = "en_US";
+
+			Assert.assertEquals(
+				jsonObject,
+				_aiHubCellClientImpl.getAIHubAgentDefinitionJSONObject(
+					_COMPANY_ID, externalReferenceCode, languageId));
+
+			Http.Options options = optionsList.get(0);
+
+			Assert.assertEquals(
+				"Bearer " + accessToken,
+				options.getHeader(HttpHeaders.AUTHORIZATION));
+			Assert.assertEquals("en-US", options.getHeader("Accept-Language"));
+			Assert.assertEquals(
+				StringBundler.concat(
+					_SERVICE_URL, "/o/ai-hub/v1.0/agent-definitions",
+					"/by-external-reference-code/", externalReferenceCode),
+				options.getLocation());
+
+			_mockHttp(json, optionsList, 404);
+
+			try {
+				_aiHubCellClientImpl.getAIHubAgentDefinitionJSONObject(
+					_COMPANY_ID, externalReferenceCode, languageId);
+
+				Assert.fail();
+			}
+			catch (NoSuchModelException noSuchModelException) {
+				Assert.assertNotNull(noSuchModelException);
+			}
+
+			_mockHttp(json, optionsList, 500);
+
+			try {
+				_aiHubCellClientImpl.getAIHubAgentDefinitionJSONObject(
+					_COMPANY_ID, externalReferenceCode, languageId);
+
+				Assert.fail();
+			}
+			catch (PortalException portalException) {
+				Assert.assertFalse(
+					portalException instanceof NoSuchModelException);
+			}
+
+			Mockito.when(
+				_aiHubCellConfiguration.serviceURL()
+			).thenReturn(
+				null
+			);
+
+			try {
+				_aiHubCellClientImpl.getAIHubAgentDefinitionJSONObject(
+					_COMPANY_ID, externalReferenceCode, languageId);
+
+				Assert.fail();
+			}
+			catch (PortalException portalException) {
+				Assert.assertEquals(
+					"The AI Hub Cell is not configured",
+					portalException.getMessage());
+			}
+
+			Assert.assertEquals(optionsList.toString(), 3, optionsList.size());
+		}
+	}
+
+	@Test
+	public void testGetAIHubAgentDefinitionsJSONArray() throws Exception {
+		String json = RandomTestUtil.randomString();
+		JSONArray jsonArray = JSONUtil.putAll(RandomTestUtil.randomString());
+
+		Mockito.when(
+			_jsonFactory.createJSONObject(json)
+		).thenReturn(
+			JSONUtil.put("items", jsonArray)
+		);
+
+		try (MockedStatic<AIHubCellAccessTokenWebCacheItem>
+				aiHubCellAccessTokenWebCacheItemMockedStatic =
+					Mockito.mockStatic(
+						AIHubCellAccessTokenWebCacheItem.class)) {
+
+			aiHubCellAccessTokenWebCacheItemMockedStatic.when(
+				() -> AIHubCellAccessTokenWebCacheItem.get(
+					_aiHubCellConfiguration, _COMPANY_ID)
+			).thenReturn(
+				JSONUtil.put("access_token", RandomTestUtil.randomString())
+			);
+
+			List<Http.Options> optionsList = new ArrayList<>();
+
+			_mockHttp(json, optionsList, 200);
+
+			String languageId = RandomTestUtil.randomString();
+
+			Assert.assertEquals(
+				jsonArray.toString(),
+				String.valueOf(
+					_aiHubCellClientImpl.getAIHubAgentDefinitionsJSONArray(
+						_COMPANY_ID, languageId)));
+
+			Http.Options options = optionsList.get(0);
+
+			Assert.assertEquals(
+				_SERVICE_URL + "/o/ai-hub/v1.0/agent-definitions?pageSize=1000",
+				options.getLocation());
+		}
+	}
+
+	@Test
+	public void testIsAIHubCellConfigured() {
+		Assert.assertTrue(
+			_aiHubCellClientImpl.isAIHubCellConfigured(_COMPANY_ID));
+
+		Mockito.when(
+			_aiHubCellConfiguration.clientId()
+		).thenReturn(
+			null
+		);
+
+		Assert.assertFalse(
+			_aiHubCellClientImpl.isAIHubCellConfigured(_COMPANY_ID));
+
+		Mockito.when(
+			_aiHubCellConfiguration.clientId()
+		).thenReturn(
+			RandomTestUtil.randomString()
+		);
+
+		Mockito.when(
+			_aiHubCellConfiguration.clientSecret()
+		).thenReturn(
+			null
+		);
+
+		Assert.assertFalse(
+			_aiHubCellClientImpl.isAIHubCellConfigured(_COMPANY_ID));
+
+		Mockito.when(
+			_aiHubCellConfiguration.clientSecret()
+		).thenReturn(
+			RandomTestUtil.randomString()
+		);
+
+		Mockito.when(
+			_aiHubCellConfiguration.serviceURL()
+		).thenReturn(
+			null
+		);
+
+		Assert.assertFalse(
+			_aiHubCellClientImpl.isAIHubCellConfigured(_COMPANY_ID));
+
+		Mockito.when(
+			_aiHubCellConfiguration.serviceURL()
+		).thenReturn(
+			_SERVICE_URL
+		);
+
+		Assert.assertTrue(
+			_aiHubCellClientImpl.isAIHubCellConfigured(_COMPANY_ID));
+	}
+
+	@Test
+	public void testPostAIHubAgentInstanceAsServiceAccount() throws Exception {
+		String json = RandomTestUtil.randomString();
+		JSONObject jsonObject = JSONUtil.put(
+			RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+		Mockito.when(
+			_jsonFactory.createJSONObject(json)
+		).thenReturn(
+			jsonObject
+		);
+
+		List<Http.Options> optionsList = new ArrayList<>();
+
+		_mockHttp(json, optionsList, 200);
+
+		try (MockedStatic<AIHubAgentDefinitionServiceAccountUtil>
+				aiHubAgentDefinitionServiceAccountUtilMockedStatic =
+					Mockito.mockStatic(
+						AIHubAgentDefinitionServiceAccountUtil.class);
+			MockedStatic<AIHubCellAccessTokenWebCacheItem>
+				aiHubCellAccessTokenWebCacheItemMockedStatic =
+					Mockito.mockStatic(AIHubCellAccessTokenWebCacheItem.class);
+			MockedStatic<AIHubCellUserTokenWebCacheItem>
+				aiHubCellUserTokenWebCacheItemMockedStatic = Mockito.mockStatic(
+					AIHubCellUserTokenWebCacheItem.class)) {
+
+			boolean asynchronous = RandomTestUtil.randomBoolean();
+			JSONObject contextJSONObject = JSONUtil.put(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString());
+			String externalReferenceCode = RandomTestUtil.randomString();
+			int timeout = RandomTestUtil.randomInt();
+
+			NoSuchUserException noSuchUserException1 =
+				new NoSuchUserException();
+
+			aiHubAgentDefinitionServiceAccountUtilMockedStatic.when(
+				() ->
+					AIHubAgentDefinitionServiceAccountUtil.
+						getServiceAccountUser(
+							externalReferenceCode, _COMPANY_ID)
+			).thenThrow(
+				noSuchUserException1
+			);
+
+			try {
+				_aiHubCellClientImpl.postAIHubAgentInstanceAsServiceAccount(
+					asynchronous, _COMPANY_ID, contextJSONObject,
+					externalReferenceCode, timeout);
+
+				Assert.fail();
+			}
+			catch (NoSuchUserException noSuchUserException2) {
+				Assert.assertSame(noSuchUserException1, noSuchUserException2);
+			}
+
+			User user = Mockito.mock(User.class);
+
+			aiHubAgentDefinitionServiceAccountUtilMockedStatic.when(
+				() ->
+					AIHubAgentDefinitionServiceAccountUtil.
+						getServiceAccountUser(
+							externalReferenceCode, _COMPANY_ID)
+			).thenReturn(
+				user
+			);
+
+			long agentUserId = RandomTestUtil.randomLong();
+
+			Mockito.when(
+				user.getUserId()
+			).thenReturn(
+				agentUserId
+			);
+
+			String clientCredentialsAccessToken = RandomTestUtil.randomString();
+
+			aiHubCellAccessTokenWebCacheItemMockedStatic.when(
+				() -> AIHubCellAccessTokenWebCacheItem.get(
+					_aiHubCellConfiguration, _COMPANY_ID)
+			).thenReturn(
+				JSONUtil.put("access_token", clientCredentialsAccessToken)
+			);
+
+			OAuth2Application oAuth2Application = Mockito.mock(
+				OAuth2Application.class);
+
+			Mockito.when(
+				_oAuth2ApplicationLocalService.
+					getOAuth2ApplicationByExternalReferenceCode(
+						"AI-HUB-CELL", _COMPANY_ID)
+			).thenReturn(
+				oAuth2Application
+			);
+
+			String agentUserToken = RandomTestUtil.randomString();
+
+			aiHubCellUserTokenWebCacheItemMockedStatic.when(
+				() -> AIHubCellUserTokenWebCacheItem.get(
+					_localOAuthClient, oAuth2Application, agentUserId)
+			).thenReturn(
+				agentUserToken
+			);
+
+			Assert.assertEquals(
+				jsonObject,
+				_aiHubCellClientImpl.postAIHubAgentInstanceAsServiceAccount(
+					asynchronous, _COMPANY_ID, contextJSONObject,
+					externalReferenceCode, timeout));
+
+			_assertOptions(
+				clientCredentialsAccessToken, asynchronous, contextJSONObject,
+				externalReferenceCode, _SERVICE_URL, timeout, agentUserToken,
+				optionsList.get(0));
+
+			Assert.assertEquals(optionsList.toString(), 1, optionsList.size());
+		}
+	}
+
+	@Test
+	public void testPostAIHubAgentInstanceAsUser() throws Exception {
+		String json = RandomTestUtil.randomString();
+		JSONObject jsonObject = JSONUtil.put(
+			RandomTestUtil.randomString(), RandomTestUtil.randomString());
+
+		Mockito.when(
+			_jsonFactory.createJSONObject(json)
+		).thenReturn(
+			jsonObject
+		);
+
+		List<Http.Options> optionsList = new ArrayList<>();
+
+		_mockHttp(json, optionsList, 200);
+
+		String accessToken = RandomTestUtil.randomString();
+		String serviceURL = RandomTestUtil.randomString();
+		long userId = RandomTestUtil.randomLong();
+		String userToken = RandomTestUtil.randomString();
+
+		Mockito.when(
+			_aiHubCellAuthorizationTokenProvider.
+				getAuthorizationTokenJSONObject(_COMPANY_ID, userId)
+		).thenReturn(
+			JSONUtil.put(
+				"accessToken", accessToken
+			).put(
+				"serviceURL", serviceURL
+			).put(
+				"userToken", userToken
+			)
+		);
+
+		boolean asynchronous = RandomTestUtil.randomBoolean();
+		JSONObject contextJSONObject = JSONUtil.put(
+			RandomTestUtil.randomString(), RandomTestUtil.randomString());
+		String externalReferenceCode = RandomTestUtil.randomString();
+		int timeout = RandomTestUtil.randomInt();
+
+		Assert.assertEquals(
+			jsonObject,
+			_aiHubCellClientImpl.postAIHubAgentInstanceAsUser(
+				asynchronous, _COMPANY_ID, contextJSONObject,
+				externalReferenceCode, timeout, userId));
+
+		_assertOptions(
+			accessToken, asynchronous, contextJSONObject, externalReferenceCode,
+			serviceURL, timeout, userToken, optionsList.get(0));
+
+		Assert.assertEquals(optionsList.toString(), 1, optionsList.size());
+	}
+
+	private void _assertOptions(
+			String expectedAccessToken, boolean expectedAsynchronous,
+			JSONObject expectedContextJSONObject,
+			String expectedExternalReferenceCode, String expectedServiceURL,
+			int expectedTimeout, String expectedUserToken, Http.Options options)
+		throws Exception {
+
+		Assert.assertEquals(
+			"Bearer " + expectedAccessToken,
+			options.getHeader(HttpHeaders.AUTHORIZATION));
+		Assert.assertEquals(
+			expectedUserToken,
+			options.getHeader("Liferay-AI-Hub-Cell-On-Behalf-Of"));
+		Assert.assertEquals(
+			expectedServiceURL + "/o/ai-hub/v1.0/agent-instances",
+			options.getLocation());
+		Assert.assertEquals(Http.Method.POST, options.getMethod());
+		Assert.assertEquals(expectedTimeout, options.getTimeout());
+
+		Http.Body body = options.getBody();
+
+		JSONObject bodyJSONObject = JSONFactoryUtil.createJSONObject(
+			body.getContent());
+
+		Assert.assertEquals(
+			expectedExternalReferenceCode,
+			bodyJSONObject.getString("agentDefinitionExternalReferenceCode"));
+		Assert.assertEquals(
+			expectedAsynchronous, bodyJSONObject.getBoolean("asynchronous"));
+		Assert.assertEquals(
+			expectedContextJSONObject.toString(),
+			String.valueOf(bodyJSONObject.getJSONObject("context")));
+	}
+
+	private void _mockHttp(
+			String json, List<Http.Options> optionsList, int responseCode)
+		throws Exception {
+
+		Mockito.when(
+			_http.URLtoString(Mockito.any(Http.Options.class))
+		).thenAnswer(
+			invocation -> {
+				Http.Options options = invocation.getArgument(0);
+
+				optionsList.add(options);
+
+				Http.Response response = options.getResponse();
+
+				response.setResponseCode(responseCode);
+
+				return json;
+			}
+		);
+	}
+
+	private static final long _COMPANY_ID = RandomTestUtil.randomLong();
+
+	private static final String _SERVICE_URL = RandomTestUtil.randomString();
+
+	private final AIHubCellAuthorizationTokenProvider
+		_aiHubCellAuthorizationTokenProvider = Mockito.mock(
+			AIHubCellAuthorizationTokenProvider.class);
+	private final AIHubCellClientImpl _aiHubCellClientImpl =
+		new AIHubCellClientImpl();
+	private final AIHubCellConfiguration _aiHubCellConfiguration = Mockito.mock(
+		AIHubCellConfiguration.class);
+	private final Http _http = Mockito.mock(Http.class);
+	private final JSONFactory _jsonFactory = Mockito.mock(JSONFactory.class);
+	private final LocalOAuthClient _localOAuthClient = Mockito.mock(
+		LocalOAuthClient.class);
+	private final OAuth2ApplicationLocalService _oAuth2ApplicationLocalService =
+		Mockito.mock(OAuth2ApplicationLocalService.class);
+
+}
