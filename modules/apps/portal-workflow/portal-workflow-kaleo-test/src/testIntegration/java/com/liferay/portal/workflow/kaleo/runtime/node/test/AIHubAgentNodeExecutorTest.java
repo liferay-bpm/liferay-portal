@@ -163,7 +163,7 @@ public class AIHubAgentNodeExecutorTest {
 
 			_assertArgs(args);
 
-			Assert.assertEquals(TestPropsValues.getUserId(), args[4]);
+			Assert.assertEquals(TestPropsValues.getUserId(), args[5]);
 
 			try (SafeCloseable safeCloseable =
 					FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
@@ -179,7 +179,7 @@ public class AIHubAgentNodeExecutorTest {
 
 			_assertArgs(args);
 
-			Assert.assertEquals(Arrays.toString(args), 4, args.length);
+			Assert.assertEquals(Arrays.toString(args), 5, args.length);
 
 			_aiHubCellConfigured = false;
 
@@ -197,17 +197,18 @@ public class AIHubAgentNodeExecutorTest {
 
 			_assertArgs(args);
 
-			Assert.assertEquals(TestPropsValues.getUserId(), args[4]);
+			Assert.assertEquals(TestPropsValues.getUserId(), args[5]);
 
 			Assert.assertEquals(argsList.toString(), 3, argsList.size());
 		}
 	}
 
 	private void _assertArgs(Object[] args) throws Exception {
-		Assert.assertEquals(TestPropsValues.getCompanyId(), args[0]);
-		Assert.assertNotNull(args[1]);
-		Assert.assertEquals("L_FIX_SPELLING_AND_GRAMMAR", args[2]);
-		Assert.assertEquals(120000, args[3]);
+		Assert.assertFalse((Boolean)args[0]);
+		Assert.assertEquals(TestPropsValues.getCompanyId(), args[1]);
+		Assert.assertNotNull(args[2]);
+		Assert.assertEquals("L_FIX_SPELLING_AND_GRAMMAR", args[3]);
+		Assert.assertEquals(120000, args[4]);
 	}
 
 	private AIHubCellClient _getAIHubCellClient(

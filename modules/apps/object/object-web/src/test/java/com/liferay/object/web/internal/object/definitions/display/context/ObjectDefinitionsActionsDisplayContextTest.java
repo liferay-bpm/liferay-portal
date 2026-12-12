@@ -5,6 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.display.context;
 
+import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutorRegistry;
 import com.liferay.object.action.trigger.ObjectActionTrigger;
@@ -27,6 +28,7 @@ import com.liferay.portal.kernel.model.Organization;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
@@ -145,6 +147,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
+					Mockito.mock(AIHubCellClient.class),
 					_getHttpServletRequest(), new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
@@ -153,7 +156,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					Mockito.mock(ModelResourcePermission.class),
 					_objectFieldLocalService,
 					Mockito.mock(ObjectFolderLocalService.class),
-					Mockito.mock(ScriptManagementConfigurationHelper.class));
+					Mockito.mock(ScriptManagementConfigurationHelper.class),
+					Mockito.mock(UserLocalService.class));
 
 		List<Map<String, Object>> objectActionCodeEditorElements =
 			objectDefinitionsActionsDisplayContext.
@@ -245,6 +249,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
+					Mockito.mock(AIHubCellClient.class),
 					_getHttpServletRequest(), new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
@@ -253,7 +258,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					Mockito.mock(ModelResourcePermission.class),
 					Mockito.mock(ObjectFieldLocalService.class),
 					Mockito.mock(ObjectFolderLocalService.class),
-					Mockito.mock(ScriptManagementConfigurationHelper.class));
+					Mockito.mock(ScriptManagementConfigurationHelper.class),
+					Mockito.mock(UserLocalService.class));
 
 		JSONArray jsonArray =
 			objectDefinitionsActionsDisplayContext.
