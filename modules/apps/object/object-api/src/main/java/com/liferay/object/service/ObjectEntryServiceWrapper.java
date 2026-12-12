@@ -52,6 +52,16 @@ public class ObjectEntryServiceWrapper
 	}
 
 	@Override
+	public void checkAddObjectEntryPermission(
+			long groupId, long objectDefinitionId, long objectEntryFolderId,
+			java.util.Map<String, java.io.Serializable> values)
+		throws com.liferay.portal.kernel.exception.PortalException {
+
+		_objectEntryService.checkAddObjectEntryPermission(
+			groupId, objectDefinitionId, objectEntryFolderId, values);
+	}
+
+	@Override
 	public void checkModelResourcePermission(
 			long objectDefinitionId, long objectEntryId, String actionId)
 		throws com.liferay.portal.kernel.exception.PortalException {
@@ -380,4 +390,4 @@ public class ObjectEntryServiceWrapper
 	private ObjectEntryService _objectEntryService;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-1179293985
+// LIFERAY-SERVICE-BUILDER-HASH:1447294272
