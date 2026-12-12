@@ -154,7 +154,6 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 	}
 
 	@Override
-	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public void checkAddObjectEntryPermission(
 			long groupId, long objectDefinitionId, long objectEntryFolderId,
 			Map<String, Serializable> values)
