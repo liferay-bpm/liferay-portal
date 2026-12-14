@@ -636,6 +636,7 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 
 		if (!ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
 			_checkUpdatePermissions(objectEntry, values);
+			_checkObjectEntryFolderPermission(objectEntryFolderId, objectEntry);
 		}
 
 		return objectEntryLocalService.partialUpdateObjectEntry(
@@ -687,6 +688,7 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 
 		if (!ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
 			_checkUpdatePermissions(objectEntry, values);
+			_checkObjectEntryFolderPermission(objectEntryFolderId, objectEntry);
 		}
 
 		return objectEntryLocalService.updateObjectEntry(
@@ -856,6 +858,27 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 				existingValues.get(objectField.getName()),
 				values.get(objectField.getName()));
 		}
+	}
+
+	private void _checkObjectEntryFolderPermission(
+			long objectEntryFolderId, ObjectEntry objectEntry)
+		throws PortalException {
+
+		if ((objectEntryFolderId ==
+				ObjectEntryFolderConstants.
+					PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT) ||
+			(objectEntryFolderId == objectEntry.getObjectEntryFolderId())) {
+
+			return;
+		}
+
+		ObjectEntryFolder objectEntryFolder =
+			_objectEntryFolderService.getObjectEntryFolder(objectEntryFolderId);
+
+		ModelResourcePermissionUtil.check(
+			_objectEntryFolderModelResourcePermission, getPermissionChecker(),
+			objectEntryFolder.getGroupId(), objectEntryFolderId,
+			ActionKeys.ADD_ENTRY);
 	}
 
 	private void _checkPermission(String actionId, long objectEntryId)
