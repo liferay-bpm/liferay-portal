@@ -40,6 +40,7 @@ import com.liferay.object.test.util.ObjectEntryFolderTestUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ModelListener;
@@ -501,6 +502,7 @@ public class ObjectEntryFolderLocalServiceTest {
 		_testMoveObjectEntryFolderReplace(group1.getGroupId());
 		_testMoveObjectEntryFolderGroup(
 			group1.getGroupId(), group2.getGroupId());
+		_testMoveObjectEntryFolderWithOutdatedTreePath(group1.getGroupId());
 	}
 
 	@Test
@@ -1258,6 +1260,41 @@ public class ObjectEntryFolderLocalServiceTest {
 			1,
 			_objectEntryLocalService.getObjectEntryFolderObjectEntriesCount(
 				groupId, objectEntryFolder1.getObjectEntryFolderId()));
+	}
+
+	private void _testMoveObjectEntryFolderWithOutdatedTreePath(long groupId)
+		throws Exception {
+
+		ObjectEntryFolder objectEntryFolder =
+			ObjectEntryFolderTestUtil.addObjectEntryFolder(groupId);
+
+		ObjectEntryFolder childObjectEntryFolder =
+			ObjectEntryFolderTestUtil.addObjectEntryFolder(
+				groupId, objectEntryFolder.getObjectEntryFolderId());
+
+		ObjectEntryFolder grandchildObjectEntryFolder =
+			ObjectEntryFolderTestUtil.addObjectEntryFolder(
+				groupId, childObjectEntryFolder.getObjectEntryFolderId());
+
+		grandchildObjectEntryFolder.setTreePath(StringPool.SLASH);
+
+		grandchildObjectEntryFolder =
+			_objectEntryFolderLocalService.updateObjectEntryFolder(
+				grandchildObjectEntryFolder);
+
+		long objectEntryFolderId = objectEntryFolder.getObjectEntryFolderId();
+		long parentObjectEntryFolderId =
+			grandchildObjectEntryFolder.getObjectEntryFolderId();
+
+		AssertUtils.assertFailure(
+			ObjectEntryFolderParentObjectEntryFolderIdException.class,
+			StringBundler.concat(
+				"Object entry folder ", objectEntryFolderId,
+				" cannot have one of its children or itself as a parent"),
+			() -> _objectEntryFolderLocalService.moveObjectEntryFolder(
+				TestPropsValues.getUserId(), objectEntryFolderId,
+				parentObjectEntryFolderId, false,
+				ServiceContextTestUtil.getServiceContext()));
 	}
 
 	private ObjectEntryFolder _updateObjectEntryFolder(
