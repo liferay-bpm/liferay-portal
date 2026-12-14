@@ -77,10 +77,12 @@ import com.liferay.trash.model.TrashEntry;
 import com.liferay.trash.service.TrashEntryLocalService;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.component.annotations.Reference;
@@ -804,6 +806,30 @@ public class ObjectEntryFolderLocalServiceImpl
 			name);
 	}
 
+	private boolean _isAncestorOrSelf(
+		ObjectEntryFolder descendantObjectEntryFolder,
+		ObjectEntryFolder objectEntryFolder) {
+
+		Set<Long> objectEntryFolderIds = new HashSet<>();
+
+		while ((descendantObjectEntryFolder != null) &&
+			   objectEntryFolderIds.add(
+				   descendantObjectEntryFolder.getObjectEntryFolderId())) {
+
+			if (descendantObjectEntryFolder.getObjectEntryFolderId() ==
+					objectEntryFolder.getObjectEntryFolderId()) {
+
+				return true;
+			}
+
+			descendantObjectEntryFolder =
+				objectEntryFolderPersistence.fetchByPrimaryKey(
+					descendantObjectEntryFolder.getParentObjectEntryFolderId());
+		}
+
+		return false;
+	}
+
 	private boolean _isUniqueName(
 		long groupId, long companyId, long parentObjectEntryFolderId,
 		String name) {
@@ -1135,9 +1161,7 @@ public class ObjectEntryFolderLocalServiceImpl
 		}
 
 		if ((objectEntryFolder != null) &&
-			StringUtil.startsWith(
-				parentObjectEntryFolder.getTreePath(),
-				objectEntryFolder.getTreePath())) {
+			_isAncestorOrSelf(parentObjectEntryFolder, objectEntryFolder)) {
 
 			throw new ObjectEntryFolderParentObjectEntryFolderIdException(
 				StringBundler.concat(
