@@ -1811,27 +1811,72 @@ public class ObjectEntryServiceTest {
 
 		_testUpdateObjectEntry(_addObjectEntry(_user), _user);
 
-		// Cannot update object entry without model permission
+		// Cannot move object entry to a folder without add entry permission
 
 		ObjectEntry objectEntry2 = _addObjectEntry(_adminUser);
+
+		_setResourcePermissions(
+			_objectDefinition.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntry2.getObjectEntryId()), RoleConstants.USER,
+			new String[] {ActionKeys.UPDATE});
+
+		ObjectEntryFolder objectEntryFolder =
+			_objectEntryFolderLocalService.addObjectEntryFolder(
+				null, _group.getGroupId(), TestPropsValues.getUserId(),
+				ObjectEntryFolderConstants.
+					PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
+				RandomTestUtil.randomString(),
+				RandomTestUtil.randomLocaleStringMap(),
+				StringUtil.randomString(),
+				ServiceContextTestUtil.getServiceContext());
+
+		_setResourcePermissions(
+			ObjectEntryFolder.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntryFolder.getObjectEntryFolderId()),
+			RoleConstants.USER, new String[] {ActionKeys.VIEW});
 
 		AssertUtils.assertFailure(
 			PrincipalException.MustHavePermission.class,
 			StringBundler.concat(
-				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
-				" permission for ", _objectDefinition.getClassName(),
-				StringPool.SPACE, objectEntry2.getObjectEntryId()),
-			() -> _testUpdateObjectEntry(objectEntry2, _user));
+				"User ", _user.getUserId(), " must have ", ActionKeys.ADD_ENTRY,
+				" permission for ", ObjectEntryFolder.class.getName(),
+				StringPool.SPACE, objectEntryFolder.getObjectEntryFolderId()),
+			() -> {
+				try (ContextUserReplace contextUserReplace =
+						new ContextUserReplace(_user)) {
 
-		// Cannot update object entry without owner permission
+					_objectEntryService.updateObjectEntry(
+						objectEntry2.getObjectEntryId(),
+						objectEntryFolder.getObjectEntryFolderId(),
+						Collections.emptyMap(),
+						ServiceContextTestUtil.getServiceContext(
+							TestPropsValues.getGroupId(), _user.getUserId()));
+				}
+			});
 
-		ObjectEntry objectEntry3 = _addObjectEntry(_user);
-
-		_removeResourcePermission(
-			_objectDefinition.getClassName(),
+		_setResourcePermissions(
+			ObjectEntryFolder.class.getName(),
 			ResourceConstants.SCOPE_INDIVIDUAL,
-			String.valueOf(objectEntry3.getObjectEntryId()),
-			RoleConstants.OWNER, ActionKeys.UPDATE);
+			String.valueOf(objectEntryFolder.getObjectEntryFolderId()),
+			RoleConstants.USER,
+			new String[] {ActionKeys.ADD_ENTRY, ActionKeys.VIEW});
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user)) {
+
+			_objectEntryService.updateObjectEntry(
+				objectEntry2.getObjectEntryId(),
+				objectEntryFolder.getObjectEntryFolderId(),
+				Collections.emptyMap(),
+				ServiceContextTestUtil.getServiceContext(
+					TestPropsValues.getGroupId(), _user.getUserId()));
+		}
+
+		// Cannot update object entry without model permission
+
+		ObjectEntry objectEntry3 = _addObjectEntry(_adminUser);
 
 		AssertUtils.assertFailure(
 			PrincipalException.MustHavePermission.class,
@@ -1840,6 +1885,24 @@ public class ObjectEntryServiceTest {
 				" permission for ", _objectDefinition.getClassName(),
 				StringPool.SPACE, objectEntry3.getObjectEntryId()),
 			() -> _testUpdateObjectEntry(objectEntry3, _user));
+
+		// Cannot update object entry without owner permission
+
+		ObjectEntry objectEntry4 = _addObjectEntry(_user);
+
+		_removeResourcePermission(
+			_objectDefinition.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntry4.getObjectEntryId()),
+			RoleConstants.OWNER, ActionKeys.UPDATE);
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustHavePermission.class,
+			StringBundler.concat(
+				"User ", _user.getUserId(), " must have ", ActionKeys.UPDATE,
+				" permission for ", _objectDefinition.getClassName(),
+				StringPool.SPACE, objectEntry4.getObjectEntryId()),
+			() -> _testUpdateObjectEntry(objectEntry4, _user));
 	}
 
 	@Test
