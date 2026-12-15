@@ -94,7 +94,6 @@ import com.liferay.object.service.ObjectRelationshipService;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.util.comparator.ObjectEntryVersionVersionComparator;
-import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.function.UnsafeFunction;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.io.StreamUtil;
@@ -252,21 +251,18 @@ public class DefaultObjectEntryManagerImpl
 		ServiceContext serviceContext = _createServiceContext(
 			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
-		long groupId = getGroupId(objectDefinition, scopeKey);
+		long objectEntryFolderId = _getObjectEntryFolderId(
+			objectDefinition.getCompanyId(),
+			getGroupId(objectDefinition, scopeKey), objectEntry,
+			objectDefinition, serviceContext);
 
 		Map<String, Serializable> values = _toObjectValues(
 			0L, dtoConverterContext.getLocale(), objectDefinition, objectEntry,
-			partialValues -> _objectEntryService.checkAddObjectEntryPermission(
-				groupId, objectDefinition.getObjectDefinitionId(),
-				_getObjectEntryFolderId(
-					objectDefinition.getCompanyId(), groupId, objectEntry,
-					objectDefinition, serviceContext),
-				partialValues),
-			scopeKey, serviceContext);
+			objectEntryFolderId, scopeKey, null, serviceContext);
 
 		return _addObjectEntry(
-			dtoConverterContext, objectDefinition, objectEntry, scopeKey,
-			serviceContext, values);
+			dtoConverterContext, objectDefinition, objectEntry,
+			objectEntryFolderId, scopeKey, serviceContext, values);
 	}
 
 	@Override
@@ -383,7 +379,8 @@ public class DefaultObjectEntryManagerImpl
 
 		Map<String, Serializable> values = _toObjectValues(
 			0L, dtoConverterContext.getLocale(), objectDefinition, objectEntry,
-			group.getGroupKey(), serviceContext);
+			objectEntryFolderId, group.getGroupKey(), serviceBuilderObjectEntry,
+			serviceContext);
 
 		_updateDuplicateObjectEntryName(
 			objectDefinition, objectEntryFolder,
@@ -434,9 +431,15 @@ public class DefaultObjectEntryManagerImpl
 				WorkflowConstants.ACTION_SAVE_DRAFT);
 		}
 
+		long objectEntryFolderId = _getObjectEntryFolderId(
+			objectDefinition.getCompanyId(),
+			getGroupId(objectDefinition, objectEntry.getScopeKey()),
+			objectEntry, objectDefinition, serviceContext);
+
 		Map<String, Serializable> values = _toObjectValues(
 			0L, dtoConverterContext.getLocale(), objectDefinition, objectEntry,
-			objectEntry.getScopeKey(), serviceContext);
+			objectEntryFolderId, objectEntry.getScopeKey(), null,
+			serviceContext);
 
 		ObjectField titleObjectField =
 			_objectFieldLocalService.fetchObjectField(
@@ -448,7 +451,8 @@ public class DefaultObjectEntryManagerImpl
 
 		return _addObjectEntry(
 			dtoConverterContext, objectDefinition, objectEntry,
-			objectEntry.getScopeKey(), serviceContext, values);
+			objectEntryFolderId, objectEntry.getScopeKey(), serviceContext,
+			values);
 	}
 
 	@Override
@@ -1306,7 +1310,8 @@ public class DefaultObjectEntryManagerImpl
 
 		Map<String, Serializable> values = _toObjectValues(
 			0L, dtoConverterContext.getLocale(), objectDefinition, objectEntry,
-			group.getGroupKey(), serviceContext);
+			objectEntryFolderId, group.getGroupKey(), serviceBuilderObjectEntry,
+			serviceContext);
 
 		_updateDuplicateObjectEntryName(
 			objectDefinition, objectEntryFolder,
@@ -1529,21 +1534,20 @@ public class DefaultObjectEntryManagerImpl
 
 		serviceContext.setCompanyId(serviceBuilderObjectEntry.getCompanyId());
 
+		long objectEntryFolderId = _getObjectEntryFolderId(
+			objectDefinition.getCompanyId(),
+			getGroupId(objectDefinition, scopeKey), objectEntry,
+			objectDefinition, serviceContext);
+
 		return _toUpdatedObjectEntry(
 			dtoConverterContext, objectDefinition, objectEntry, false, scopeKey,
 			_objectEntryService.updateObjectEntry(
 				serviceBuilderObjectEntry.getObjectEntryId(),
-				_getObjectEntryFolderId(
-					objectDefinition.getCompanyId(),
-					getGroupId(objectDefinition, scopeKey), objectEntry,
-					objectDefinition, serviceContext),
+				objectEntryFolderId,
 				_toObjectValues(
 					0L, dtoConverterContext.getLocale(), objectDefinition,
-					objectEntry,
-					partialValues -> _checkUpdateObjectEntryPermission(
-						serviceBuilderObjectEntry.getObjectDefinitionId(),
-						serviceBuilderObjectEntry.getObjectEntryId()),
-					scopeKey, serviceContext),
+					objectEntry, objectEntryFolderId, scopeKey,
+					serviceBuilderObjectEntry, serviceContext),
 				serviceContext),
 			serviceContext);
 	}
@@ -1604,14 +1608,8 @@ public class DefaultObjectEntryManagerImpl
 		serviceBuilderObjectEntry.setValues(
 			_toObjectValues(
 				0L, dtoConverterContext.getLocale(), objectDefinition,
-				objectEntry,
-				partialValues ->
-					_objectEntryService.checkAddObjectEntryPermission(
-						getGroupId(objectDefinition, scopeKey),
-						objectDefinition.getObjectDefinitionId(),
-						serviceBuilderObjectEntry.getObjectEntryFolderId(),
-						partialValues),
-				scopeKey,
+				objectEntry, serviceBuilderObjectEntry.getObjectEntryFolderId(),
+				scopeKey, null,
 				_createServiceContext(
 					dtoConverterContext, objectDefinition, objectEntry,
 					scopeKey)));
@@ -1772,8 +1770,8 @@ public class DefaultObjectEntryManagerImpl
 	private ObjectEntry _addObjectEntry(
 			DTOConverterContext dtoConverterContext,
 			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
-			String scopeKey, ServiceContext serviceContext,
-			Map<String, Serializable> values)
+			long objectEntryFolderId, String scopeKey,
+			ServiceContext serviceContext, Map<String, Serializable> values)
 		throws Exception {
 
 		_checkAllowStandaloneObjectEntry(objectDefinition, values);
@@ -1782,14 +1780,10 @@ public class DefaultObjectEntryManagerImpl
 			null, getGroupId(objectDefinition, scopeKey), objectDefinition,
 			objectEntry);
 
-		long groupId = getGroupId(objectDefinition, scopeKey);
-
 		com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry =
 			_objectEntryService.addObjectEntry(
-				groupId, objectDefinition.getObjectDefinitionId(),
-				_getObjectEntryFolderId(
-					objectDefinition.getCompanyId(), groupId, objectEntry,
-					objectDefinition, serviceContext),
+				getGroupId(objectDefinition, scopeKey),
+				objectDefinition.getObjectDefinitionId(), objectEntryFolderId,
 				objectEntry.getDefaultLanguageId(), values, serviceContext);
 
 		return _toObjectEntry(
@@ -2029,6 +2023,9 @@ public class DefaultObjectEntryManagerImpl
 		ServiceContext serviceContext = _createServiceContext(
 			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
+		long objectEntryFolderId = GetterUtil.getLong(
+			objectEntry.getObjectEntryFolderId());
+
 		return _toObjectEntry(
 			dtoConverterContext, objectDefinition,
 			_addOrUpdateNestedObjectEntries(
@@ -2037,20 +2034,12 @@ public class DefaultObjectEntryManagerImpl
 				scopeKey,
 				_objectEntryService.addObjectEntry(
 					groupId, objectDefinition.getObjectDefinitionId(),
-					GetterUtil.getLong(objectEntry.getObjectEntryFolderId()),
-					objectEntry.getDefaultLanguageId(),
+					objectEntryFolderId, objectEntry.getDefaultLanguageId(),
 					_toObjectValues(
 						objectField.getObjectFieldId(),
 						dtoConverterContext.getLocale(), objectDefinition,
-						objectEntry,
-						partialValues ->
-							_objectEntryService.checkAddObjectEntryPermission(
-								groupId,
-								objectDefinition.getObjectDefinitionId(),
-								GetterUtil.getLong(
-									objectEntry.getObjectEntryFolderId()),
-								partialValues),
-						scopeKey, serviceContext),
+						objectEntry, objectEntryFolderId, scopeKey, null,
+						serviceContext),
 					serviceContext)),
 			_objectEntryService.fetchObjectEntry(objectEntryId));
 	}
@@ -2068,6 +2057,30 @@ public class DefaultObjectEntryManagerImpl
 			permissionCheckerFactory.create(
 				userLocalService.getUser(serviceContext.getUserId())),
 			groupId, ActionKeys.ADD_DOCUMENT);
+	}
+
+	private void _checkAddOrUpdateObjectEntryPermission(
+			ObjectDefinition objectDefinition, long objectEntryFolderId,
+			String scopeKey,
+			com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry,
+			Map<String, Serializable> values)
+		throws Exception {
+
+		if (ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
+			return;
+		}
+
+		if (serviceBuilderObjectEntry != null) {
+			_objectEntryService.checkModelResourcePermission(
+				serviceBuilderObjectEntry, ActionKeys.UPDATE);
+
+			return;
+		}
+
+		_objectEntryService.checkAddObjectEntryPermission(
+			getGroupId(objectDefinition, scopeKey),
+			objectDefinition.getObjectDefinitionId(), objectEntryFolderId,
+			values);
 	}
 
 	private void _checkAllowStandaloneObjectEntry(
@@ -2167,18 +2180,6 @@ public class DefaultObjectEntryManagerImpl
 					serviceBuilderObjectEntry.getObjectEntryId(),
 					", rootObjectEntryId=0}"));
 		}
-	}
-
-	private void _checkUpdateObjectEntryPermission(
-			long objectDefinitionId, long objectEntryId)
-		throws Exception {
-
-		if (ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
-			return;
-		}
-
-		_objectEntryService.checkModelResourcePermission(
-			objectDefinitionId, objectEntryId, ActionKeys.UPDATE);
 	}
 
 	private ServiceContext _createServiceContext(
@@ -3727,10 +3728,55 @@ public class DefaultObjectEntryManagerImpl
 		return false;
 	}
 
+	private void _processAttachment(
+			ObjectDefinition objectDefinition, long objectEntryFolderId,
+			ObjectField objectField, Map<String, Object> properties,
+			String scopeKey,
+			com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry,
+			ServiceContext serviceContext, Map<String, Serializable> values)
+		throws Exception {
+
+		if (objectField.isLocalized()) {
+			Object value = properties.get(objectField.getI18nObjectFieldName());
+
+			if ((value != null) && (value instanceof Map<?, ?>)) {
+				Map<String, Serializable> localizedValues =
+					(Map<String, Serializable>)value;
+
+				for (Map.Entry<String, Serializable> entry :
+						localizedValues.entrySet()) {
+
+					long fileEntryId = _processAttachment(
+						objectDefinition, objectEntryFolderId, objectField,
+						entry.getValue(), scopeKey, serviceBuilderObjectEntry,
+						serviceContext, values);
+
+					if (fileEntryId <= 0) {
+						continue;
+					}
+
+					entry.setValue(fileEntryId);
+				}
+
+				return;
+			}
+		}
+
+		long fileEntryId = _processAttachment(
+			objectDefinition, objectEntryFolderId, objectField,
+			properties.get(objectField.getName()), scopeKey,
+			serviceBuilderObjectEntry, serviceContext, values);
+
+		if (fileEntryId > 0) {
+			properties.put(objectField.getName(), fileEntryId);
+		}
+	}
+
 	private long _processAttachment(
-			ObjectDefinition objectDefinition, ObjectField objectField,
-			Object propertyValue, String scopeKey,
-			ServiceContext serviceContext)
+			ObjectDefinition objectDefinition, long objectEntryFolderId,
+			ObjectField objectField, Object propertyValue, String scopeKey,
+			com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry,
+			ServiceContext serviceContext, Map<String, Serializable> values)
 		throws Exception {
 
 		if (!(propertyValue instanceof Map<?, ?>)) {
@@ -3768,6 +3814,10 @@ public class DefaultObjectEntryManagerImpl
 
 			return serviceBuilderFileEntry.getFileEntryId();
 		}
+
+		_checkAddOrUpdateObjectEntryPermission(
+			objectDefinition, objectEntryFolderId, scopeKey,
+			serviceBuilderObjectEntry, values);
 
 		boolean documentLibraryFileSource = false;
 
@@ -3913,46 +3963,6 @@ public class DefaultObjectEntryManagerImpl
 		}
 
 		return serviceBuilderFileEntry.getFileEntryId();
-	}
-
-	private void _processAttachment(
-			ObjectDefinition objectDefinition, ObjectField objectField,
-			String scopeKey, ServiceContext serviceContext,
-			Map<String, Object> values)
-		throws Exception {
-
-		if (objectField.isLocalized()) {
-			Object value = values.get(objectField.getI18nObjectFieldName());
-
-			if ((value != null) && (value instanceof Map<?, ?>)) {
-				Map<String, Serializable> localizedValues =
-					(Map<String, Serializable>)value;
-
-				for (Map.Entry<String, Serializable> entry :
-						localizedValues.entrySet()) {
-
-					long fileEntryId = _processAttachment(
-						objectDefinition, objectField, entry.getValue(),
-						scopeKey, serviceContext);
-
-					if (fileEntryId <= 0) {
-						continue;
-					}
-
-					entry.setValue(fileEntryId);
-				}
-
-				return;
-			}
-		}
-
-		long fileEntryId = _processAttachment(
-			objectDefinition, objectField, values.get(objectField.getName()),
-			scopeKey, serviceContext);
-
-		if (fileEntryId > 0) {
-			values.put(objectField.getName(), fileEntryId);
-		}
 	}
 
 	private void _processVulcanAggregation(
@@ -4495,20 +4505,9 @@ public class DefaultObjectEntryManagerImpl
 	private Map<String, Serializable> _toObjectValues(
 			long allowedRelationshipObjectFieldId, Locale locale,
 			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
-			String scopeKey, ServiceContext serviceContext)
-		throws Exception {
-
-		return _toObjectValues(
-			allowedRelationshipObjectFieldId, locale, objectDefinition,
-			objectEntry, null, scopeKey, serviceContext);
-	}
-
-	private Map<String, Serializable> _toObjectValues(
-			long allowedRelationshipObjectFieldId, Locale locale,
-			ObjectDefinition objectDefinition, ObjectEntry objectEntry,
-			UnsafeConsumer<Map<String, Serializable>, Exception>
-				permissionCheckUnsafeConsumer,
-			String scopeKey, ServiceContext serviceContext)
+			long objectEntryFolderId, String scopeKey,
+			com.liferay.object.model.ObjectEntry serviceBuilderObjectEntry,
+			ServiceContext serviceContext)
 		throws Exception {
 
 		Map<String, Serializable> values = new HashMap<>();
@@ -4555,14 +4554,10 @@ public class DefaultObjectEntryManagerImpl
 				serviceContext, values);
 		}
 
-		if (permissionCheckUnsafeConsumer != null) {
-			permissionCheckUnsafeConsumer.accept(values);
-		}
-
 		for (ObjectField objectField : attachmentObjectFields) {
 			_processAttachment(
-				objectDefinition, objectField, scopeKey, serviceContext,
-				properties);
+				objectDefinition, objectEntryFolderId, objectField, properties,
+				scopeKey, serviceBuilderObjectEntry, serviceContext, values);
 
 			_putObjectValue(
 				groupId, locale, objectEntry, objectField, properties, scopeKey,
@@ -4691,15 +4686,15 @@ public class DefaultObjectEntryManagerImpl
 		ServiceContext serviceContext = _createServiceContext(
 			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
-		long objectDefinitionId =
-			serviceBuilderObjectEntry.getObjectDefinitionId();
+		long objectEntryFolderId = _getObjectEntryFolderId(
+			serviceBuilderObjectEntry.getCompanyId(),
+			serviceBuilderObjectEntry.getGroupId(), objectEntry,
+			objectDefinition, serviceContext);
 
 		Map<String, Serializable> values = _toObjectValues(
 			allowedRelationshipObjectFieldId, dtoConverterContext.getLocale(),
-			objectDefinition, objectEntry,
-			partialValues -> _checkUpdateObjectEntryPermission(
-				objectDefinitionId, objectEntryId),
-			scopeKey, serviceContext);
+			objectDefinition, objectEntry, objectEntryFolderId, scopeKey,
+			serviceBuilderObjectEntry, serviceContext);
 
 		if (partialUpdate) {
 			Set<Map.Entry<String, Serializable>> entries = values.entrySet();
@@ -4713,21 +4708,11 @@ public class DefaultObjectEntryManagerImpl
 
 			serviceBuilderObjectEntry =
 				_objectEntryService.partialUpdateObjectEntry(
-					objectEntryId,
-					_getObjectEntryFolderId(
-						serviceBuilderObjectEntry.getCompanyId(),
-						serviceBuilderObjectEntry.getGroupId(), objectEntry,
-						objectDefinition, serviceContext),
-					values, serviceContext);
+					objectEntryId, objectEntryFolderId, values, serviceContext);
 		}
 		else {
 			serviceBuilderObjectEntry = _objectEntryService.updateObjectEntry(
-				objectEntryId,
-				_getObjectEntryFolderId(
-					serviceBuilderObjectEntry.getCompanyId(),
-					serviceBuilderObjectEntry.getGroupId(), objectEntry,
-					objectDefinition, serviceContext),
-				values, serviceContext);
+				objectEntryId, objectEntryFolderId, values, serviceContext);
 		}
 
 		return _toUpdatedObjectEntry(
@@ -4765,37 +4750,20 @@ public class DefaultObjectEntryManagerImpl
 
 		serviceContext.setCompanyId(companyId);
 
+		long objectEntryFolderId = _getObjectEntryFolderId(
+			objectDefinition.getCompanyId(), groupId, objectEntry,
+			objectDefinition, serviceContext);
+
 		return _toUpdatedObjectEntry(
 			dtoConverterContext, objectDefinition, objectEntry,
 			partialUpdateNestedObjectEntries, scopeKey,
 			_objectEntryService.addOrUpdateObjectEntry(
 				externalReferenceCode, groupId,
-				objectDefinition.getObjectDefinitionId(),
-				_getObjectEntryFolderId(
-					objectDefinition.getCompanyId(), groupId, objectEntry,
-					objectDefinition, serviceContext),
+				objectDefinition.getObjectDefinitionId(), objectEntryFolderId,
 				_toObjectValues(
 					0L, dtoConverterContext.getLocale(), objectDefinition,
-					objectEntry,
-					partialValues -> {
-						if (serviceBuilderObjectEntry == null) {
-							_objectEntryService.checkAddObjectEntryPermission(
-								groupId,
-								objectDefinition.getObjectDefinitionId(),
-								_getObjectEntryFolderId(
-									objectDefinition.getCompanyId(), groupId,
-									objectEntry, objectDefinition,
-									serviceContext),
-								partialValues);
-						}
-						else {
-							_checkUpdateObjectEntryPermission(
-								serviceBuilderObjectEntry.
-									getObjectDefinitionId(),
-								serviceBuilderObjectEntry.getObjectEntryId());
-						}
-					},
-					scopeKey, serviceContext),
+					objectEntry, objectEntryFolderId, scopeKey,
+					serviceBuilderObjectEntry, serviceContext),
 				serviceContext),
 			serviceContext);
 	}

@@ -159,10 +159,6 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 			Map<String, Serializable> values)
 		throws PortalException {
 
-		if (ObjectEntryThreadLocal.isSkipObjectEntryResourcePermission()) {
-			return;
-		}
-
 		_checkAddObjectEntryPortletResourcePermission(
 			groupId, objectDefinitionId, objectEntryFolderId, values);
 	}
