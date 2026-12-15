@@ -17,6 +17,7 @@ import com.liferay.dynamic.data.mapping.form.values.factory.DDMFormValuesFactory
 import com.liferay.dynamic.data.mapping.form.web.internal.configuration.DDMFormWebConfiguration;
 import com.liferay.dynamic.data.mapping.io.exporter.DDMFormInstanceRecordWriterRegistry;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
+import com.liferay.dynamic.data.mapping.model.DDMFormInstanceRecord;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstanceSettings;
 import com.liferay.dynamic.data.mapping.model.UnlocalizedValue;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalService;
@@ -40,6 +41,8 @@ import com.liferay.portal.kernel.language.Language;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.resource.bundle.ResourceBundleLoader;
 import com.liferay.portal.kernel.resource.bundle.ResourceBundleLoaderUtil;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.test.ReflectionTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
@@ -113,6 +116,52 @@ public class DDMFormAdminDisplayContextTest {
 
 		JSONAssert.assertEquals(
 			expectedJSONArray.toString(), actualJSONArray.toString(), false);
+	}
+
+	@Test
+	public void testGetDDMFormInstance() throws Exception {
+		long formInstanceRecordId = RandomTestUtil.randomLong();
+
+		Mockito.when(
+			_ddmFormInstanceRecordService.getFormInstanceRecord(
+				formInstanceRecordId)
+		).thenThrow(
+			new PrincipalException.MustHavePermission(
+				RandomTestUtil.randomLong(), ActionKeys.VIEW)
+		);
+
+		_setRenderRequestParamenter(
+			"formInstanceRecordId", String.valueOf(formInstanceRecordId));
+
+		PrincipalException.MustHavePermission mustHavePermission =
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class,
+				_ddmFormAdminDisplayContext::getDDMFormInstance);
+
+		Assert.assertArrayEquals(
+			new String[] {ActionKeys.VIEW}, mustHavePermission.actionId);
+
+		DDMFormInstanceRecord ddmFormInstanceRecord = Mockito.mock(
+			DDMFormInstanceRecord.class);
+
+		DDMFormInstance ddmFormInstance = Mockito.mock(DDMFormInstance.class);
+
+		Mockito.when(
+			ddmFormInstanceRecord.getFormInstance()
+		).thenReturn(
+			ddmFormInstance
+		);
+
+		Mockito.doReturn(
+			ddmFormInstanceRecord
+		).when(
+			_ddmFormInstanceRecordService
+		).getFormInstanceRecord(
+			formInstanceRecordId
+		);
+
+		Assert.assertEquals(
+			ddmFormInstance, _ddmFormAdminDisplayContext.getDDMFormInstance());
 	}
 
 	@Test
@@ -429,7 +478,7 @@ public class DDMFormAdminDisplayContextTest {
 			_ddmFormFieldTypeServicesRegistry,
 			Mockito.mock(DDMFormInstanceLocalService.class),
 			Mockito.mock(DDMFormInstanceRecordLocalService.class),
-			Mockito.mock(DDMFormInstanceRecordService.class),
+			_ddmFormInstanceRecordService,
 			Mockito.mock(DDMFormInstanceRecordWriterRegistry.class),
 			_mockDDMFormInstanceService(),
 			Mockito.mock(DDMFormInstanceVersionLocalService.class),
@@ -497,6 +546,8 @@ public class DDMFormAdminDisplayContextTest {
 	private final DDMFormFieldTypeServicesRegistry
 		_ddmFormFieldTypeServicesRegistry = Mockito.mock(
 			DDMFormFieldTypeServicesRegistry.class);
+	private final DDMFormInstanceRecordService _ddmFormInstanceRecordService =
+		Mockito.mock(DDMFormInstanceRecordService.class);
 	private RenderRequest _renderRequest;
 
 }
