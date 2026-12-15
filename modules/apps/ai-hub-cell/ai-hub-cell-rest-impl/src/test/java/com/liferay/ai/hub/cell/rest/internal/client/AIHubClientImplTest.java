@@ -311,6 +311,7 @@ public class AIHubClientImplTest {
 
 			String aiHubAgentDefinitionExternalReferenceCode =
 				RandomTestUtil.randomString();
+			boolean asynchronous = RandomTestUtil.randomBoolean();
 			JSONObject contextJSONObject = JSONUtil.put(
 				RandomTestUtil.randomString(), RandomTestUtil.randomString());
 			int timeout = RandomTestUtil.randomInt();
@@ -328,8 +329,8 @@ public class AIHubClientImplTest {
 			AssertUtils.assertFailure(
 				NoSuchUserException.class, null,
 				() -> _aiHubClientImpl.postAIHubAgentInstanceAsServiceAccount(
-					aiHubAgentDefinitionExternalReferenceCode, _COMPANY_ID,
-					contextJSONObject, timeout));
+					aiHubAgentDefinitionExternalReferenceCode, asynchronous,
+					_COMPANY_ID, contextJSONObject, timeout));
 
 			OAuth2Application oAuth2Application = Mockito.mock(
 				OAuth2Application.class);
@@ -393,13 +394,13 @@ public class AIHubClientImplTest {
 			Assert.assertEquals(
 				jsonObject,
 				_aiHubClientImpl.postAIHubAgentInstanceAsServiceAccount(
-					aiHubAgentDefinitionExternalReferenceCode, _COMPANY_ID,
-					contextJSONObject, timeout));
+					aiHubAgentDefinitionExternalReferenceCode, asynchronous,
+					_COMPANY_ID, contextJSONObject, timeout));
 
 			_assertOptions(
 				aiHubAgentDefinitionExternalReferenceCode, accessToken,
-				contextJSONObject, _SERVICE_URL, timeout, userToken,
-				optionsList.get(0));
+				asynchronous, contextJSONObject, _SERVICE_URL, timeout,
+				userToken, optionsList.get(0));
 
 			Assert.assertEquals(optionsList.toString(), 1, optionsList.size());
 		}
@@ -443,6 +444,7 @@ public class AIHubClientImplTest {
 
 		String aiHubAgentDefinitionExternalReferenceCode =
 			RandomTestUtil.randomString();
+		boolean asynchronous = RandomTestUtil.randomBoolean();
 		JSONObject contextJSONObject = JSONUtil.put(
 			RandomTestUtil.randomString(), RandomTestUtil.randomString());
 		int timeout = RandomTestUtil.randomInt();
@@ -450,12 +452,12 @@ public class AIHubClientImplTest {
 		Assert.assertEquals(
 			jsonObject,
 			_aiHubClientImpl.postAIHubAgentInstanceAsUser(
-				aiHubAgentDefinitionExternalReferenceCode, _COMPANY_ID,
-				contextJSONObject, portalURL, timeout, userId));
+				aiHubAgentDefinitionExternalReferenceCode, asynchronous,
+				_COMPANY_ID, contextJSONObject, portalURL, timeout, userId));
 
 		_assertOptions(
 			aiHubAgentDefinitionExternalReferenceCode, accessToken,
-			contextJSONObject, serviceURL, timeout, userToken,
+			asynchronous, contextJSONObject, serviceURL, timeout, userToken,
 			optionsList.get(0));
 
 		Assert.assertEquals(optionsList.toString(), 1, optionsList.size());
@@ -463,7 +465,8 @@ public class AIHubClientImplTest {
 
 	private void _assertOptions(
 			String expectedAIHubAgentDefinitionExternalReferenceCode,
-			String expectedAccessToken, JSONObject expectedContextJSONObject,
+			String expectedAccessToken, boolean expectedAsynchronous,
+			JSONObject expectedContextJSONObject,
 			String expectedServiceURL, int expectedTimeout,
 			String expectedUserToken, Http.Options options)
 		throws Exception {
@@ -488,7 +491,8 @@ public class AIHubClientImplTest {
 		Assert.assertEquals(
 			expectedAIHubAgentDefinitionExternalReferenceCode,
 			bodyJSONObject.getString("agentDefinitionExternalReferenceCode"));
-		Assert.assertFalse(bodyJSONObject.getBoolean("asynchronous"));
+		Assert.assertEquals(
+			expectedAsynchronous, bodyJSONObject.getBoolean("asynchronous"));
 		Assert.assertEquals(
 			expectedContextJSONObject.toString(),
 			String.valueOf(bodyJSONObject.getJSONObject("context")));
