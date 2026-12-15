@@ -3,9 +3,17 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
-import {sortByPriority} from '../../utils/priority';
+import {setPrioritiesByOrder, sortByPriority} from '../../utils/priority';
 
 const getItem = (id: number, priority?: number) => ({id, priority});
+
+describe('setPrioritiesByOrder', () => {
+	it('sets priorities that follow the order of the items', () => {
+		expect(
+			setPrioritiesByOrder([getItem(3, 1000), getItem(1), getItem(2, 5)])
+		).toEqual([getItem(3, 1000), getItem(1, 2000), getItem(2, 3000)]);
+	});
+});
 
 describe('sortByPriority', () => {
 	it('orders the items by priority', () => {
