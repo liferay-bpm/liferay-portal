@@ -438,7 +438,7 @@ public class DDMFormAdminDisplayContext {
 		}
 		else {
 			DDMFormInstanceRecord ddmFormInstanceRecord =
-				getDDMFormInstanceRecord();
+				_getDDMFormInstanceRecord();
 
 			if (ddmFormInstanceRecord != null) {
 				_ddmFormInstance = ddmFormInstanceRecord.getFormInstance();
@@ -452,7 +452,7 @@ public class DDMFormAdminDisplayContext {
 		throws PortalException {
 
 		DDMFormInstanceRecord ddmFormInstanceRecord =
-			getDDMFormInstanceRecord();
+			_getDDMFormInstanceRecord();
 
 		return ddmFormInstanceRecord.getLatestFormInstanceRecordVersion();
 	}
@@ -1380,22 +1380,6 @@ public class DDMFormAdminDisplayContext {
 		return form;
 	}
 
-	protected DDMFormInstanceRecord getDDMFormInstanceRecord() {
-		long formInstanceRecordId = ParamUtil.getLong(
-			renderRequest, "formInstanceRecordId");
-
-		if (formInstanceRecordId > 0) {
-			return _ddmFormInstanceRecordLocalService.fetchFormInstanceRecord(
-				formInstanceRecordId);
-		}
-
-		HttpServletRequest httpServletRequest =
-			ddmFormAdminRequestHelper.getRequest();
-
-		return (DDMFormInstanceRecord)httpServletRequest.getAttribute(
-			DDMFormWebKeys.DYNAMIC_DATA_MAPPING_FORM_INSTANCE_RECORD);
-	}
-
 	protected DDMFormValues getDDMFormRenderingContextDDMFormValues()
 		throws PortalException {
 
@@ -1609,6 +1593,24 @@ public class DDMFormAdminDisplayContext {
 		}
 
 		return orderByComparator;
+	}
+
+	private DDMFormInstanceRecord _getDDMFormInstanceRecord()
+		throws PortalException {
+
+		long formInstanceRecordId = ParamUtil.getLong(
+			renderRequest, "formInstanceRecordId");
+
+		if (formInstanceRecordId > 0) {
+			return _ddmFormInstanceRecordService.getFormInstanceRecord(
+				formInstanceRecordId);
+		}
+
+		HttpServletRequest httpServletRequest =
+			ddmFormAdminRequestHelper.getRequest();
+
+		return (DDMFormInstanceRecord)httpServletRequest.getAttribute(
+			DDMFormWebKeys.DYNAMIC_DATA_MAPPING_FORM_INSTANCE_RECORD);
 	}
 
 	private Locale[] _getFormAvailableLocales() {
