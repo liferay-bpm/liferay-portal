@@ -192,6 +192,7 @@ import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Serializable;
 
 import java.net.HttpURLConnection;
@@ -3894,17 +3895,20 @@ public class DefaultObjectEntryManagerImpl
 
 				boolean signedIn = !user.isGuestUser();
 
-				_attachmentManager.validateFileSize(
-					fileEntry.getName(), urlConnection.getContentLengthLong(),
-					objectField.getObjectFieldId(), signedIn);
+				try (InputStream inputStream = urlConnection.getInputStream()) {
+					_attachmentManager.validateFileSize(
+						fileEntry.getName(),
+						urlConnection.getContentLengthLong(),
+						objectField.getObjectFieldId(), signedIn);
 
-				fileContent = StreamUtil.toByteArray(
-					new LimitedInputStream(
-						urlConnection.getInputStream(),
-						_getFileContentLimit(
-							_attachmentManager.getMaximumFileSize(
-								objectField.getObjectFieldId(), signedIn)),
-						readTimeout));
+					fileContent = StreamUtil.toByteArray(
+						new LimitedInputStream(
+							inputStream,
+							_getFileContentLimit(
+								_attachmentManager.getMaximumFileSize(
+									objectField.getObjectFieldId(), signedIn)),
+							readTimeout));
+				}
 
 				_attachmentManager.validateFileSize(
 					fileEntry.getName(), fileContent.length,
