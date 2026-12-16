@@ -41,6 +41,7 @@ import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.ResourceActions;
 import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
@@ -697,6 +698,8 @@ public class DataDefinitionResourceTest
 			copiedDataDefinition.getDataDefinitionFields());
 
 		assertValid(copiedDataDefinition);
+
+		_testPostDataDefinitionCopyWithoutViewPermission();
 	}
 
 	@Override
@@ -732,6 +735,10 @@ public class DataDefinitionResourceTest
 		}
 
 		_testPostSiteDataDefinitionByContentTypeWithNestedFieldsets();
+
+		_testPostSiteDataDefinitionByContentTypeWithoutViewPermission(group);
+
+		_groupLocalService.deleteGroup(group);
 	}
 
 	@Override
@@ -740,6 +747,7 @@ public class DataDefinitionResourceTest
 		_testPutDataDefinitionPropagatesToLinkedDataDefinitions();
 		_testPutDataDefinitionWithDefaultDataLayout();
 		_testPutDataDefinitionWithFieldsetDefaultValues();
+		_testPutDataDefinitionWithoutViewPermission();
 	}
 
 	@Override
@@ -1063,6 +1071,24 @@ public class DataDefinitionResourceTest
 		).build();
 	}
 
+	private void _setResourcePermissions(
+			long dataDefinitionId, String... actionIds)
+		throws Exception {
+
+		DDMStructure ddmStructure = _ddmStructureLocalService.getStructure(
+			dataDefinitionId);
+		Role role = _roleLocalService.getRole(
+			testCompany.getCompanyId(), RoleConstants.USER);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			testCompany.getCompanyId(),
+			ResourceActionsUtil.getCompositeModelName(
+				_portal.getClassName(ddmStructure.getClassNameId()),
+				DDMStructure.class.getName()),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(dataDefinitionId), role.getRoleId(), actionIds);
+	}
+
 	private void _testCopiedDataDefinitionDataLayout(
 		DataLayout dataLayout1, DataLayout dataLayout2) {
 
@@ -1241,6 +1267,52 @@ public class DataDefinitionResourceTest
 		dataDefinitionResource.deleteDataDefinition(dataDefinition.getId());
 	}
 
+	private void _testPostDataDefinitionCopyWithoutViewPermission()
+		throws Exception {
+
+		DataDefinition dataDefinition = DataDefinition.toDTO(
+			DataDefinitionTestUtil.read("data-definition-with-fieldset.json"));
+
+		DataDefinitionField[] dataDefinitionFields =
+			dataDefinition.getDataDefinitionFields();
+
+		Map<String, Object> customProperties =
+			dataDefinitionFields[0].getCustomProperties();
+
+		DataDefinition fieldsetDataDefinition =
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read(
+						"data-definition-fieldset-structure.json")));
+
+		customProperties.put("ddmStructureId", fieldsetDataDefinition.getId());
+
+		dataDefinition =
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal", dataDefinition);
+
+		_setResourcePermissions(dataDefinition.getId(), ActionKeys.VIEW);
+
+		Role role = _roleLocalService.getRole(
+			testCompany.getCompanyId(), RoleConstants.USER);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			testCompany.getCompanyId(), "com.liferay.journal",
+			ResourceConstants.SCOPE_GROUP,
+			String.valueOf(testGroup.getGroupId()), role.getRoleId(),
+			new String[] {"ADD_STRUCTURE"});
+
+		DataDefinitionResource userDataDefinitionResource =
+			_getUserDataDefinitionResource(
+				UserTestUtil.addUser(
+					testCompany, RandomTestUtil.randomString()));
+
+		Assert.assertNotNull(
+			userDataDefinitionResource.postDataDefinitionCopy(
+				dataDefinition.getId()));
+	}
+
 	private void _testPostSiteDataDefinitionByContentTypeWithNestedFieldsets()
 		throws Exception {
 
@@ -1293,6 +1365,61 @@ public class DataDefinitionResourceTest
 		Assert.assertTrue(
 			names.toString(),
 			names.contains(fieldsetDataDefinitionField.getName() + "_1"));
+	}
+
+	private void _testPostSiteDataDefinitionByContentTypeWithoutViewPermission(
+			Group group)
+		throws Exception {
+
+		Role role = _roleLocalService.getRole(
+			testCompany.getCompanyId(), RoleConstants.USER);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			testCompany.getCompanyId(), "com.liferay.journal",
+			ResourceConstants.SCOPE_GROUP, String.valueOf(group.getGroupId()),
+			role.getRoleId(), new String[] {"ADD_STRUCTURE"});
+
+		DataDefinition dataDefinition = DataDefinition.toDTO(
+			DataDefinitionTestUtil.read("data-definition-with-fieldset.json"));
+
+		DataDefinitionField[] dataDefinitionFields =
+			dataDefinition.getDataDefinitionFields();
+
+		Map<String, Object> customProperties =
+			dataDefinitionFields[0].getCustomProperties();
+
+		DataDefinition fieldsetDataDefinition =
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read(
+						"data-definition-fieldset-structure.json")));
+
+		customProperties.put("ddmStructureId", fieldsetDataDefinition.getId());
+
+		DataDefinitionResource userDataDefinitionResource =
+			_getUserDataDefinitionResource(
+				UserTestUtil.addUser(
+					testCompany, RandomTestUtil.randomString()));
+
+		try {
+			userDataDefinitionResource.postSiteDataDefinitionByContentType(
+				group.getGroupId(), "journal", dataDefinition);
+
+			Assert.fail("An exception must be thrown");
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("NOT_FOUND", problem.getStatus());
+		}
+
+		_setResourcePermissions(
+			fieldsetDataDefinition.getId(), ActionKeys.VIEW);
+
+		Assert.assertNotNull(
+			userDataDefinitionResource.postSiteDataDefinitionByContentType(
+				group.getGroupId(), "journal", dataDefinition));
 	}
 
 	private void _testPutDataDefinitionPropagatesToLinkedDataDefinitions()
@@ -1410,6 +1537,41 @@ public class DataDefinitionResourceTest
 				dataDefinition1.getId(), dataDefinition1);
 
 			Assert.assertEquals(1, queue.size());
+
+			dataDefinitionResource.deleteDataDefinition(
+				dataDefinition1.getId());
+
+			DataDefinition dataDefinition4 =
+				dataDefinitionResource.postSiteDataDefinitionByContentType(
+					testGroup.getGroupId(), "journal",
+					DataDefinition.toDTO(
+						DataDefinitionTestUtil.read("data-definition-1.json")));
+
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read(
+						"data-definition-2-linked-to-data-definition-1.json")));
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read(
+						"data-definition-3-linked-to-data-definition-2.json")));
+
+			_setResourcePermissions(
+				dataDefinition4.getId(), ActionKeys.UPDATE, ActionKeys.VIEW);
+
+			queue.clear();
+
+			DataDefinitionResource userDataDefinitionResource =
+				_getUserDataDefinitionResource(
+					UserTestUtil.addUser(
+						testCompany, RandomTestUtil.randomString()));
+
+			userDataDefinitionResource.putDataDefinition(
+				dataDefinition4.getId(), dataDefinition4);
+
+			Assert.assertEquals(3, queue.size());
 		}
 		finally {
 			serviceRegistration.unregister();
@@ -1486,6 +1648,67 @@ public class DataDefinitionResourceTest
 				"en_US"));
 	}
 
+	private void _testPutDataDefinitionWithoutViewPermission()
+		throws Exception {
+
+		DataDefinition dataDefinition1 =
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read("data-definition-basic.json")));
+
+		_setResourcePermissions(
+			dataDefinition1.getId(), ActionKeys.UPDATE, ActionKeys.VIEW);
+
+		DataDefinition dataDefinition2 = DataDefinition.toDTO(
+			DataDefinitionTestUtil.read("data-definition-with-fieldset.json"));
+
+		DataDefinitionField[] dataDefinitionFields =
+			dataDefinition2.getDataDefinitionFields();
+
+		Map<String, Object> customProperties =
+			dataDefinitionFields[0].getCustomProperties();
+
+		DataDefinition fieldsetDataDefinition =
+			dataDefinitionResource.postSiteDataDefinitionByContentType(
+				testGroup.getGroupId(), "journal",
+				DataDefinition.toDTO(
+					DataDefinitionTestUtil.read(
+						"data-definition-fieldset-structure.json")));
+
+		customProperties.put("ddmStructureId", fieldsetDataDefinition.getId());
+
+		DataDefinitionResource userDataDefinitionResource =
+			_getUserDataDefinitionResource(
+				UserTestUtil.addUser(
+					testCompany, RandomTestUtil.randomString()));
+
+		try {
+			userDataDefinitionResource.putDataDefinition(
+				dataDefinition1.getId(), dataDefinition2);
+
+			Assert.fail("An exception must be thrown");
+		}
+		catch (Problem.ProblemException problemException) {
+			Problem problem = problemException.getProblem();
+
+			Assert.assertEquals("NOT_FOUND", problem.getStatus());
+		}
+
+		_setResourcePermissions(
+			fieldsetDataDefinition.getId(), ActionKeys.VIEW);
+
+		Assert.assertNotNull(
+			userDataDefinitionResource.putDataDefinition(
+				dataDefinition1.getId(), dataDefinition2));
+
+		_setResourcePermissions(fieldsetDataDefinition.getId());
+
+		Assert.assertNotNull(
+			userDataDefinitionResource.putDataDefinition(
+				dataDefinition1.getId(), dataDefinition2));
+	}
+
 	private static final String _CONTENT_TYPE = "test";
 
 	@Inject
@@ -1493,6 +1716,9 @@ public class DataDefinitionResourceTest
 
 	@Inject
 	private DDMStructureLocalService _ddmStructureLocalService;
+
+	@Inject
+	private GroupLocalService _groupLocalService;
 
 	@Inject(type = Portal.class)
 	private Portal _portal;
