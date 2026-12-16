@@ -28,7 +28,7 @@ import org.mockito.Mockito;
 /**
  * @author Carolina Barbosa
  */
-public abstract class BaseSystemObjectRelatedModelsProviderImplTestCase {
+public abstract class BaseSystemObjectRelatedModelsProviderTestCase {
 
 	@Before
 	public void setUp() throws Exception {

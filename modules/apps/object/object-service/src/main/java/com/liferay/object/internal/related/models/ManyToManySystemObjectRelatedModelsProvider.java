@@ -43,11 +43,10 @@ import java.util.Objects;
 /**
  * @author Marcela Cunha
  */
-public class SystemObjectMtoMObjectRelatedModelsProviderImpl
-	<T extends BaseModel<T>>
-		implements ObjectRelatedModelsProvider<T> {
+public class ManyToManySystemObjectRelatedModelsProvider<T extends BaseModel<T>>
+	implements ObjectRelatedModelsProvider<T> {
 
-	public SystemObjectMtoMObjectRelatedModelsProviderImpl(
+	public ManyToManySystemObjectRelatedModelsProvider(
 		InlineSQLHelper inlineSQLHelper, ObjectDefinition objectDefinition,
 		ObjectDefinitionLocalService objectDefinitionLocalService,
 		ObjectFieldLocalService objectFieldLocalService,
@@ -105,13 +104,26 @@ public class SystemObjectMtoMObjectRelatedModelsProviderImpl
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE) &&
 			!objectRelationship.isReverse()) {
 
+			PersistedModelLocalService persistedModelLocalService =
+				PersistedModelLocalServiceRegistryUtil.
+					getPersistedModelLocalService(getClassName());
 			SystemObjectDefinitionManager systemObjectDefinitionManager =
 				_systemObjectDefinitionManagerRegistry.
 					getSystemObjectDefinitionManager(
 						_objectDefinition.getName());
 
 			for (BaseModel<T> baseModel : relatedModels) {
-				systemObjectDefinitionManager.deleteBaseModel(baseModel);
+				BaseModel<?> existingBaseModel =
+					(BaseModel<?>)
+						persistedModelLocalService.fetchPersistedModel(
+							baseModel.getPrimaryKeyObj());
+
+				if (existingBaseModel == null) {
+					continue;
+				}
+
+				systemObjectDefinitionManager.deleteBaseModel(
+					existingBaseModel);
 			}
 		}
 	}

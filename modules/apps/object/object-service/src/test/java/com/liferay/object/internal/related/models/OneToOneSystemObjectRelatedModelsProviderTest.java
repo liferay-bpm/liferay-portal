@@ -7,11 +7,11 @@ package com.liferay.object.internal.related.models;
 
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
-import com.liferay.petra.sql.dsl.query.DSLQuery;
-import com.liferay.petra.sql.dsl.spi.ast.DefaultASTNodeListener;
+import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.InlineSQLHelper;
 import com.liferay.portal.kernel.service.PersistedModelLocalService;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.service.PersistedModelLocalServiceRegistryUtil;
 import com.liferay.portal.test.rule.LiferayUnitTestRule;
@@ -24,15 +24,14 @@ import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
 
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
 /**
  * @author Carolina Barbosa
  */
-public class SystemObject1toMObjectRelatedModelsProviderImplTest
-	extends BaseSystemObjectRelatedModelsProviderImplTestCase {
+public class OneToOneSystemObjectRelatedModelsProviderTest
+	extends BaseSystemObjectRelatedModelsProviderTestCase {
 
 	@ClassRule
 	@Rule
@@ -40,14 +39,27 @@ public class SystemObject1toMObjectRelatedModelsProviderImplTest
 		LiferayUnitTestRule.INSTANCE;
 
 	@Test
-	public void testFetchRelatedModel() throws Exception {
-		long companyId = RandomTestUtil.randomLong();
+	public void testGetRelatedModels() throws Exception {
+		AssertUtils.assertFailure(
+			PortalException.class,
+			"More than one model is related through the one to one object " +
+				"relationship " + OBJECT_RELATIONSHIP_ID,
+			() -> _getRelatedModels(
+				List.of(Mockito.mock(User.class), Mockito.mock(User.class)),
+				0));
 
-		Mockito.when(
-			objectRelationship.getCompanyId()
-		).thenReturn(
-			companyId
-		);
+		User user = Mockito.mock(User.class);
+
+		Assert.assertEquals(
+			Collections.singletonList(user),
+			_getRelatedModels(Collections.singletonList(user), 0));
+		Assert.assertEquals(
+			Collections.emptyList(),
+			_getRelatedModels(Collections.singletonList(user), 1));
+	}
+
+	private List<User> _getRelatedModels(List<User> relatedModels, int start)
+		throws Exception {
 
 		PersistedModelLocalService persistedModelLocalService = Mockito.mock(
 			PersistedModelLocalService.class);
@@ -55,19 +67,17 @@ public class SystemObject1toMObjectRelatedModelsProviderImplTest
 		Mockito.when(
 			persistedModelLocalService.dslQuery(Mockito.any())
 		).thenReturn(
-			Collections.emptyList()
+			relatedModels
 		);
-
-		long groupId = RandomTestUtil.randomLong();
 
 		try (MockedStatic<PersistedModelLocalServiceRegistryUtil>
 				persistedModelLocalServiceRegistryUtilMockedStatic =
 					mockPersistedModelLocalServiceRegistryUtil(
 						persistedModelLocalService)) {
 
-			SystemObject1toMObjectRelatedModelsProviderImpl<User>
-				systemObject1toMObjectRelatedModelsProviderImpl =
-					new SystemObject1toMObjectRelatedModelsProviderImpl<>(
+			OneToOneSystemObjectRelatedModelsProvider<User>
+				oneToOneSystemObjectRelatedModelsProvider =
+					new OneToOneSystemObjectRelatedModelsProvider<>(
 						Mockito.mock(InlineSQLHelper.class), objectDefinition,
 						objectDefinitionLocalService,
 						Mockito.mock(ObjectEntryLocalService.class),
@@ -76,36 +86,10 @@ public class SystemObject1toMObjectRelatedModelsProviderImplTest
 						Mockito.mock(
 							SystemObjectDefinitionManagerRegistry.class));
 
-			Assert.assertNull(
-				systemObject1toMObjectRelatedModelsProviderImpl.
-					fetchRelatedModel(
-						groupId, OBJECT_RELATIONSHIP_ID,
-						RandomTestUtil.randomLong()));
+			return oneToOneSystemObjectRelatedModelsProvider.getRelatedModels(
+				0, OBJECT_RELATIONSHIP_ID, null, false,
+				RandomTestUtil.randomLong(), null, start, start + 1, null);
 		}
-
-		ArgumentCaptor<DSLQuery> dslQueryArgumentCaptor =
-			ArgumentCaptor.forClass(DSLQuery.class);
-
-		Mockito.verify(
-			persistedModelLocalService
-		).dslQuery(
-			dslQueryArgumentCaptor.capture()
-		);
-
-		DSLQuery dslQuery = dslQueryArgumentCaptor.getValue();
-
-		DefaultASTNodeListener defaultASTNodeListener =
-			new DefaultASTNodeListener();
-
-		dslQuery.toSQL(
-			sql -> {
-			},
-			defaultASTNodeListener);
-
-		List<Object> scalarValues = defaultASTNodeListener.getScalarValues();
-
-		Assert.assertTrue(scalarValues.contains(companyId));
-		Assert.assertFalse(scalarValues.contains(groupId));
 	}
 
 }
