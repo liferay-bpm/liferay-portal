@@ -136,7 +136,6 @@ public class DDMFormInstanceStagedModelDataHandler
 			MapUtil.getLong(
 				(Map<Long, Long>)portletDataContext.getNewPrimaryKeysMap(
 					DDMStructure.class),
-				ddmFormInstance.getStructureId(),
 				ddmFormInstance.getStructureId()));
 
 		DDMFormInstance existingDDMFormInstance =

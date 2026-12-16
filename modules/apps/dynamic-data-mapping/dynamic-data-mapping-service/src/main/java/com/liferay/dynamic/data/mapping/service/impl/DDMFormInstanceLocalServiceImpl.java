@@ -7,7 +7,7 @@ package com.liferay.dynamic.data.mapping.service.impl;
 
 import com.liferay.dynamic.data.mapping.constants.DDMStructureConstants;
 import com.liferay.dynamic.data.mapping.exception.FormInstanceNameException;
-import com.liferay.dynamic.data.mapping.exception.FormInstanceStructureIdException;
+import com.liferay.dynamic.data.mapping.exception.NoSuchStructureException;
 import com.liferay.dynamic.data.mapping.io.DDMFormValuesDeserializer;
 import com.liferay.dynamic.data.mapping.io.DDMFormValuesDeserializerDeserializeRequest;
 import com.liferay.dynamic.data.mapping.io.DDMFormValuesDeserializerDeserializeResponse;
@@ -38,10 +38,12 @@ import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.SystemEventConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.service.ClassNameLocalService;
+import com.liferay.portal.kernel.service.GroupLocalService;
 import com.liferay.portal.kernel.service.ResourceLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalService;
@@ -89,8 +91,8 @@ public class DDMFormInstanceLocalServiceImpl
 		User user = _userLocalService.getUser(userId);
 
 		_validate(
-			ddmStructureId, defaultLocale, nameMap, settingsDDMFormValues,
-			user.getTimeZone());
+			ddmStructureId, defaultLocale, groupId, nameMap,
+			settingsDDMFormValues, user.getTimeZone());
 
 		long ddmFormInstanceId = counterLocalService.increment();
 
@@ -243,10 +245,12 @@ public class DDMFormInstanceLocalServiceImpl
 		_ddmFormInstanceVersionLocalService.deleteByFormInstanceId(
 			ddmFormInstance.getFormInstanceId());
 
-		long structureId = ddmFormInstance.getStructureId();
+		DDMStructure ddmStructure = _ddmStructurePersistence.fetchByPrimaryKey(
+			ddmFormInstance.getStructureId());
 
-		if (_ddmStructurePersistence.fetchByPrimaryKey(structureId) != null) {
-			_ddmStructureLocalService.deleteStructure(structureId);
+		if (_isSiteStructure(ddmStructure, ddmFormInstance.getGroupId())) {
+			_ddmStructureLocalService.deleteStructure(
+				ddmStructure.getStructureId());
 		}
 
 		_workflowDefinitionLinkLocalService.deleteWorkflowDefinitionLink(
@@ -529,6 +533,24 @@ public class DDMFormInstanceLocalServiceImpl
 		return ddmFormInstanceSettings.workflowDefinition();
 	}
 
+	private boolean _isSiteStructure(DDMStructure ddmStructure, long groupId) {
+		if (ddmStructure == null) {
+			return false;
+		}
+
+		if (ddmStructure.getGroupId() == groupId) {
+			return true;
+		}
+
+		Group group = _groupLocalService.fetchGroup(ddmStructure.getGroupId());
+
+		if ((group != null) && (group.getLiveGroupId() == groupId)) {
+			return true;
+		}
+
+		return false;
+	}
+
 	private String _serialize(DDMFormValues ddmFormValues) {
 		DDMFormValuesSerializerSerializeRequest.Builder builder =
 			DDMFormValuesSerializerSerializeRequest.Builder.newBuilder(
@@ -553,8 +575,8 @@ public class DDMFormInstanceLocalServiceImpl
 		User user = _userLocalService.getUser(userId);
 
 		_validate(
-			ddmStructureId, defaultLocale, nameMap, settingsDDMFormValues,
-			user.getTimeZone());
+			ddmStructureId, defaultLocale, ddmFormInstance.getGroupId(),
+			nameMap, settingsDDMFormValues, user.getTimeZone());
 
 		DDMFormInstanceVersion latestDDMFormInstanceVersion =
 			_ddmFormInstanceVersionLocalService.getLatestFormInstanceVersion(
@@ -668,12 +690,12 @@ public class DDMFormInstanceLocalServiceImpl
 	}
 
 	private void _validate(
-			long ddmStructureId, Locale defaultLocale,
+			long ddmStructureId, Locale defaultLocale, long groupId,
 			Map<Locale, String> nameMap, DDMFormValues settingsDDMFormValues,
 			TimeZone timeZone)
 		throws PortalException {
 
-		_validateStructureId(ddmStructureId);
+		_validateStructureId(ddmStructureId, groupId);
 
 		_validateName(nameMap, defaultLocale);
 
@@ -699,14 +721,14 @@ public class DDMFormInstanceLocalServiceImpl
 		}
 	}
 
-	private void _validateStructureId(long ddmStructureId)
+	private void _validateStructureId(long ddmStructureId, long groupId)
 		throws PortalException {
 
 		DDMStructure ddmStructure = _ddmStructurePersistence.fetchByPrimaryKey(
 			ddmStructureId);
 
-		if (ddmStructure == null) {
-			throw new FormInstanceStructureIdException(
+		if (!_isSiteStructure(ddmStructure, groupId)) {
+			throw new NoSuchStructureException(
 				"No DDM structure exists with the DDM structure ID " +
 					ddmStructureId);
 		}
@@ -737,6 +759,9 @@ public class DDMFormInstanceLocalServiceImpl
 
 	@Reference
 	private DDMStructurePersistence _ddmStructurePersistence;
+
+	@Reference
+	private GroupLocalService _groupLocalService;
 
 	@Reference(target = "(ddm.form.values.deserializer.type=json)")
 	private DDMFormValuesDeserializer _jsonDDMFormValuesDeserializer;
