@@ -13,7 +13,6 @@ import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.model.User;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -75,63 +74,28 @@ public class ProcessResourceTest extends BaseProcessResourceTestCase {
 		_deleteProcesses();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testBatchEngineDeleteImportTaskWithoutPermission()
-		throws Exception {
+	public void testBatchEngineDeleteImportTask() throws Exception {
+		super.testBatchEngineDeleteImportTask();
 
-		Process process = testBatchEngineDeleteImportTask_addProcess();
-
-		ImportTaskResource userImportTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ImportTaskResource.class, testCompany);
-
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				"com.liferay.batch.engine.internal." +
-					"BatchEngineImportTaskExecutorImpl",
-				LoggerTestUtil.ERROR)) {
-
-			HttpResponse httpResponse =
-				userImportTaskResource.deleteImportTaskHttpResponse(
-					"com.liferay.portal.workflow.metrics.rest.dto.v1_0.Process",
-					null, null, null, "ON_ERROR_FAIL", null,
-					JSONUtil.putAll(JSONUtil.put("id", process.getId())));
-
-			Assert.assertEquals(
-				HttpURLConnection.HTTP_OK, httpResponse.getStatusCode());
-
-			waitForFinish(
-				"FAILED",
-				JSONFactoryUtil.createJSONObject(httpResponse.getContent()));
-		}
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_OK,
-			processResource.getProcessHttpResponse(process.getId()));
+		_testBatchEngineDeleteImportTaskWithoutPermission();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testDeleteProcessWithoutPermission() throws Exception {
-		Process process = testDeleteProcess_addProcess();
+	public void testDeleteProcess() throws Exception {
+		super.testDeleteProcess();
 
-		ProcessResource userProcessResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_FORBIDDEN,
-			userProcessResource.deleteProcessHttpResponse(process.getId()));
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_OK,
-			processResource.getProcessHttpResponse(process.getId()));
+		_testDeleteProcessWithoutPermission();
 	}
 
 	@Override
 	@Test
 	public void testGetProcess() throws Exception {
 		super.testGetProcess();
+
+		_testGetProcessWithoutPermission();
 	}
 
 	@Override
@@ -144,121 +108,32 @@ public class ProcessResourceTest extends BaseProcessResourceTestCase {
 		String title = processResource.getProcessTitle(process.getId());
 
 		Assert.assertEquals(process.getTitle(), title);
+
+		_testGetProcessTitleWithoutPermission();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessTitleWithoutPermission() throws Exception {
-		Process process = testGetProcess_addProcess();
+	public void testGraphQLGetProcess() throws Exception {
+		super.testGraphQLGetProcess();
 
-		ProcessResource userProcessResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userProcessResource.getProcessTitleHttpResponse(process.getId()));
+		_testGraphQLGetProcessWithoutPermission();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessWithoutPermission() throws Exception {
-		Process process = testGetProcess_addProcess();
+	public void testPostProcess() throws Exception {
+		super.testPostProcess();
 
-		ProcessResource userProcessResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userProcessResource.getProcessHttpResponse(process.getId()));
+		_testPostProcessWithoutPermission();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testGraphQLGetProcessWithoutPermission() throws Exception {
-		String password = RandomTestUtil.randomString();
+	public void testPutProcess() throws Exception {
+		super.testPutProcess();
 
-		User user = UserTestUtil.addUser(testCompany, password);
-
-		GraphQLField processGraphQLField = new GraphQLField(
-			"process",
-			HashMapBuilder.<String, Object>put(
-				"processId",
-				() -> {
-					Process process = testGraphQLGetProcess_addProcess();
-
-					return process.getId();
-				}
-			).build(),
-			getGraphQLFields());
-
-		for (GraphQLField graphQLField :
-				new GraphQLField[] {
-					processGraphQLField,
-					new GraphQLField(
-						"portalWorkflowMetrics_v1_0", processGraphQLField)
-				}) {
-
-			HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
-
-			httpInvoker.body(
-				JSONUtil.put(
-					"query",
-					String.valueOf(new GraphQLField("query", graphQLField))
-				).toString(),
-				"application/json");
-			httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
-			httpInvoker.path(
-				"http://localhost:" + PortalUtil.getPortalServerPort(false) +
-					"/o/graphql");
-			httpInvoker.userNameAndPassword(
-				user.getEmailAddress() + ":" + password);
-
-			HttpInvoker.HttpResponse httpResponse = httpInvoker.invoke();
-
-			JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
-				httpResponse.getContent());
-
-			JSONArray errorsJSONArray = jsonObject.getJSONArray("errors");
-
-			Assert.assertTrue(errorsJSONArray.length() > 0);
-		}
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testPostProcessWithoutPermission() throws Exception {
-		ProcessResource userProcessResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessResource.class, testCompany);
-
-		Process process = randomProcess();
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_FORBIDDEN,
-			userProcessResource.postProcessHttpResponse(process));
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			processResource.getProcessHttpResponse(process.getId()));
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testPutProcessWithoutPermission() throws Exception {
-		Process process = testPutProcess_addProcess();
-
-		ProcessResource userProcessResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_FORBIDDEN,
-			userProcessResource.putProcessHttpResponse(
-				process.getId(), randomProcess()));
-
-		assertEquals(process, processResource.getProcess(process.getId()));
+		_testPutProcessWithoutPermission();
 	}
 
 	@Rule
@@ -318,11 +193,166 @@ public class ProcessResourceTest extends BaseProcessResourceTestCase {
 		return process;
 	}
 
+	private void _assertGraphQLFieldErrors(
+			User user, String password, GraphQLField graphQLField)
+		throws Exception {
+
+		HttpInvoker httpInvoker = HttpInvoker.newHttpInvoker();
+
+		httpInvoker.body(
+			JSONUtil.put(
+				"query", String.valueOf(new GraphQLField("query", graphQLField))
+			).toString(),
+			"application/json");
+		httpInvoker.httpMethod(HttpInvoker.HttpMethod.POST);
+		httpInvoker.path(
+			"http://localhost:" + PortalUtil.getPortalServerPort(false) +
+				"/o/graphql");
+		httpInvoker.userNameAndPassword(
+			user.getEmailAddress() + ":" + password);
+
+		HttpInvoker.HttpResponse httpResponse = httpInvoker.invoke();
+
+		JSONObject jsonObject = JSONFactoryUtil.createJSONObject(
+			httpResponse.getContent());
+
+		JSONArray errorsJSONArray = jsonObject.getJSONArray("errors");
+
+		Assert.assertTrue(errorsJSONArray.length() > 0);
+	}
+
 	private void _deleteProcesses() throws Exception {
 		for (Process process : _processes) {
 			_workflowMetricsRESTTestHelper.deleteProcess(
 				testGroup.getCompanyId(), process);
 		}
+	}
+
+	private void _testBatchEngineDeleteImportTaskWithoutPermission()
+		throws Exception {
+
+		Process process = testBatchEngineDeleteImportTask_addProcess();
+
+		ImportTaskResource userImportTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ImportTaskResource.class, testCompany);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.batch.engine.internal." +
+					"BatchEngineImportTaskExecutorImpl",
+				LoggerTestUtil.ERROR)) {
+
+			HttpResponse httpResponse =
+				userImportTaskResource.deleteImportTaskHttpResponse(
+					"com.liferay.portal.workflow.metrics.rest.dto.v1_0.Process",
+					null, null, null, "ON_ERROR_FAIL", null,
+					JSONUtil.putAll(JSONUtil.put("id", process.getId())));
+
+			Assert.assertEquals(
+				HttpURLConnection.HTTP_OK, httpResponse.getStatusCode());
+
+			waitForFinish(
+				"FAILED",
+				JSONFactoryUtil.createJSONObject(httpResponse.getContent()));
+		}
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_OK,
+			processResource.getProcessHttpResponse(process.getId()));
+	}
+
+	private void _testDeleteProcessWithoutPermission() throws Exception {
+		Process process = testDeleteProcess_addProcess();
+
+		ProcessResource userProcessResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userProcessResource.deleteProcessHttpResponse(process.getId()));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_OK,
+			processResource.getProcessHttpResponse(process.getId()));
+	}
+
+	private void _testGetProcessTitleWithoutPermission() throws Exception {
+		Process process = testGetProcess_addProcess();
+
+		ProcessResource userProcessResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessResource.getProcessTitleHttpResponse(process.getId()));
+	}
+
+	private void _testGetProcessWithoutPermission() throws Exception {
+		Process process = testGetProcess_addProcess();
+
+		ProcessResource userProcessResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessResource.getProcessHttpResponse(process.getId()));
+	}
+
+	private void _testGraphQLGetProcessWithoutPermission() throws Exception {
+		String password = RandomTestUtil.randomString();
+
+		User user = UserTestUtil.addUser(testCompany, password);
+
+		GraphQLField processGraphQLField = new GraphQLField(
+			"process",
+			HashMapBuilder.<String, Object>put(
+				"processId",
+				() -> {
+					Process process = testGraphQLGetProcess_addProcess();
+
+					return process.getId();
+				}
+			).build(),
+			getGraphQLFields());
+
+		_assertGraphQLFieldErrors(user, password, processGraphQLField);
+		_assertGraphQLFieldErrors(
+			user, password,
+			new GraphQLField(
+				"portalWorkflowMetrics_v1_0", processGraphQLField));
+	}
+
+	private void _testPostProcessWithoutPermission() throws Exception {
+		ProcessResource userProcessResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessResource.class, testCompany);
+		Process process = randomProcess();
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userProcessResource.postProcessHttpResponse(process));
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			processResource.getProcessHttpResponse(process.getId()));
+	}
+
+	private void _testPutProcessWithoutPermission() throws Exception {
+		Process process = testPutProcess_addProcess();
+
+		ProcessResource userProcessResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			userProcessResource.putProcessHttpResponse(
+				process.getId(), randomProcess()));
+
+		assertEquals(process, processResource.getProcess(process.getId()));
 	}
 
 	private Document[] _documents;

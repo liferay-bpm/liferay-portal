@@ -7,7 +7,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.model.User;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -466,6 +465,8 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 		Assert.assertEquals(0, page.getTotalCount());
 
 		_testGetProcessNodeMetricsPageWithParallelTasks();
+
+		_testGetProcessNodeMetricsPageWithoutPermission();
 	}
 
 	@Override
@@ -484,22 +485,6 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 				nodeMetric2.setOnTimeInstanceCount(1L);
 				nodeMetric2.setOverdueInstanceCount(1L);
 			});
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessNodeMetricsPageWithoutPermission()
-		throws Exception {
-
-		NodeMetricResource nodeMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				NodeMetricResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			nodeMetricResource.getProcessNodeMetricsPageHttpResponse(
-				_process.getId(), null, null, null, null, null,
-				Pagination.of(1, 10), null));
 	}
 
 	@Rule
@@ -656,6 +641,20 @@ public class NodeMetricResourceTest extends BaseNodeMetricResourceTestCase {
 		for (NodeMetric nodeMetric : page.getItems()) {
 			Assert.assertEquals(Long.valueOf(1), nodeMetric.getInstanceCount());
 		}
+	}
+
+	private void _testGetProcessNodeMetricsPageWithoutPermission()
+		throws Exception {
+
+		NodeMetricResource nodeMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				NodeMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			nodeMetricResource.getProcessNodeMetricsPageHttpResponse(
+				_process.getId(), null, null, null, null, null,
+				Pagination.of(1, 10), null));
 	}
 
 	private Process _process;

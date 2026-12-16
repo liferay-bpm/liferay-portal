@@ -13,7 +13,6 @@ import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserGroupRoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -474,22 +473,8 @@ public class AssigneeMetricResourceTest
 					}
 				}),
 			(List<AssigneeMetric>)page.getItems());
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testPostProcessAssigneeMetricsPageWithoutPermission()
-		throws Exception {
-
-		AssigneeMetricResource assigneeMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				AssigneeMetricResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_FORBIDDEN,
-			assigneeMetricResource.postProcessAssigneeMetricsPageHttpResponse(
-				_process.getId(), Pagination.of(1, 10), null,
-				new AssigneeMetricBulkSelection()));
+		_testPostProcessAssigneeMetricsPageWithoutPermission();
 	}
 
 	@Rule
@@ -585,6 +570,20 @@ public class AssigneeMetricResourceTest
 		_addRoleUser(role, assignee.getId());
 
 		return assigneeMetric;
+	}
+
+	private void _testPostProcessAssigneeMetricsPageWithoutPermission()
+		throws Exception {
+
+		AssigneeMetricResource assigneeMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				AssigneeMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			assigneeMetricResource.postProcessAssigneeMetricsPageHttpResponse(
+				_process.getId(), Pagination.of(1, 10), null,
+				new AssigneeMetricBulkSelection()));
 	}
 
 	@Inject

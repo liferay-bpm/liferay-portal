@@ -8,7 +8,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.headless.batch.engine.client.dto.v1_0.ExportTask;
 import com.liferay.headless.batch.engine.client.resource.v1_0.ExportTaskResource;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.log.LogCapture;
@@ -92,49 +91,10 @@ public class CalendarResourceTest extends BaseCalendarResourceTestCase {
 		assertEqualsIgnoringOrder(
 			Arrays.asList(_getDefaultCalendar(), _getCustomCalendar()),
 			calendars);
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetCalendarsPageExportWithoutPermission() throws Exception {
-		ExportTaskResource userExportTaskResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ExportTaskResource.class, testCompany);
+		_testGetCalendarsPageExportWithoutPermission();
 
-		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-				"com.liferay.batch.engine.internal." +
-					"BatchEngineExportTaskExecutorImpl",
-				LoggerTestUtil.ERROR)) {
-
-			ExportTask exportTask = userExportTaskResource.postExportTask(
-				"com.liferay.portal.workflow.metrics.rest.dto.v1_0.Calendar",
-				"JSON", null, null, null, null, null);
-
-			ExportTask.ExecuteStatus executeStatus = null;
-
-			do {
-				exportTask = userExportTaskResource.getExportTask(
-					exportTask.getId());
-
-				executeStatus = exportTask.getExecuteStatus();
-			}
-			while ((executeStatus == ExportTask.ExecuteStatus.INITIAL) ||
-				   (executeStatus == ExportTask.ExecuteStatus.STARTED));
-
-			Assert.assertEquals(ExportTask.ExecuteStatus.FAILED, executeStatus);
-		}
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetCalendarsPageWithoutPermission() throws Exception {
-		CalendarResource calendarResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				CalendarResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			calendarResource.getCalendarsPageHttpResponse());
+		_testGetCalendarsPageWithoutPermission();
 	}
 
 	@Rule
@@ -198,6 +158,47 @@ public class CalendarResourceTest extends BaseCalendarResourceTestCase {
 
 			},
 			null);
+	}
+
+	private void _testGetCalendarsPageExportWithoutPermission()
+		throws Exception {
+
+		ExportTaskResource userExportTaskResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ExportTaskResource.class, testCompany);
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.batch.engine.internal." +
+					"BatchEngineExportTaskExecutorImpl",
+				LoggerTestUtil.ERROR)) {
+
+			ExportTask exportTask = userExportTaskResource.postExportTask(
+				"com.liferay.portal.workflow.metrics.rest.dto.v1_0.Calendar",
+				"JSON", null, null, null, null, null);
+
+			ExportTask.ExecuteStatus executeStatus = null;
+
+			do {
+				exportTask = userExportTaskResource.getExportTask(
+					exportTask.getId());
+
+				executeStatus = exportTask.getExecuteStatus();
+			}
+			while ((executeStatus == ExportTask.ExecuteStatus.INITIAL) ||
+				   (executeStatus == ExportTask.ExecuteStatus.STARTED));
+
+			Assert.assertEquals(ExportTask.ExecuteStatus.FAILED, executeStatus);
+		}
+	}
+
+	private void _testGetCalendarsPageWithoutPermission() throws Exception {
+		CalendarResource calendarResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				CalendarResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			calendarResource.getCalendarsPageHttpResponse());
 	}
 
 	private static BundleContext _bundleContext;

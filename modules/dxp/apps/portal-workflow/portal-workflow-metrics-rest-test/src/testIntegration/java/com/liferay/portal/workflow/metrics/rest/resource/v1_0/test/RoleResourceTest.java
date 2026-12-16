@@ -10,7 +10,6 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.UserLocalService;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -70,19 +69,8 @@ public class RoleResourceTest extends BaseRoleResourceTestCase {
 		assertEqualsIgnoringOrder(
 			Arrays.asList(role1, role2), (List<Role>)page.getItems());
 		assertValid(page);
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessRolesPageWithoutPermission() throws Exception {
-		RoleResource roleResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				RoleResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			roleResource.getProcessRolesPageHttpResponse(
-				_process.getId(), null));
+		_testGetProcessRolesPageWithoutPermission();
 	}
 
 	@Rule
@@ -156,6 +144,17 @@ public class RoleResourceTest extends BaseRoleResourceTestCase {
 			processId, status, TestPropsValues.getUser());
 
 		return role;
+	}
+
+	private void _testGetProcessRolesPageWithoutPermission() throws Exception {
+		RoleResource roleResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				RoleResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			roleResource.getProcessRolesPageHttpResponse(
+				_process.getId(), null));
 	}
 
 	private Process _process;

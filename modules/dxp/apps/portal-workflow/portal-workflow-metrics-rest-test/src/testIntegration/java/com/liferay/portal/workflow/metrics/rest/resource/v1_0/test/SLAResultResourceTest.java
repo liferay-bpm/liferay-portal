@@ -7,7 +7,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.json.JSONUtil;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
@@ -106,21 +105,8 @@ public class SLAResultResourceTest extends BaseSLAResultResourceTestCase {
 
 		assertEquals(slaResult2, getSLAResult);
 		assertValid(getSLAResult);
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessLastSLAResultWithoutPermission()
-		throws Exception {
-
-		SLAResultResource slaResultResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				SLAResultResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			slaResultResource.getProcessLastSLAResultHttpResponse(
-				_process.getId()));
+		_testGetProcessLastSLAResultWithoutPermission();
 	}
 
 	@Override
@@ -183,6 +169,19 @@ public class SLAResultResourceTest extends BaseSLAResultResourceTestCase {
 		throws Exception {
 
 		return testGetProcessLastSLAResult_addSLAResult();
+	}
+
+	private void _testGetProcessLastSLAResultWithoutPermission()
+		throws Exception {
+
+		SLAResultResource slaResultResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				SLAResultResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			slaResultResource.getProcessLastSLAResultHttpResponse(
+				_process.getId()));
 	}
 
 	private Instance _instance;

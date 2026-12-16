@@ -6,7 +6,6 @@
 package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.rule.Inject;
@@ -107,22 +106,8 @@ public class HistogramMetricResourceTest
 		_testGetProcessHistogramMetric(
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MAX),
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MIDNIGHT));
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessHistogramMetricWithoutPermission()
-		throws Exception {
-
-		HistogramMetricResource histogramMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				HistogramMetricResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			histogramMetricResource.getProcessHistogramMetricHttpResponse(
-				_process.getId(), null, null,
-				HistogramMetric.Unit.DAYS.getValue()));
+		_testGetProcessHistogramMetricWithoutPermission();
 	}
 
 	@Ignore
@@ -339,6 +324,20 @@ public class HistogramMetricResourceTest
 			},
 			endLocalDateTime, startLocalDateTime,
 			HistogramMetric.Unit.HOURS.getValue());
+	}
+
+	private void _testGetProcessHistogramMetricWithoutPermission()
+		throws Exception {
+
+		HistogramMetricResource histogramMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				HistogramMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			histogramMetricResource.getProcessHistogramMetricHttpResponse(
+				_process.getId(), null, null,
+				HistogramMetric.Unit.DAYS.getValue()));
 	}
 
 	private Date _toDate(LocalDateTime localDateTime) {

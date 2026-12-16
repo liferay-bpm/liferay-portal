@@ -8,7 +8,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.function.UnsafeTriConsumer;
 import com.liferay.petra.string.StringPool;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.search.test.rule.SearchTestRule;
@@ -102,33 +101,16 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 			null,
 			(sla1, sla2, page) -> assertEquals(
 				Arrays.asList(sla2, sla1), (List<SLA>)page.getItems()));
+
+		_testGetProcessSLAsPageWithoutPermission();
 	}
 
+	@Override
 	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessSLAsPageWithoutPermission() throws Exception {
-		SLAResource userSLAResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				SLAResource.class, testCompany);
+	public void testGetSLA() throws Exception {
+		super.testGetSLA();
 
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userSLAResource.getProcessSLAsPageHttpResponse(
-				_process.getId(), null, Pagination.of(1, 10)));
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetSLAWithoutPermission() throws Exception {
-		SLA sla = testGetSLA_addSLA();
-
-		SLAResource userSLAResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				SLAResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userSLAResource.getSLAHttpResponse(sla.getId()));
+		_testGetSLAWithoutPermission();
 	}
 
 	@Ignore
@@ -304,6 +286,29 @@ public class SLAResourceTest extends BaseSLAResourceTestCase {
 			_process.getId(), status, Pagination.of(1, 2));
 
 		unsafeTriConsumer.accept(sla1, sla2, page);
+	}
+
+	private void _testGetProcessSLAsPageWithoutPermission() throws Exception {
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				SLAResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userSLAResource.getProcessSLAsPageHttpResponse(
+				_process.getId(), null, Pagination.of(1, 10)));
+	}
+
+	private void _testGetSLAWithoutPermission() throws Exception {
+		SLA sla = testGetSLA_addSLA();
+
+		SLAResource userSLAResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				SLAResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userSLAResource.getSLAHttpResponse(sla.getId()));
 	}
 
 	private void _testPostProcessSLAWithoutPermission() throws Exception {

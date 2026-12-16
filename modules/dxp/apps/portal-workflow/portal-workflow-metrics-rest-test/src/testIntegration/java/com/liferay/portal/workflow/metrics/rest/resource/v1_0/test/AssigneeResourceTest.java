@@ -7,7 +7,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.model.User;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
@@ -70,21 +69,6 @@ public class AssigneeResourceTest extends BaseAssigneeResourceTestCase {
 		}
 	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testPostProcessAssigneePageWithoutPermission()
-		throws Exception {
-
-		AssigneeResource assigneeResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				AssigneeResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_FORBIDDEN,
-			assigneeResource.postProcessAssigneesPageHttpResponse(
-				_process.getId(), new AssigneeBulkSelection()));
-	}
-
 	@Override
 	@Test
 	public void testPostProcessAssigneesPage() throws Exception {
@@ -134,6 +118,8 @@ public class AssigneeResourceTest extends BaseAssigneeResourceTestCase {
 			});
 
 		Assert.assertEquals(0, page.getTotalCount());
+
+		_testPostProcessAssigneesPageWithoutPermission();
 	}
 
 	@Rule
@@ -155,6 +141,19 @@ public class AssigneeResourceTest extends BaseAssigneeResourceTestCase {
 				name = user.getFullName();
 			}
 		};
+	}
+
+	private void _testPostProcessAssigneesPageWithoutPermission()
+		throws Exception {
+
+		AssigneeResource assigneeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				AssigneeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_FORBIDDEN,
+			assigneeResource.postProcessAssigneesPageHttpResponse(
+				_process.getId(), new AssigneeBulkSelection()));
 	}
 
 	private Instance _instance;

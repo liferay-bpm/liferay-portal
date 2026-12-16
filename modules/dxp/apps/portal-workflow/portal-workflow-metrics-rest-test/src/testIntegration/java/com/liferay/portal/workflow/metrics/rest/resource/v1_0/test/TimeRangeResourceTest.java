@@ -6,7 +6,6 @@
 package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.search.test.rule.SearchTestRule;
 import com.liferay.portal.test.rule.Inject;
@@ -42,18 +41,8 @@ public class TimeRangeResourceTest extends BaseTimeRangeResourceTestCase {
 		Assert.assertEquals(timeRanges.toString(), 7, timeRanges.size());
 
 		assertEquals(_getDefaultTimeRanges(), timeRanges);
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetTimeRangesPageWithoutPermission() throws Exception {
-		TimeRangeResource timeRangeResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				TimeRangeResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			timeRangeResource.getTimeRangesPageHttpResponse());
+		_testGetTimeRangesPageWithoutPermission();
 	}
 
 	@Rule
@@ -118,6 +107,16 @@ public class TimeRangeResourceTest extends BaseTimeRangeResourceTestCase {
 					});
 			}
 		};
+	}
+
+	private void _testGetTimeRangesPageWithoutPermission() throws Exception {
+		TimeRangeResource timeRangeResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				TimeRangeResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			timeRangeResource.getTimeRangesPageHttpResponse());
 	}
 
 	@Inject

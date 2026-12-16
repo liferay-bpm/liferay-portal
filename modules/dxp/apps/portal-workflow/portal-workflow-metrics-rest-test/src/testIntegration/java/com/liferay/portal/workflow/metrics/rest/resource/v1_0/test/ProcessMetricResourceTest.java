@@ -7,7 +7,6 @@ package com.liferay.portal.workflow.metrics.rest.resource.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.petra.function.UnsafeBiConsumer;
-import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -87,24 +86,8 @@ public class ProcessMetricResourceTest
 			false,
 			(processMetric1, processMetric2) -> assertEquals(
 				processMetric1, processMetric2));
-	}
 
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessMetricWithoutPermission() throws Exception {
-		ProcessMetric processMetric =
-			testGetProcessMetricsPage_addProcessMetric(randomProcessMetric());
-
-		Process process = processMetric.getProcess();
-
-		ProcessMetricResource userProcessMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessMetricResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userProcessMetricResource.getProcessMetricHttpResponse(
-				process.getId(), null, null, null));
+		_testGetProcessMetricWithoutPermission();
 	}
 
 	@Override
@@ -128,6 +111,8 @@ public class ProcessMetricResourceTest
 		assertEquals(
 			Collections.singletonList(processMetric),
 			(List<ProcessMetric>)page.getItems());
+
+		_testGetProcessMetricsPageWithoutPermission();
 	}
 
 	@Override
@@ -180,19 +165,6 @@ public class ProcessMetricResourceTest
 						"Bbb" + RandomTestUtil.randomString());
 				}
 			});
-	}
-
-	@Test
-	@TestInfo("LPD-111726")
-	public void testGetProcessMetricsPageWithoutPermission() throws Exception {
-		ProcessMetricResource userProcessMetricResource =
-			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
-				ProcessMetricResource.class, testCompany);
-
-		assertHttpResponseStatusCode(
-			HttpURLConnection.HTTP_NOT_FOUND,
-			userProcessMetricResource.getProcessMetricsPageHttpResponse(
-				null, Pagination.of(1, 10), null));
 	}
 
 	@Ignore
@@ -302,6 +274,35 @@ public class ProcessMetricResourceTest
 			postProcess.getId(), completed, null, null);
 
 		unsafeBiConsumer.accept(postProcessMetric, getProcessMetric);
+	}
+
+	private void _testGetProcessMetricWithoutPermission() throws Exception {
+		ProcessMetric processMetric =
+			testGetProcessMetricsPage_addProcessMetric(randomProcessMetric());
+
+		Process process = processMetric.getProcess();
+
+		ProcessMetricResource userProcessMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessMetricResource.getProcessMetricHttpResponse(
+				process.getId(), null, null, null));
+	}
+
+	private void _testGetProcessMetricsPageWithoutPermission()
+		throws Exception {
+
+		ProcessMetricResource userProcessMetricResource =
+			_workflowMetricsRESTTestHelper.getUserWithoutResourcePermissions(
+				ProcessMetricResource.class, testCompany);
+
+		assertHttpResponseStatusCode(
+			HttpURLConnection.HTTP_NOT_FOUND,
+			userProcessMetricResource.getProcessMetricsPageHttpResponse(
+				null, Pagination.of(1, 10), null));
 	}
 
 	private static Document[] _documents;
