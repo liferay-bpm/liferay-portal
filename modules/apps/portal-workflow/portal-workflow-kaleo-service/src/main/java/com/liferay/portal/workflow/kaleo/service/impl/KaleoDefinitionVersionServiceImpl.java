@@ -55,6 +55,8 @@ public class KaleoDefinitionVersionServiceImpl
 		_kaleoDefinitionModelResourcePermission.check(
 			getPermissionChecker(), null, ActionKeys.VIEW);
 
+		_checkCompanyId(ActionKeys.VIEW, companyId);
+
 		return kaleoDefinitionVersionPersistence.findByC_N_V(
 			companyId, name, version);
 	}
@@ -67,11 +69,13 @@ public class KaleoDefinitionVersionServiceImpl
 		_kaleoDefinitionModelResourcePermission.check(
 			getPermissionChecker(), null, ActionKeys.VIEW);
 
+		_checkCompanyId(ActionKeys.VIEW, companyId);
+
 		return _kaleoDefinitionVersionLocalService.getKaleoDefinitionVersions(
 			companyId, name);
 	}
 
-	private void _checkPermissions(String actionId, long companyId)
+	private void _checkCompanyId(String actionId, long companyId)
 		throws PrincipalException {
 
 		PermissionChecker permissionChecker =
@@ -84,8 +88,22 @@ public class KaleoDefinitionVersionServiceImpl
 		if (!permissionChecker.isOmniadmin() &&
 			(permissionChecker.getCompanyId() != companyId)) {
 
-			throw new PrincipalException(
-				"User is not an omniadmin and does not belong to the company");
+			throw new PrincipalException.MustHavePermission(
+				permissionChecker, KaleoDefinition.class.getName(), 0,
+				actionId);
+		}
+	}
+
+	private void _checkPermissions(String actionId, long companyId)
+		throws PrincipalException {
+
+		_checkCompanyId(actionId, companyId);
+
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
+
+		if (permissionChecker == null) {
+			return;
 		}
 
 		_portletResourcePermission.check(

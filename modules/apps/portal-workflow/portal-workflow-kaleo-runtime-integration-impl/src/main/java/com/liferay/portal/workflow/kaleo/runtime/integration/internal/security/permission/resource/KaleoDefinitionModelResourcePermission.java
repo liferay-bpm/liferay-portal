@@ -74,8 +74,18 @@ public class KaleoDefinitionModelResourcePermission
 			KaleoDefinition kaleoDefinition, String actionId)
 		throws PortalException {
 
-		if (permissionChecker.isOmniadmin() ||
-			((StringUtil.equals(actionId, ActionKeys.VIEW) ||
+		if (permissionChecker.isOmniadmin()) {
+			return true;
+		}
+
+		if ((kaleoDefinition != null) &&
+			(kaleoDefinition.getCompanyId() !=
+				permissionChecker.getCompanyId())) {
+
+			return false;
+		}
+
+		if (((StringUtil.equals(actionId, ActionKeys.VIEW) ||
 			  _companyAdministratorCanPublish) &&
 			 permissionChecker.isCompanyAdmin()) ||
 			_isCMSAdministrator(permissionChecker)) {
