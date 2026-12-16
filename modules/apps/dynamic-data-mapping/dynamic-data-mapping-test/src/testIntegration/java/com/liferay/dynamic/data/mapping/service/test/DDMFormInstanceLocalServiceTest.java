@@ -6,6 +6,7 @@
 package com.liferay.dynamic.data.mapping.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.dynamic.data.mapping.exception.NoSuchStructureException;
 import com.liferay.dynamic.data.mapping.io.DDMFormValuesSerializer;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
@@ -14,6 +15,7 @@ import com.liferay.dynamic.data.mapping.model.DDMFormInstanceVersion;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.model.UnlocalizedValue;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil;
+import com.liferay.dynamic.data.mapping.service.DDMStructureLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.storage.DDMFormFieldValue;
 import com.liferay.dynamic.data.mapping.storage.DDMFormValues;
 import com.liferay.dynamic.data.mapping.storage.StorageType;
@@ -22,8 +24,11 @@ import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormValuesTestUtil;
 import com.liferay.dynamic.data.mapping.util.DDMFormInstanceFactory;
 import com.liferay.dynamic.data.mapping.util.DDMFormValuesSerializeUtil;
+import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
+import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
@@ -82,6 +87,21 @@ public class DDMFormInstanceLocalServiceTest extends BaseDDMServiceTestCase {
 		Assert.assertEquals(
 			WorkflowConstants.STATUS_APPROVED,
 			latestFormInstanceVersion.getStatus());
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		DDMStructure otherGroupDDMStructure = addStructure(
+			_otherGroup, _classNameId, RandomTestUtil.randomString());
+
+		Assert.assertThrows(
+			NoSuchStructureException.class,
+			() -> DDMFormInstanceLocalServiceUtil.addFormInstance(
+				TestPropsValues.getUserId(), group.getGroupId(),
+				otherGroupDDMStructure.getStructureId(),
+				otherGroupDDMStructure.getNameMap(),
+				otherGroupDDMStructure.getNameMap(), settingsDDMFormValues,
+				ServiceContextTestUtil.getServiceContext(
+					group, TestPropsValues.getUserId())));
 	}
 
 	@Test
@@ -113,6 +133,40 @@ public class DDMFormInstanceLocalServiceTest extends BaseDDMServiceTestCase {
 		Assert.assertEquals(
 			WorkflowConstants.STATUS_DRAFT,
 			latestFormInstanceVersion.getStatus());
+	}
+
+	@Test
+	public void testDeleteFormInstance() throws Exception {
+		DDMFormInstance ddmFormInstance =
+			DDMFormInstanceTestUtil.addDDMFormInstance(
+				group, TestPropsValues.getUserId());
+
+		DDMFormInstanceLocalServiceUtil.deleteFormInstance(
+			ddmFormInstance.getFormInstanceId());
+
+		Assert.assertNull(
+			DDMStructureLocalServiceUtil.fetchDDMStructure(
+				ddmFormInstance.getStructureId()));
+
+		ddmFormInstance = DDMFormInstanceTestUtil.addDDMFormInstance(
+			group, TestPropsValues.getUserId());
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		DDMStructure otherGroupDDMStructure = addStructure(
+			_otherGroup, _classNameId, RandomTestUtil.randomString());
+
+		ddmFormInstance.setStructureId(otherGroupDDMStructure.getStructureId());
+
+		ddmFormInstance = DDMFormInstanceLocalServiceUtil.updateDDMFormInstance(
+			ddmFormInstance);
+
+		DDMFormInstanceLocalServiceUtil.deleteFormInstance(
+			ddmFormInstance.getFormInstanceId());
+
+		Assert.assertNotNull(
+			DDMStructureLocalServiceUtil.fetchDDMStructure(
+				otherGroupDDMStructure.getStructureId()));
 	}
 
 	@Test
@@ -244,6 +298,19 @@ public class DDMFormInstanceLocalServiceTest extends BaseDDMServiceTestCase {
 		Assert.assertEquals(
 			WorkflowConstants.STATUS_APPROVED,
 			secondFormInstanceVersion.getStatus());
+
+		_otherGroup = GroupTestUtil.addGroup();
+
+		long formInstanceId = formInstance.getFormInstanceId();
+		DDMStructure otherGroupDDMStructure = addStructure(
+			_otherGroup, _classNameId, RandomTestUtil.randomString());
+
+		Assert.assertThrows(
+			NoSuchStructureException.class,
+			() -> DDMFormInstanceLocalServiceUtil.updateFormInstance(
+				formInstanceId, otherGroupDDMStructure.getStructureId(),
+				structure.getNameMap(), structure.getNameMap(),
+				settingsDDMFormValues, serviceContext));
 	}
 
 	@Test
@@ -413,5 +480,8 @@ public class DDMFormInstanceLocalServiceTest extends BaseDDMServiceTestCase {
 
 	@Inject(filter = "ddm.form.values.serializer.type=json")
 	private DDMFormValuesSerializer _jsonDDMFormValuesSerializer;
+
+	@DeleteAfterTestRun
+	private Group _otherGroup;
 
 }

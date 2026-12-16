@@ -7,10 +7,12 @@ package com.liferay.dynamic.data.mapping.staging.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalServiceUtil;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceServiceUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormInstanceTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormStagingTestUtil;
+import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.exportimport.kernel.configuration.ExportImportConfigurationParameterMapFactoryUtil;
 import com.liferay.exportimport.kernel.staging.StagingUtil;
 import com.liferay.portal.kernel.model.Group;
@@ -47,6 +49,29 @@ public class DDMFormInstanceStagingTest {
 	@Before
 	public void setUp() throws Exception {
 		setUpPermissionThreadLocal();
+	}
+
+	@Test
+	public void testAddFormInstance() throws Exception {
+		_liveGroup = GroupTestUtil.addGroup();
+
+		DDMFormStagingTestUtil.enableLocalStaging(_liveGroup, false);
+
+		_stagingGroup = _liveGroup.getStagingGroup();
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			_stagingGroup.getGroupId(), DDMFormInstance.class.getName());
+
+		DDMFormInstance ddmFormInstance =
+			DDMFormInstanceTestUtil.addDDMFormInstance(
+				ddmStructure, _liveGroup,
+				DDMFormInstanceTestUtil.createSettingsDDMFormValues(),
+				TestPropsValues.getUserId());
+
+		Assert.assertEquals(
+			ddmStructure.getStructureId(), ddmFormInstance.getStructureId());
+
+		DDMFormInstanceTestUtil.deleteFormInstance(ddmFormInstance);
 	}
 
 	@Test

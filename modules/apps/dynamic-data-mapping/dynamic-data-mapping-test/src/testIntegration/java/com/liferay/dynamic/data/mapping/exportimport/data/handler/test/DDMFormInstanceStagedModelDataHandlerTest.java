@@ -7,6 +7,7 @@ package com.liferay.dynamic.data.mapping.exportimport.data.handler.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.dynamic.data.mapping.constants.DDMStructureConstants;
+import com.liferay.dynamic.data.mapping.exception.NoSuchStructureException;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
@@ -21,7 +22,9 @@ import com.liferay.dynamic.data.mapping.test.util.DDMFormValuesTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
 import com.liferay.dynamic.data.mapping.util.DDMUtil;
 import com.liferay.exportimport.kernel.lar.ExportImportPathUtil;
+import com.liferay.exportimport.kernel.lar.PortletDataException;
 import com.liferay.exportimport.kernel.lar.StagedModelDataHandlerUtil;
+import com.liferay.exportimport.staged.model.repository.StagedModelRepository;
 import com.liferay.exportimport.test.util.lar.BaseStagedModelDataHandlerTestCase;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.constants.ObjectFieldConstants;
@@ -58,6 +61,7 @@ import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 
@@ -94,6 +98,31 @@ public class DDMFormInstanceStagedModelDataHandlerTest
 
 		_settingsDDMFormValues =
 			DDMFormInstanceTestUtil.createSettingsDDMFormValues();
+	}
+
+	@Test
+	public void testDeleteStagedModels() throws Exception {
+		DDMFormInstance ddmFormInstance = (DDMFormInstance)addStagedModel(
+			stagingGroup, addDependentStagedModelsMap(stagingGroup));
+
+		DDMStructure ddmStructure = DDMStructureTestUtil.addStructure(
+			liveGroup.getGroupId(), DDMFormInstance.class.getName());
+
+		ddmFormInstance.setStructureId(ddmStructure.getStructureId());
+
+		ddmFormInstance = DDMFormInstanceLocalServiceUtil.updateDDMFormInstance(
+			ddmFormInstance);
+
+		initExport();
+
+		_stagedModelRepository.deleteStagedModels(portletDataContext);
+
+		Assert.assertNotNull(
+			DDMStructureLocalServiceUtil.fetchDDMStructure(
+				ddmStructure.getStructureId()));
+		Assert.assertNull(
+			DDMFormInstanceLocalServiceUtil.fetchFormInstance(
+				ddmFormInstance.getFormInstanceId()));
 	}
 
 	@Test
@@ -164,6 +193,50 @@ public class DDMFormInstanceStagedModelDataHandlerTest
 
 			CompanyLocalServiceUtil.deleteCompany(company);
 		}
+	}
+
+	@Test
+	public void testImport() throws Exception {
+		initExport();
+
+		DDMFormInstance ddmFormInstance1 = (DDMFormInstance)addStagedModel(
+			stagingGroup, addDependentStagedModelsMap(stagingGroup));
+
+		StagedModelDataHandlerUtil.exportStagedModel(
+			portletDataContext, ddmFormInstance1);
+
+		importStagedModel(ddmFormInstance1);
+
+		DDMFormInstance ddmFormInstance2 = (DDMFormInstance)getStagedModel(
+			ddmFormInstance1.getUuid(), liveGroup);
+
+		DDMStructure ddmStructure1 = ddmFormInstance2.getStructure();
+
+		DDMStructure ddmStructure2 = DDMStructureTestUtil.addStructure(
+			stagingGroup.getGroupId(), DDMFormInstance.class.getName(),
+			DDMFormTestUtil.createDDMForm(RandomTestUtil.randomString()));
+
+		try (SafeCloseable safeCloseable = initImportWithSafeCloseable()) {
+			DDMFormInstance ddmFormInstance3 =
+				(DDMFormInstance)readExportedStagedModel(ddmFormInstance1);
+
+			ddmFormInstance3.setStructureId(ddmStructure2.getStructureId());
+
+			PortletDataException portletDataException = Assert.assertThrows(
+				PortletDataException.class,
+				() -> StagedModelDataHandlerUtil.importStagedModel(
+					portletDataContext, ddmFormInstance3));
+
+			Assert.assertTrue(
+				portletDataException.getCause() instanceof
+					NoSuchStructureException);
+		}
+
+		DDMStructure ddmStructure3 = DDMStructureLocalServiceUtil.getStructure(
+			ddmStructure1.getStructureId());
+
+		Assert.assertEquals(
+			ddmStructure1.getDefinition(), ddmStructure3.getDefinition());
 	}
 
 	@Override
@@ -345,5 +418,10 @@ public class DDMFormInstanceStagedModelDataHandlerTest
 	private static final JSONFactory _jsonFactory = new JSONFactoryImpl();
 
 	private DDMFormValues _settingsDDMFormValues;
+
+	@Inject(
+		filter = "model.class.name=com.liferay.dynamic.data.mapping.model.DDMFormInstance"
+	)
+	private StagedModelRepository<DDMFormInstance> _stagedModelRepository;
 
 }
