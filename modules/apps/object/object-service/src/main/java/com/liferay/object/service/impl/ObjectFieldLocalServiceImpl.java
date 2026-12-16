@@ -961,6 +961,8 @@ public class ObjectFieldLocalServiceImpl
 			businessType, objectDefinition.isApproved(), null, required);
 		_validateState(required, state);
 
+		ObjectFieldUtil.validateDBColumnName(dbColumnName);
+
 		ObjectField objectField = objectFieldPersistence.create(
 			counterLocalService.increment());
 
