@@ -10,6 +10,7 @@ import com.liferay.document.library.kernel.service.DLFileEntryLocalService;
 import com.liferay.document.library.text.DLFileEntryTextProvider;
 import com.liferay.object.field.business.type.ObjectFieldBusinessTypeRegistry;
 import com.liferay.object.internal.search.spi.model.index.contributor.ObjectEntryModelDocumentContributor;
+import com.liferay.object.internal.search.spi.model.query.contributor.ObjectEntryKeywordQueryContributor;
 import com.liferay.object.internal.search.spi.model.result.contributor.ObjectEntryModelSummaryContributor;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectDefinitionTable;
@@ -24,18 +25,25 @@ import com.liferay.object.service.ObjectEntryFolderLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectFolderLocalService;
+import com.liferay.osgi.service.tracker.collections.map.PropertyServiceReferenceMapper;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMap;
 import com.liferay.osgi.service.tracker.collections.map.ServiceTrackerMapFactory;
 import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.dao.orm.IndexableActionableDynamicQuery;
 import com.liferay.portal.kernel.dao.orm.RestrictionsFactoryUtil;
 import com.liferay.portal.kernel.search.ReindexCacheThreadLocal;
+import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.MapUtil;
+import com.liferay.portal.search.asset.SearchableAssetClassNamesProvider;
 import com.liferay.portal.search.indexer.IndexerDocumentBuilder;
+import com.liferay.portal.search.legacy.searcher.SearchRequestBuilderFactory;
+import com.liferay.portal.search.localization.SearchLocalizationHelper;
 import com.liferay.portal.search.ml.embedding.text.TextEmbeddingDocumentContributor;
 import com.liferay.portal.search.spi.model.index.contributor.ModelDocumentContributor;
 import com.liferay.portal.search.spi.model.index.contributor.ModelIndexerWriterContributor;
 import com.liferay.portal.search.spi.model.index.contributor.helper.IndexerWriterMode;
+import com.liferay.portal.search.spi.model.query.contributor.KeywordQueryContributor;
 import com.liferay.portal.search.spi.model.registrar.ModelSearchConfigurator;
 import com.liferay.portal.search.spi.model.result.contributor.ModelSummaryContributor;
 
@@ -79,6 +87,27 @@ public class ObjectEntryModelSearchConfigurator
 
 	@Activate
 	protected void activate(BundleContext bundleContext) {
+		_keywordQueryContributorsServiceTrackerMap =
+			ServiceTrackerMapFactory.openSingleValueMap(
+				bundleContext, KeywordQueryContributor.class,
+				StringBundler.concat(
+					"(&(component.name=",
+					ObjectEntryKeywordQueryContributor.class.getName(),
+					")(indexer.class.name=*))"),
+				new PropertyServiceReferenceMapper<>("indexer.class.name"));
+
+		_keywordQueryContributorServiceRegistration =
+			bundleContext.registerService(
+				KeywordQueryContributor.class,
+				new ObjectEntryKeywordQueryContributor(
+					_searchableAssetClassNamesProvider,
+					_searchLocalizationHelper, _searchRequestBuilderFactory,
+					_keywordQueryContributorsServiceTrackerMap),
+				HashMapDictionaryBuilder.<String, Object>put(
+					"component.name",
+					ObjectEntryKeywordQueryContributor.class.getName()
+				).build());
+
 		_modelIndexerWriterContributor =
 			new ObjectEntryFullReindexModelIndexerWriterContributor();
 
@@ -101,6 +130,14 @@ public class ObjectEntryModelSearchConfigurator
 
 	@Deactivate
 	protected void deactivate() {
+		if (_keywordQueryContributorServiceRegistration != null) {
+			_keywordQueryContributorServiceRegistration.unregister();
+		}
+
+		if (_keywordQueryContributorsServiceTrackerMap != null) {
+			_keywordQueryContributorsServiceTrackerMap.close();
+		}
+
 		if (_modelDocumentContributorServiceRegistration != null) {
 			_modelDocumentContributorServiceRegistration.unregister();
 		}
@@ -225,6 +262,10 @@ public class ObjectEntryModelSearchConfigurator
 	@Reference
 	private DLFileEntryTextProvider _dlFileEntryTextProvider;
 
+	private ServiceRegistration<KeywordQueryContributor>
+		_keywordQueryContributorServiceRegistration;
+	private ServiceTrackerMap<String, KeywordQueryContributor>
+		_keywordQueryContributorsServiceTrackerMap;
 	private ServiceRegistration<ModelDocumentContributor<?>>
 		_modelDocumentContributorServiceRegistration;
 	private ModelIndexerWriterContributor<ObjectEntry>
@@ -249,6 +290,16 @@ public class ObjectEntryModelSearchConfigurator
 
 	@Reference
 	private ObjectFolderLocalService _objectFolderLocalService;
+
+	@Reference
+	private SearchLocalizationHelper _searchLocalizationHelper;
+
+	@Reference
+	private SearchRequestBuilderFactory _searchRequestBuilderFactory;
+
+	@Reference
+	private SearchableAssetClassNamesProvider
+		_searchableAssetClassNamesProvider;
 
 	private ServiceTrackerMap<String, IndexerDocumentBuilder>
 		_serviceTrackerMap;
