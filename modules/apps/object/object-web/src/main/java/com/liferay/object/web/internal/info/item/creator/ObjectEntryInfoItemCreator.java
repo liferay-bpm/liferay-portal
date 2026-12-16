@@ -90,6 +90,8 @@ public class ObjectEntryInfoItemCreator
 			Map<String, Object> curProperties = _getProperties(
 				infoItemFieldValues, objectDefinition, themeDisplay);
 
+			dateFormat.setTimeZone(themeDisplay.getTimeZone());
+
 			DTOConverterContext dtoConverterContext =
 				new DefaultDTOConverterContext(
 					false, null, null, null, null, themeDisplay.getLocale(),
