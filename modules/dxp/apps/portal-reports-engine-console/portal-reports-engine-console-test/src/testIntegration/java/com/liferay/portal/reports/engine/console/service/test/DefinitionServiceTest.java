@@ -9,22 +9,27 @@ import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.role.RoleConstants;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
 import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.service.UserLocalServiceUtil;
 import com.liferay.portal.kernel.service.permission.ModelPermissionsFactory;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.reports.engine.console.model.Definition;
@@ -113,6 +118,78 @@ public class DefinitionServiceTest {
 			_guestPermissionChecker, 0, 5);
 
 		Assert.assertEquals(definitions.toString(), 5, definitions.size());
+	}
+
+	@Test
+	public void testUpdateDefinition() throws Exception {
+		User user = UserTestUtil.addUser();
+
+		UserLocalServiceUtil.addGroupUser(_group.getGroupId(), user);
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		serviceContext.setModelPermissions(
+			ModelPermissionsFactory.create(
+				new String[] {"UPDATE", "VIEW"}, null,
+				Definition.class.getName()));
+
+		Definition definition;
+
+		try (InputStream inputStream =
+				DefinitionServiceTest.class.getResourceAsStream(
+					"dependencies/" + _TEMPLATE_NAME + ".jrxml")) {
+
+			definition = DefinitionLocalServiceUtil.addDefinition(
+				TestPropsValues.getUserId(), _group.getGroupId(),
+				HashMapBuilder.put(
+					LocaleUtil.US, RandomTestUtil.randomString()
+				).build(),
+				null, 0, null, _TEMPLATE_NAME + ".jrxml", inputStream,
+				serviceContext);
+		}
+
+		Map<Locale, String> nameMap = HashMapBuilder.put(
+			LocaleUtil.US, RandomTestUtil.randomString()
+		).build();
+
+		ServiceContext updateServiceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user)) {
+
+			DefinitionServiceUtil.updateDefinition(
+				definition.getDefinitionId(), nameMap, null, 0, null, null,
+				null, updateServiceContext);
+
+			Role role = RoleLocalServiceUtil.getRole(
+				TestPropsValues.getCompanyId(), RoleConstants.SITE_MEMBER);
+
+			Assert.assertTrue(
+				ResourcePermissionLocalServiceUtil.hasResourcePermission(
+					definition.getCompanyId(), Definition.class.getName(),
+					ResourceConstants.SCOPE_INDIVIDUAL,
+					String.valueOf(definition.getDefinitionId()),
+					role.getRoleId(), "UPDATE"));
+
+			updateServiceContext.setModelPermissions(
+				ModelPermissionsFactory.create(
+					_DEFINITION_GROUP_PERMISSIONS, null,
+					Definition.class.getName()));
+
+			PrincipalException.MustHavePermission mustHavePermission =
+				Assert.assertThrows(
+					PrincipalException.MustHavePermission.class,
+					() -> DefinitionServiceUtil.updateDefinition(
+						definition.getDefinitionId(), nameMap, null, 0, null,
+						null, null, updateServiceContext));
+
+			Assert.assertArrayEquals(
+				new String[] {"PERMISSIONS"}, mustHavePermission.actionId);
+		}
+
+		UserLocalServiceUtil.deleteUser(user);
 	}
 
 	protected List<Definition> getDefinitions(
