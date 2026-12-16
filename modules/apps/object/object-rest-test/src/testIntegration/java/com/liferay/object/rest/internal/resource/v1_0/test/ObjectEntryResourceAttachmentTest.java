@@ -1700,6 +1700,7 @@ public class ObjectEntryResourceAttachmentTest
 
 	private CompanyConfigurationTemporarySwapper _swapObjectConfiguration(
 			int attachmentFileURLConnectTimeout,
+			boolean attachmentFileURLGuestUsersEnabled,
 			String[] attachmentFileURLHostsAllowed,
 			boolean attachmentFileURLLocalNetworkAccessEnabled,
 			int attachmentFileURLReadTimeout)
@@ -1710,6 +1711,9 @@ public class ObjectEntryResourceAttachmentTest
 			HashMapDictionaryBuilder.<String, Object>put(
 				"attachmentFileURLConnectTimeout",
 				attachmentFileURLConnectTimeout
+			).put(
+				"attachmentFileURLGuestUsersEnabled",
+				attachmentFileURLGuestUsersEnabled
 			).put(
 				"attachmentFileURLHostsAllowed", attachmentFileURLHostsAllowed
 			).put(
@@ -1726,7 +1730,7 @@ public class ObjectEntryResourceAttachmentTest
 		throws Exception {
 
 		return _swapObjectConfiguration(
-			10, attachmentFileURLHostsAllowed,
+			10, false, attachmentFileURLHostsAllowed,
 			attachmentFileURLLocalNetworkAccessEnabled, 30);
 	}
 
@@ -1746,7 +1750,7 @@ public class ObjectEntryResourceAttachmentTest
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
-					_TIMEOUT, new String[0], true, _TIMEOUT)) {
+					_TIMEOUT, false, new String[0], true, _TIMEOUT)) {
 
 			InetSocketAddress inetSocketAddress = httpServer.getAddress();
 
@@ -2992,7 +2996,7 @@ public class ObjectEntryResourceAttachmentTest
 			try (CompanyConfigurationTemporarySwapper
 					companyConfigurationTemporarySwapper =
 						_swapObjectConfiguration(
-							_TIMEOUT, new String[0], false, _TIMEOUT)) {
+							_TIMEOUT, false, new String[0], false, _TIMEOUT)) {
 
 				_assertPostCustomObjectEntryWithFileURLTimeout(
 					StringBundler.concat(
@@ -3085,10 +3089,10 @@ public class ObjectEntryResourceAttachmentTest
 		// Documents and media source, file from URL without add object entry
 		// permission
 
-		AtomicInteger requestsCount = new AtomicInteger();
+		AtomicInteger requestsCount1 = new AtomicInteger();
 
 		_testFileURL(
-			httpExchange -> _sendTextFile(httpExchange, requestsCount),
+			httpExchange -> _sendTextFile(httpExchange, requestsCount1),
 			fileURL -> {
 				_assertPostCustomObjectEntryWithAttachmentObjectField(
 					fileEntry -> JSONUtil.put(
@@ -3102,7 +3106,7 @@ public class ObjectEntryResourceAttachmentTest
 					null, objectDefinition,
 					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
 
-				Assert.assertEquals(1, requestsCount.get());
+				Assert.assertEquals(1, requestsCount1.get());
 
 				HTTPTestUtil.customize(
 				).withGuest(
@@ -3116,7 +3120,7 @@ public class ObjectEntryResourceAttachmentTest
 						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)
 				);
 
-				Assert.assertEquals(1, requestsCount.get());
+				Assert.assertEquals(1, requestsCount1.get());
 			});
 
 		// User computer to CMS basic document source, file from Base64
@@ -3412,6 +3416,85 @@ public class ObjectEntryResourceAttachmentTest
 				RandomTestUtil.randomString() + ".txt", null, null),
 			"fileBase64,folder", objectDefinition,
 			OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_2);
+
+		// User computer to documents and media source, file from URL with guest
+		// user
+
+		addResourcePermission(
+			ObjectActionKeys.ADD_OBJECT_ENTRY,
+			objectDefinition.getResourceName(),
+			roleLocalService.getRole(
+				TestPropsValues.getCompanyId(), RoleConstants.GUEST));
+
+		AtomicInteger requestsCount2 = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestsCount2),
+			fileURL -> {
+				HTTPTestUtil.customize(
+				).withGuest(
+				).apply(
+					() -> _assertPostCustomObjectEntryWithAttachmentObjectField(
+						fileEntry -> JSONUtil.put(
+							"status", "BAD_REQUEST"
+						).put(
+							"title",
+							StringBundler.concat(
+								"Unable to download file from ", fileURL,
+								" because file URLs are disabled for guest ",
+								"users")
+						),
+						_toFileEntryWithFileURL(
+							RandomTestUtil.randomString() + ".txt", fileURL,
+							null),
+						null, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1)
+				);
+
+				Assert.assertEquals(0, requestsCount2.get());
+
+				try (CompanyConfigurationTemporarySwapper
+						companyConfigurationTemporarySwapper =
+							_swapObjectConfiguration(
+								_TIMEOUT, true, new String[0], true,
+								_TIMEOUT)) {
+
+					HTTPTestUtil.customize(
+					).withGuest(
+					).apply(
+						() ->
+							_assertPostCustomObjectEntryWithAttachmentObjectField(
+								fileEntry -> {
+									JSONObject fileEntryJSONObject =
+										_getFileEntryJSONObject(
+											_getDLFolder(
+												objectDefinition, false),
+											fileEntry, objectDefinition,
+											OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1);
+
+									JSONObject linkJSONObject =
+										fileEntryJSONObject.getJSONObject(
+											"link");
+
+									linkJSONObject.put(
+										"href",
+										PortalUtil.getPathMain() +
+											"/portal/login");
+
+									return JSONUtil.put(
+										OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1,
+										fileEntryJSONObject);
+								},
+								_toFileEntryWithFileURL(
+									RandomTestUtil.randomString() + ".txt",
+									fileURL, null),
+								null, objectDefinition,
+								OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1)
+					);
+				}
+
+				Assert.assertEquals(1, requestsCount2.get());
+			});
 	}
 
 	private void _testUnreachableFileURLs(
