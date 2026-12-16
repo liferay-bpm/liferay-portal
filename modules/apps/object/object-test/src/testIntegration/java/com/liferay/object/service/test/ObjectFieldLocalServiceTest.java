@@ -24,6 +24,7 @@ import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.constants.ObjectFilterConstants;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.exception.ObjectFieldBusinessTypeException;
+import com.liferay.object.exception.ObjectFieldDBColumnNameException;
 import com.liferay.object.exception.ObjectFieldDBTypeException;
 import com.liferay.object.exception.ObjectFieldLabelException;
 import com.liferay.object.exception.ObjectFieldListTypeDefinitionIdException;
@@ -1528,6 +1529,14 @@ public class ObjectFieldLocalServiceTest {
 						ObjectFieldConstants.DB_TYPE_STRING, "Able", "able")));
 
 		AssertUtils.assertFailure(
+			ObjectFieldDBColumnNameException.class,
+			"DB column name must only contain letters, digits, and underscores",
+			() -> _addSystemObjectField(
+				objectDefinition.getObjectDefinitionId(),
+				RandomTestUtil.randomString() + StringPool.SPACE,
+				"name" + RandomTestUtil.randomString(), null));
+
+		AssertUtils.assertFailure(
 			ObjectFieldNameException.MustBeLessThan41Characters.class,
 			"Name must be less than 41 characters",
 			() -> _addUnmodifiableSystemObjectDefinition(
@@ -1546,7 +1555,7 @@ public class ObjectFieldLocalServiceTest {
 			ObjectFieldNameException.MustNotBeDuplicate.class,
 			"Duplicate name able",
 			() -> _addSystemObjectField(
-				objectDefinition.getObjectDefinitionId(), "able", null));
+				objectDefinition.getObjectDefinitionId(), null, "able", null));
 		AssertUtils.assertFailure(
 			ObjectFieldNameException.MustNotBeNull.class, "Name is null",
 			() -> _addUnmodifiableSystemObjectDefinition(
@@ -1598,7 +1607,7 @@ public class ObjectFieldLocalServiceTest {
 			ObjectFieldSystemException.class, false,
 			"Only allowed bundles can add system object fields",
 			() -> _addSystemObjectField(
-				modifiableSystemObjectDefinition.getObjectDefinitionId(),
+				modifiableSystemObjectDefinition.getObjectDefinitionId(), null,
 				"able", Collections.emptyList()));
 
 		_objectDefinitionLocalService.deleteObjectDefinition(
@@ -1903,7 +1912,7 @@ public class ObjectFieldLocalServiceTest {
 				Collections.emptyList());
 
 		ObjectField systemObjectField1 = _addSystemObjectField(
-			modifiableSystemObjectDefinition.getObjectDefinitionId(),
+			modifiableSystemObjectDefinition.getObjectDefinitionId(), null,
 			StringUtil.randomId(), Collections.emptyList());
 
 		AssertUtils.assertFailure(
@@ -1917,7 +1926,7 @@ public class ObjectFieldLocalServiceTest {
 			systemObjectField1.getName());
 
 		ObjectField systemObjectField2 = _addSystemObjectField(
-			modifiableSystemObjectDefinition.getObjectDefinitionId(),
+			modifiableSystemObjectDefinition.getObjectDefinitionId(), null,
 			StringUtil.randomId(), Collections.emptyList());
 
 		modifiableSystemObjectDefinition =
@@ -1936,8 +1945,8 @@ public class ObjectFieldLocalServiceTest {
 				systemObjectField2));
 
 		_addSystemObjectField(
-			modifiableSystemObjectDefinition.getObjectDefinitionId(), "able",
-			Collections.emptyList());
+			modifiableSystemObjectDefinition.getObjectDefinitionId(), null,
+			"able", Collections.emptyList());
 
 		_assertDeleteObjectField(
 			true, modifiableSystemObjectDefinition, "able");
@@ -3414,13 +3423,13 @@ public class ObjectFieldLocalServiceTest {
 	}
 
 	private ObjectField _addSystemObjectField(
-			long objectDefinitionId, String name,
+			long objectDefinitionId, String dbColumnName, String name,
 			List<ObjectFieldSetting> objectFieldSettings)
 		throws Exception {
 
 		return _objectFieldLocalService.addSystemObjectField(
 			null, TestPropsValues.getUserId(), 0L, objectDefinitionId,
-			ObjectFieldConstants.BUSINESS_TYPE_TEXT, null, null,
+			ObjectFieldConstants.BUSINESS_TYPE_TEXT, dbColumnName, null,
 			ObjectFieldConstants.DB_TYPE_STRING, null, false, true, "",
 			LocalizedMapUtil.getLocalizedMap(name), false, name,
 			ObjectFieldConstants.READ_ONLY_FALSE, null, false, false,
