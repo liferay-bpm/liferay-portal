@@ -107,6 +107,11 @@ public class DefinitionServiceImpl extends DefinitionServiceBaseImpl {
 		_definitionModelResourcePermission.check(
 			getPermissionChecker(), definitionId, ActionKeys.UPDATE);
 
+		if (serviceContext.getModelPermissions() != null) {
+			_definitionModelResourcePermission.check(
+				getPermissionChecker(), definitionId, ActionKeys.PERMISSIONS);
+		}
+
 		return definitionLocalService.updateDefinition(
 			definitionId, nameMap, descriptionMap, sourceId, reportParameters,
 			fileName, inputStream, serviceContext);

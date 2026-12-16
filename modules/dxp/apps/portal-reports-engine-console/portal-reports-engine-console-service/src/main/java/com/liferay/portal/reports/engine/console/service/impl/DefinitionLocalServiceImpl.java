@@ -193,11 +193,7 @@ public class DefinitionLocalServiceImpl extends DefinitionLocalServiceBaseImpl {
 		ModelPermissions modelPermissions =
 			serviceContext.getModelPermissions();
 
-		if (modelPermissions == null) {
-			updateDefinitionResources(
-				definition, StringPool.EMPTY_ARRAY, StringPool.EMPTY_ARRAY);
-		}
-		else {
+		if (modelPermissions != null) {
 			updateDefinitionResources(
 				definition,
 				modelPermissions.getActionIds(
