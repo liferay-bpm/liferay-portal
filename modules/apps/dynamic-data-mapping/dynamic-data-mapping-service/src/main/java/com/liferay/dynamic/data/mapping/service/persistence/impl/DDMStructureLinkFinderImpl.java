@@ -9,6 +9,7 @@ import com.liferay.dynamic.data.mapping.model.DDMStructureLink;
 import com.liferay.dynamic.data.mapping.model.impl.DDMStructureLinkImpl;
 import com.liferay.dynamic.data.mapping.security.permission.DDMPermissionSupport;
 import com.liferay.dynamic.data.mapping.service.persistence.DDMStructureLinkFinder;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.dao.orm.custom.sql.CustomSQL;
 import com.liferay.portal.kernel.dao.orm.QueryPos;
@@ -18,7 +19,9 @@ import com.liferay.portal.kernel.dao.orm.Session;
 import com.liferay.portal.kernel.dao.orm.Type;
 import com.liferay.portal.kernel.exception.SystemException;
 import com.liferay.portal.kernel.security.permission.InlineSQLHelperUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.OrderByComparator;
+import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.Validator;
 
 import java.util.Iterator;
@@ -101,6 +104,9 @@ public class DDMStructureLinkFinderImpl
 					resourceClassName),
 				"DDMStructure.structureId", groupIds);
 
+			sql = StringUtil.replace(
+				sql, "[$GROUP_ID$]", _getGroupIdsSQL(groupIds));
+
 			sql = _customSQL.replaceKeywords(
 				sql, "LOWER(DDMStructure.name)", StringPool.LIKE, false, names);
 
@@ -118,6 +124,11 @@ public class DDMStructureLinkFinderImpl
 
 			queryPos.add(classNameId);
 			queryPos.add(classPK);
+
+			if (ArrayUtil.isNotEmpty(groupIds)) {
+				queryPos.add(groupIds);
+			}
+
 			queryPos.add(names, 2);
 			queryPos.add(descriptions, 2);
 
@@ -185,6 +196,9 @@ public class DDMStructureLinkFinderImpl
 					resourceClassName),
 				"DDMStructure.structureId", groupIds);
 
+			sql = StringUtil.replace(
+				sql, "[$GROUP_ID$]", _getGroupIdsSQL(groupIds));
+
 			sql = _customSQL.replaceKeywords(
 				sql, "LOWER(DDMStructure.name)", StringPool.LIKE, false, names);
 			sql = _customSQL.replaceKeywords(
@@ -204,6 +218,11 @@ public class DDMStructureLinkFinderImpl
 
 			queryPos.add(classNameId);
 			queryPos.add(classPK);
+
+			if (ArrayUtil.isNotEmpty(groupIds)) {
+				queryPos.add(groupIds);
+			}
+
 			queryPos.add(names, 2);
 			queryPos.add(descriptions, 2);
 
@@ -216,6 +235,24 @@ public class DDMStructureLinkFinderImpl
 		finally {
 			closeSession(session);
 		}
+	}
+
+	private String _getGroupIdsSQL(long[] groupIds) {
+		if (ArrayUtil.isEmpty(groupIds)) {
+			return StringPool.BLANK;
+		}
+
+		StringBundler sb = new StringBundler(groupIds.length + 1);
+
+		sb.append(StringPool.OPEN_PARENTHESIS);
+
+		for (int index = 0; index < (groupIds.length - 1); index++) {
+			sb.append("DDMStructure.groupId = ? OR ");
+		}
+
+		sb.append("DDMStructure.groupId = ?) AND");
+
+		return sb.toString();
 	}
 
 	@Reference

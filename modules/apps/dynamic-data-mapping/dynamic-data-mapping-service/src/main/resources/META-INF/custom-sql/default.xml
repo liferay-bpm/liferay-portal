@@ -170,6 +170,7 @@
 			WHERE
 				(DDMStructureLink.classNameId = ?) AND
 				(DDMStructureLink.classPK = ?) AND
+				[$GROUP_ID$]
 				(
 					(LOWER(DDMStructure.name) LIKE ? [$AND_OR_NULL_CHECK$]) [$AND_OR_CONNECTOR$]
 					(DDMStructure.description LIKE ? [$AND_OR_NULL_CHECK$])
@@ -188,6 +189,7 @@
 			WHERE
 				(DDMStructureLink.classNameId = ?) AND
 				(DDMStructureLink.classPK = ?) AND
+				[$GROUP_ID$]
 				(
 					(LOWER(DDMStructure.name) LIKE ? [$AND_OR_NULL_CHECK$]) [$AND_OR_CONNECTOR$]
 					(DDMStructure.description LIKE ? [$AND_OR_NULL_CHECK$])
