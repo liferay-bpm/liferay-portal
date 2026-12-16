@@ -140,7 +140,10 @@ import com.liferay.object.service.ObjectStateFlowLocalService;
 import com.liferay.object.service.ObjectStateLocalService;
 import com.liferay.object.service.ObjectStateTransitionLocalService;
 import com.liferay.object.service.ObjectValidationRuleLocalService;
+import com.liferay.object.service.test.system.TestSystemObjectDefinitionManager;
 import com.liferay.object.service.test.util.ObjectFieldTestUtil;
+import com.liferay.object.system.SystemObjectDefinitionManager;
+import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.object.test.util.EncryptedObjectFieldTestUtil;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.ObjectEntryFolderTestUtil;
@@ -178,6 +181,7 @@ import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.language.LanguageUtil;
 import com.liferay.portal.kernel.lazy.referencing.LazyReferencingThreadLocal;
 import com.liferay.portal.kernel.model.Address;
+import com.liferay.portal.kernel.model.BaseModel;
 import com.liferay.portal.kernel.model.BaseModelListener;
 import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
@@ -195,6 +199,7 @@ import com.liferay.portal.kernel.scheduler.SchedulerJobConfiguration;
 import com.liferay.portal.kernel.scheduler.TimeUnit;
 import com.liferay.portal.kernel.search.BaseModelSearchResult;
 import com.liferay.portal.kernel.search.Sort;
+import com.liferay.portal.kernel.security.auth.CompanyThreadLocal;
 import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
@@ -222,6 +227,7 @@ import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.CompanyTestUtil;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
+import com.liferay.portal.kernel.test.util.HTTPTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -234,6 +240,7 @@ import com.liferay.portal.kernel.util.ContentTypes;
 import com.liferay.portal.kernel.util.DateUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.LinkedHashMapBuilder;
 import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.LocaleThreadLocal;
@@ -8305,6 +8312,8 @@ public class ObjectEntryLocalServiceTest {
 			objectRelationship);
 
 		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
+
+		_testLoadValuesWithRelatedSystemObjectEntriesWithoutSystemObjectDefinitionManager();
 	}
 
 	@Test
@@ -12864,6 +12873,60 @@ public class ObjectEntryLocalServiceTest {
 		return serviceRegistration::unregister;
 	}
 
+	private ServiceRegistration<SystemObjectDefinitionManager>
+		_registerTestSystemObjectDefinitionManager(
+			ObjectDefinition objectDefinition) {
+
+		try (SafeCloseable safeCloseable = CompanyThreadLocal.lock(
+				objectDefinition.getCompanyId())) {
+
+			Bundle bundle = FrameworkUtil.getBundle(
+				ObjectEntryLocalServiceTest.class);
+
+			BundleContext bundleContext = bundle.getBundleContext();
+
+			SystemObjectDefinitionManager userSystemObjectDefinitionManager =
+				_systemObjectDefinitionManagerRegistry.
+					getSystemObjectDefinitionManager("User");
+
+			return bundleContext.registerService(
+				SystemObjectDefinitionManager.class,
+				new TestSystemObjectDefinitionManager(
+					User.class, objectDefinition.getName(),
+					StringBundler.concat(
+						"/o/", RandomTestUtil.randomString(), StringPool.SLASH,
+						RandomTestUtil.randomString())) {
+
+					@Override
+					public BaseModel<?> getBaseModelByExternalReferenceCode(
+							String externalReferenceCode, long companyId)
+						throws PortalException {
+
+						return userSystemObjectDefinitionManager.
+							getBaseModelByExternalReferenceCode(
+								externalReferenceCode, companyId);
+					}
+
+					@Override
+					public String getBaseModelExternalReferenceCode(
+							long primaryKey)
+						throws PortalException {
+
+						return userSystemObjectDefinitionManager.
+							getBaseModelExternalReferenceCode(primaryKey);
+					}
+
+					@Override
+					public Column<?, Long> getPrimaryKeyColumn() {
+						return userSystemObjectDefinitionManager.
+							getPrimaryKeyColumn();
+					}
+
+				},
+				null);
+		}
+	}
+
 	private ObjectEntry _rewindDisplayDate(ObjectEntry objectEntry) {
 		objectEntry.setDisplayDate(
 			new java.sql.Date(
@@ -13942,6 +14005,103 @@ public class ObjectEntryLocalServiceTest {
 				_objectEntryLocalService.getValues(
 					objectEntry.getObjectEntryId()),
 				"encrypted"));
+	}
+
+	@TestInfo("LPD-118692")
+	private void _testLoadValuesWithRelatedSystemObjectEntriesWithoutSystemObjectDefinitionManager()
+		throws Exception {
+
+		String name = ObjectDefinitionTestUtil.getRandomName();
+
+		ObjectDefinition systemObjectDefinition =
+			ObjectDefinitionTestUtil.addUnmodifiableSystemObjectDefinition(
+				null, TestPropsValues.getUserId(), name, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				name, null, null,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				ObjectDefinitionConstants.SCOPE_COMPANY, null, 1,
+				Collections.emptyList());
+
+		ServiceRegistration<SystemObjectDefinitionManager> serviceRegistration =
+			_registerTestSystemObjectDefinitionManager(systemObjectDefinition);
+
+		ObjectDefinition objectDefinition =
+			ObjectDefinitionTestUtil.publishObjectDefinition(
+				Collections.emptyList());
+
+		try {
+			ObjectRelationship objectRelationship =
+				ObjectRelationshipTestUtil.addObjectRelationship(
+					_objectRelationshipLocalService, systemObjectDefinition,
+					objectDefinition);
+
+			ObjectField relationshipObjectField =
+				_objectFieldLocalService.fetchObjectField(
+					objectRelationship.getObjectFieldId2());
+
+			Map<String, Serializable> values =
+				HashMapBuilder.<String, Serializable>put(
+					relationshipObjectField.getName(),
+					TestPropsValues.getUserId()
+				).build();
+
+			ObjectEntry objectEntry1 = _addObjectEntry(
+				0, objectDefinition.getObjectDefinitionId(), values);
+			ObjectEntry objectEntry2 = _addObjectEntry(
+				0, objectDefinition.getObjectDefinitionId(), values);
+
+			serviceRegistration.unregister();
+
+			serviceRegistration = null;
+
+			Map<String, Serializable> objectEntryValues =
+				_objectEntryLocalService.getValues(objectEntry1);
+
+			Assert.assertFalse(
+				objectEntryValues.containsKey(
+					ObjectFieldSettingUtil.getValue(
+						ObjectFieldSettingConstants.
+							NAME_OBJECT_RELATIONSHIP_ERC_OBJECT_FIELD_NAME,
+						relationshipObjectField)));
+
+			_assertLoadValues(objectDefinition, objectEntry1, objectEntry2);
+
+			Assert.assertNull(
+				_objectEntryLocalService.getTitleValue(
+					systemObjectDefinition.getObjectDefinitionId(),
+					TestPropsValues.getUserId()));
+
+			JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+				null,
+				StringBundler.concat(
+					objectDefinition.getRESTContextPath(), StringPool.SLASH,
+					objectEntry1.getObjectEntryId(), "?nestedFields=",
+					objectRelationship.getName()),
+				Http.Method.GET);
+
+			Assert.assertEquals(
+				objectEntry1.getObjectEntryId(), jsonObject.getLong("id"));
+
+			_updateObjectEntry(objectEntry1.getObjectEntryId(), values);
+
+			objectEntryValues = _objectEntryLocalService.getValues(
+				objectEntry1.getObjectEntryId());
+
+			Assert.assertEquals(
+				TestPropsValues.getUserId(),
+				GetterUtil.getLong(
+					objectEntryValues.get(relationshipObjectField.getName())));
+		}
+		finally {
+			if (serviceRegistration != null) {
+				serviceRegistration.unregister();
+			}
+
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				objectDefinition);
+			_objectDefinitionLocalService.deleteObjectDefinition(
+				systemObjectDefinition);
+		}
 	}
 
 	private void _testPartialUpdateObjectEntryExternalReferenceCode()
@@ -15767,6 +15927,10 @@ public class ObjectEntryLocalServiceTest {
 
 	@Inject
 	private SystemEventLocalService _systemEventLocalService;
+
+	@Inject
+	private SystemObjectDefinitionManagerRegistry
+		_systemObjectDefinitionManagerRegistry;
 
 	@Inject(
 		filter = "component.name=com.liferay.document.library.web.internal.scheduler.TempFileEntriesSchedulerJobConfiguration"

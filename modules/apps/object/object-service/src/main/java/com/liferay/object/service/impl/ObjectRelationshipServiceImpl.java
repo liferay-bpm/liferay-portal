@@ -15,7 +15,9 @@ import com.liferay.object.service.base.ObjectRelationshipServiceBaseImpl;
 import com.liferay.object.service.persistence.ObjectDefinitionPersistence;
 import com.liferay.object.system.SystemObjectDefinitionManager;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
+import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.aop.AopService;
+import com.liferay.portal.kernel.exception.NoSuchModelException;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
@@ -205,6 +207,13 @@ public class ObjectRelationshipServiceImpl
 				_systemObjectDefinitionManagerRegistry.
 					getSystemObjectDefinitionManager(
 						objectDefinition.getName());
+
+			if (systemObjectDefinitionManager == null) {
+				throw new NoSuchModelException(
+					StringBundler.concat(
+						"No ", objectDefinition.getShortName(),
+						" exists with the primary key ", objectEntryId));
+			}
 
 			systemObjectDefinitionManager.checkModelResourcePermission(
 				objectDefinition.getPrimaryKey(), getPermissionChecker(),

@@ -737,6 +737,23 @@ public class ObjectRelationshipLocalServiceTest {
 			_unmodifiableSystemObjectDefinition2, true);
 
 		_testSystemObjectRelationshipOneToMany();
+
+		_serviceRegistration2.unregister();
+
+		_serviceRegistration2 = null;
+
+		AssertUtils.assertFailure(
+			ObjectRelationshipTypeException.class,
+			"Invalid type for system object definition " +
+				_unmodifiableSystemObjectDefinition2.getObjectDefinitionId(),
+			() -> _objectRelationshipLocalService.addObjectRelationship(
+				null, TestPropsValues.getUserId(),
+				_unmodifiableSystemObjectDefinition2.getObjectDefinitionId(),
+				_objectDefinition1.getObjectDefinitionId(), 0,
+				ObjectRelationshipConstants.DELETION_TYPE_PREVENT, null, false,
+				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
+				StringUtil.randomId(), false,
+				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 	}
 
 	@Test

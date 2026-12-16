@@ -1918,6 +1918,10 @@ public class ObjectEntryLocalServiceImpl
 			_systemObjectDefinitionManagerRegistry.
 				getSystemObjectDefinitionManager(objectDefinition.getName());
 
+		if (systemObjectDefinitionManager == null) {
+			return null;
+		}
+
 		BaseModel<?> baseModel =
 			(BaseModel<?>)systemObjectDefinitionManager.getPersistedModel(
 				primaryKey);
@@ -3372,6 +3376,10 @@ public class ObjectEntryLocalServiceImpl
 						getSystemObjectDefinitionManager(
 							objectDefinition.getName());
 
+				if (systemObjectDefinitionManager == null) {
+					continue;
+				}
+
 				try {
 					values.put(
 						objectRelationshipERCObjectFieldName,
@@ -3457,6 +3465,10 @@ public class ObjectEntryLocalServiceImpl
 					_systemObjectDefinitionManagerRegistry.
 						getSystemObjectDefinitionManager(
 							objectDefinition.getName());
+
+				if (systemObjectDefinitionManager == null) {
+					continue;
+				}
 
 				Map<Serializable, String> externalReferenceCodes =
 					systemObjectDefinitionManager.

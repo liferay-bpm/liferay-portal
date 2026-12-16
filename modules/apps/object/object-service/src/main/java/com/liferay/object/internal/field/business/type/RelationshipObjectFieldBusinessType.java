@@ -134,7 +134,8 @@ public class RelationshipObjectFieldBusinessType
 			try {
 				if (objectDefinition.isUnmodifiableSystemObject()) {
 					return _getPrimaryKeyObj(
-						externalReferenceCode, objectDefinition, 0L, userId);
+						externalReferenceCode, objectDefinition, objectField,
+						0L, userId);
 				}
 
 				ObjectEntry objectEntry = _objectEntryService.getObjectEntry(
@@ -178,7 +179,7 @@ public class RelationshipObjectFieldBusinessType
 			try {
 				if (objectDefinition.isUnmodifiableSystemObject()) {
 					return _getPrimaryKeyObj(
-						null, objectDefinition, valueLong, userId);
+						null, objectDefinition, objectField, valueLong, userId);
 				}
 
 				ObjectEntry objectEntry = _objectEntryService.getObjectEntry(
@@ -237,7 +238,8 @@ public class RelationshipObjectFieldBusinessType
 
 			if (objectDefinition1.isUnmodifiableSystemObject()) {
 				return _getPrimaryKeyObj(
-					externalReferenceCode, objectDefinition1, 0L, userId);
+					externalReferenceCode, objectDefinition1, objectField, 0L,
+					userId);
 			}
 
 			long objectDefinition1GroupId = 0;
@@ -291,12 +293,21 @@ public class RelationshipObjectFieldBusinessType
 
 	private Object _getPrimaryKeyObj(
 			String externalReferenceCode, ObjectDefinition objectDefinition,
-			Long primaryKey, long userId)
+			ObjectField objectField, Long primaryKey, long userId)
 		throws PortalException {
 
 		SystemObjectDefinitionManager systemObjectDefinitionManager =
 			_systemObjectDefinitionManagerRegistry.
 				getSystemObjectDefinitionManager(objectDefinition.getName());
+
+		if (systemObjectDefinitionManager == null) {
+			if (externalReferenceCode == null) {
+				return primaryKey;
+			}
+
+			throw new ObjectEntryValuesException.NoSuchRelatedObjectEntry(
+				objectField.getName());
+		}
 
 		if (externalReferenceCode == null) {
 			externalReferenceCode =
