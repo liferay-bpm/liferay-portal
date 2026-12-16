@@ -1750,7 +1750,8 @@ public class ObjectEntryResourceAttachmentTest
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
-					_TIMEOUT, false, new String[0], true, _TIMEOUT)) {
+					_TIMEOUT, false, new String[] {StringPool.STAR}, true,
+					_TIMEOUT)) {
 
 			InetSocketAddress inetSocketAddress = httpServer.getAddress();
 
@@ -2156,6 +2157,46 @@ public class ObjectEntryResourceAttachmentTest
 			"Unable to download file from ", previewFileURL, " because host ",
 			company.getVirtualHostname(), " is not allowed");
 
+		// Documents and media source, file from local URL with any host allowed
+		// and local network access disabled
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, false)) {
+
+			_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, httpMethod,
+				objectDefinition, useExternalReferenceCode);
+		}
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, true)) {
+
+			// Documents and media source, file from local URL with any host
+			// allowed and local network access enabled
+
+			_assertPatchPutCustomObjectEntryWithAttachmentObjectField(
+				fileEntry -> JSONUtil.put(
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+					_getFileEntryJSONObject(
+						null, fileEntry, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+				_toFileEntryWithFileURL(
+					RandomTestUtil.randomString() + ".txt", previewFileURL,
+					null),
+				httpMethod, null, objectDefinition,
+				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+				useExternalReferenceCode);
+
+			_testUnreachableFileURLs(
+				company,
+				(expectedTitle, fileURL) ->
+					_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+						expectedTitle, fileURL, httpMethod, objectDefinition,
+						useExternalReferenceCode));
+		}
+
 		// Documents and media source, file from local URL with host allowed
 		// and local network access disabled
 
@@ -2192,39 +2233,15 @@ public class ObjectEntryResourceAttachmentTest
 				useExternalReferenceCode);
 		}
 
-		// Documents and media source, file from local URL with local network
-		// access disabled
-
-		_assertPatchPutCustomObjectEntryWithInvalidFileURL(
-			hostNotAllowedMessage, previewFileURL, httpMethod, objectDefinition,
-			useExternalReferenceCode);
+		// Documents and media source, file from local URL with no host allowed
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
 					new String[0], true)) {
 
-			// Documents and media source, file from local URL with local
-			// network access enabled
-
-			_assertPatchPutCustomObjectEntryWithAttachmentObjectField(
-				fileEntry -> JSONUtil.put(
-					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-					_getFileEntryJSONObject(
-						null, fileEntry, objectDefinition,
-						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
-				_toFileEntryWithFileURL(
-					RandomTestUtil.randomString() + ".txt", previewFileURL,
-					null),
-				httpMethod, null, objectDefinition,
-				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-				useExternalReferenceCode);
-
-			_testUnreachableFileURLs(
-				company,
-				(expectedTitle, fileURL) ->
-					_assertPatchPutCustomObjectEntryWithInvalidFileURL(
-						expectedTitle, fileURL, httpMethod, objectDefinition,
-						useExternalReferenceCode));
+			_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, httpMethod,
+				objectDefinition, useExternalReferenceCode);
 		}
 
 		// Documents and media source, file from URL with host not allowed
@@ -2886,6 +2903,51 @@ public class ObjectEntryResourceAttachmentTest
 			"Unable to download file from ", previewFileURL, " because host ",
 			company.getVirtualHostname(), " is not allowed");
 
+		// Documents and media source, file from local URL with any host allowed
+		// and local network access disabled
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, false)) {
+
+			_assertPostCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, objectDefinition);
+		}
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, true)) {
+
+			// Documents and media source, file from local URL with any host
+			// allowed and local network access enabled
+
+			FileEntry tempFileEntry = TempFileEntryUtil.addTempFileEntry(
+				testGroupId, TestPropsValues.getUserId(),
+				RandomTestUtil.randomString(),
+				TempFileEntryUtil.getTempFileName(
+					RandomTestUtil.randomString() + ".txt"),
+				FileUtil.createTempFile(DLTestUtil.randomTextFileBytes()),
+				ContentTypes.TEXT_PLAIN);
+
+			_assertPostCustomObjectEntryWithAttachmentObjectField(
+				fileEntry -> JSONUtil.put(
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+					_getFileEntryJSONObject(
+						null, fileEntry, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+				_toFileEntryWithFileURL(
+					tempFileEntry.getTitle(), previewFileURL,
+					group.getGroupId()),
+				null, objectDefinition,
+				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+
+			_testUnreachableFileURLs(
+				company,
+				(expectedTitle, fileURL) ->
+					_assertPostCustomObjectEntryWithInvalidFileURL(
+						expectedTitle, fileURL, objectDefinition));
+		}
+
 		// Documents and media source, file from local URL with host allowed
 		// and local network access disabled
 
@@ -2920,44 +2982,14 @@ public class ObjectEntryResourceAttachmentTest
 				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
 		}
 
-		// Documents and media source, file from local URL with local network
-		// access disabled
-
-		_assertPostCustomObjectEntryWithInvalidFileURL(
-			hostNotAllowedMessage, previewFileURL, objectDefinition);
+		// Documents and media source, file from local URL with no host allowed
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
 					new String[0], true)) {
 
-			// Documents and media source, file from local URL with local
-			// network access enabled
-
-			FileEntry tempFileEntry = TempFileEntryUtil.addTempFileEntry(
-				testGroupId, TestPropsValues.getUserId(),
-				RandomTestUtil.randomString(),
-				TempFileEntryUtil.getTempFileName(
-					RandomTestUtil.randomString() + ".txt"),
-				FileUtil.createTempFile(DLTestUtil.randomTextFileBytes()),
-				ContentTypes.TEXT_PLAIN);
-
-			_assertPostCustomObjectEntryWithAttachmentObjectField(
-				fileEntry -> JSONUtil.put(
-					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-					_getFileEntryJSONObject(
-						null, fileEntry, objectDefinition,
-						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
-				_toFileEntryWithFileURL(
-					tempFileEntry.getTitle(), previewFileURL,
-					group.getGroupId()),
-				null, objectDefinition,
-				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
-
-			_testUnreachableFileURLs(
-				company,
-				(expectedTitle, fileURL) ->
-					_assertPostCustomObjectEntryWithInvalidFileURL(
-						expectedTitle, fileURL, objectDefinition));
+			_assertPostCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, objectDefinition);
 		}
 
 		// Documents and media source, file from URL with content length
@@ -2996,7 +3028,8 @@ public class ObjectEntryResourceAttachmentTest
 			try (CompanyConfigurationTemporarySwapper
 					companyConfigurationTemporarySwapper =
 						_swapObjectConfiguration(
-							_TIMEOUT, false, new String[0], false, _TIMEOUT)) {
+							_TIMEOUT, false, new String[] {StringPool.STAR},
+							false, _TIMEOUT)) {
 
 				_assertPostCustomObjectEntryWithFileURLTimeout(
 					StringBundler.concat(
@@ -3456,8 +3489,8 @@ public class ObjectEntryResourceAttachmentTest
 				try (CompanyConfigurationTemporarySwapper
 						companyConfigurationTemporarySwapper =
 							_swapObjectConfiguration(
-								_TIMEOUT, true, new String[0], true,
-								_TIMEOUT)) {
+								_TIMEOUT, true, new String[] {StringPool.STAR},
+								true, _TIMEOUT)) {
 
 					HTTPTestUtil.customize(
 					).withGuest(
