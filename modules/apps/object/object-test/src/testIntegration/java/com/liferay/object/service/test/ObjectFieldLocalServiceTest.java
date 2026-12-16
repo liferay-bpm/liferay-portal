@@ -1535,6 +1535,7 @@ public class ObjectFieldLocalServiceTest {
 				objectDefinition.getObjectDefinitionId(),
 				RandomTestUtil.randomString() + StringPool.SPACE,
 				"name" + RandomTestUtil.randomString(), null));
+
 		AssertUtils.assertFailure(
 			ObjectFieldNameException.MustBeLessThan41Characters.class,
 			"Name must be less than 41 characters",
