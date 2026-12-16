@@ -7,6 +7,7 @@ package com.liferay.calendar.service.impl;
 
 import com.liferay.calendar.configuration.CalendarServiceConfigurationValues;
 import com.liferay.calendar.constants.CalendarActionKeys;
+import com.liferay.calendar.exception.NoSuchBookingException;
 import com.liferay.calendar.model.Calendar;
 import com.liferay.calendar.model.CalendarBooking;
 import com.liferay.calendar.service.CalendarLocalService;
@@ -289,15 +290,9 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			long calendarId, long startTime, long endTime, int max)
 		throws PortalException {
 
-		List<CalendarBooking> calendarBookings =
+		return _filterCalendarBookings(
 			calendarBookingLocalService.getCalendarBookings(
-				calendarId, startTime, endTime, max);
-
-		for (CalendarBooking calendarBooking : calendarBookings) {
-			_filterCalendarBooking(calendarBooking);
-		}
-
-		return calendarBookings;
+				calendarId, startTime, endTime, max));
 	}
 
 	@Override
@@ -853,6 +848,10 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 			getPermissionChecker(), calendarBooking.getCalendarId(),
 			ActionKeys.VIEW);
 
+		if (_isDraftOrTrashedHidden(calendarBooking)) {
+			throw new NoSuchBookingException();
+		}
+
 		if (!_calendarModelResourcePermission.contains(
 				getPermissionChecker(), calendarBooking.getCalendarId(),
 				CalendarActionKeys.VIEW_BOOKING_DETAILS)) {
@@ -895,7 +894,9 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 		while (iterator.hasNext()) {
 			CalendarBooking calendarBooking = iterator.next();
 
-			if (_isPendingInWorkflow(calendarBooking)) {
+			if (_isDraftOrTrashedHidden(calendarBooking) ||
+				_isPendingInWorkflow(calendarBooking)) {
+
 				iterator.remove();
 
 				continue;
@@ -971,6 +972,26 @@ public class CalendarBookingServiceImpl extends CalendarBookingServiceBaseImpl {
 				dateTimeFormat.format(calendarBooking.getStartTime()),
 				calendarBooking.getTitle(themeDisplay.getLocale())
 			});
+	}
+
+	private boolean _isDraftOrTrashedHidden(CalendarBooking calendarBooking)
+		throws PortalException {
+
+		if ((!calendarBooking.isDraft() && !calendarBooking.isInTrash()) ||
+			_calendarModelResourcePermission.contains(
+				getPermissionChecker(), calendarBooking.getCalendarId(),
+				CalendarActionKeys.MANAGE_BOOKINGS)) {
+
+			return false;
+		}
+
+		if (calendarBooking.isDraft() &&
+			(calendarBooking.getUserId() == getUserId())) {
+
+			return false;
+		}
+
+		return true;
 	}
 
 	private boolean _isPendingInWorkflow(CalendarBooking calendarBooking)
