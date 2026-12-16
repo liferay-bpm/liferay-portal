@@ -3856,9 +3856,11 @@ public class DefaultObjectEntryManagerImpl
 				ObjectConfiguration objectConfiguration =
 					_configurationProvider.getCompanyConfiguration(
 						ObjectConfiguration.class, objectField.getCompanyId());
+				User user = userLocalService.getUser(
+					serviceContext.getUserId());
 
 				_validateFileURL(
-					fileEntry.getFileURL(), objectConfiguration, url);
+					fileEntry.getFileURL(), objectConfiguration, url, user);
 
 				URLConnection urlConnection = url.openConnection();
 
@@ -3889,9 +3891,6 @@ public class DefaultObjectEntryManagerImpl
 								httpURLConnection.getResponseCode()));
 					}
 				}
-
-				User user = userLocalService.getUser(
-					serviceContext.getUserId());
 
 				boolean signedIn = !user.isGuestUser();
 
@@ -4865,8 +4864,18 @@ public class DefaultObjectEntryManagerImpl
 	}
 
 	private void _validateFileURL(
-			String fileURL, ObjectConfiguration objectConfiguration, URL url)
+			String fileURL, ObjectConfiguration objectConfiguration, URL url,
+			User user)
 		throws Exception {
+
+		if (user.isGuestUser() &&
+			!objectConfiguration.attachmentFileURLGuestUsersEnabled()) {
+
+			throw new IllegalArgumentException(
+				StringBundler.concat(
+					"Unable to download file from ", fileURL,
+					" because file URLs are disabled for guest users"));
+		}
 
 		String protocol = url.getProtocol();
 

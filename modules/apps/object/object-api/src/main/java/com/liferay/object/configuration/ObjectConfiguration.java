@@ -32,6 +32,13 @@ public interface ObjectConfiguration {
 	public int attachmentFileURLConnectTimeout();
 
 	@Meta.AD(
+		deflt = "false",
+		description = "attachment-file-url-guest-users-enabled-description",
+		name = "attachment-file-url-guest-users-enabled", required = false
+	)
+	public boolean attachmentFileURLGuestUsersEnabled();
+
+	@Meta.AD(
 		description = "attachment-file-url-hosts-allowed-description",
 		name = "attachment-file-url-hosts-allowed", required = false
 	)
