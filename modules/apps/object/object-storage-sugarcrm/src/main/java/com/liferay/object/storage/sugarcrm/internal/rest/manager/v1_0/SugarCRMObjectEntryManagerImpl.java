@@ -5,6 +5,9 @@
 
 package com.liferay.object.storage.sugarcrm.internal.rest.manager.v1_0;
 
+import com.liferay.account.constants.AccountConstants;
+import com.liferay.account.model.AccountEntry;
+import com.liferay.account.service.AccountEntryLocalService;
 import com.liferay.object.constants.ObjectActionKeys;
 import com.liferay.object.constants.ObjectDefinitionConstants;
 import com.liferay.object.model.ObjectDefinition;
@@ -23,15 +26,21 @@ import com.liferay.petra.reflect.ReflectionUtil;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
+import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
+import com.liferay.portal.kernel.json.JSONUtil;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
 import com.liferay.portal.kernel.search.Sort;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.InlineSQLHelper;
 import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
+import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.kernel.util.Validator;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.vulcan.aggregation.Aggregation;
 import com.liferay.portal.vulcan.dto.converter.DTOConverterContext;
 import com.liferay.portal.vulcan.pagination.Page;
@@ -70,13 +79,22 @@ public class SugarCRMObjectEntryManagerImpl
 			ObjectActionKeys.ADD_OBJECT_ENTRY, objectDefinition, scopeKey,
 			dtoConverterContext.getUser());
 
+		JSONObject jsonObject = toJSONObject(
+			dtoConverterContext, objectDefinition, objectEntry,
+			_getUnsafeTriConsumer(objectDefinition));
+
+		if (_isAccountEntryRestricted(
+				objectDefinition.getCompanyId(), objectDefinition, scopeKey)) {
+
+			_checkAccountEntryPermission(
+				ObjectActionKeys.ADD_OBJECT_ENTRY, dtoConverterContext,
+				jsonObject, objectDefinition);
+		}
+
 		JSONObject responseJSONObject = _objectEntryManagerHttp.post(
 			objectDefinition.getCompanyId(),
 			getGroupId(objectDefinition, scopeKey),
-			objectDefinition.getExternalReferenceCode(),
-			toJSONObject(
-				dtoConverterContext, objectDefinition, objectEntry,
-				_getUnsafeTriConsumer(objectDefinition)));
+			objectDefinition.getExternalReferenceCode(), jsonObject);
 
 		return toObjectEntry(
 			objectDefinition.getCompanyId(), _getDateFormat(),
@@ -94,6 +112,15 @@ public class SugarCRMObjectEntryManagerImpl
 		checkPortletResourcePermission(
 			ActionKeys.DELETE, objectDefinition, scopeKey,
 			dtoConverterContext.getUser());
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.DELETE, dtoConverterContext,
+				_getJSONObject(
+					companyId, externalReferenceCode, objectDefinition,
+					scopeKey),
+				objectDefinition);
+		}
 
 		_objectEntryManagerHttp.delete(
 			companyId, getGroupId(objectDefinition, scopeKey),
@@ -133,15 +160,19 @@ public class SugarCRMObjectEntryManagerImpl
 			return null;
 		}
 
+		JSONObject jsonObject = _getJSONObject(
+			companyId, externalReferenceCode, objectDefinition, scopeKey);
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.VIEW, dtoConverterContext, jsonObject,
+				objectDefinition);
+		}
+
 		return toObjectEntry(
 			companyId, _getDateFormat(),
 			_defaultObjectFieldNamesToJSONObjectKeys, dtoConverterContext,
-			_objectEntryManagerHttp.get(
-				companyId, getGroupId(objectDefinition, scopeKey),
-				StringBundler.concat(
-					objectDefinition.getExternalReferenceCode(),
-					StringPool.FORWARD_SLASH, externalReferenceCode)),
-			objectDefinition);
+			jsonObject, objectDefinition);
 	}
 
 	@Override
@@ -170,15 +201,35 @@ public class SugarCRMObjectEntryManagerImpl
 			return null;
 		}
 
+		JSONObject jsonObject = toJSONObject(
+			dtoConverterContext, objectDefinition, objectEntry,
+			_getUnsafeTriConsumer(objectDefinition));
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.UPDATE, dtoConverterContext,
+				_getJSONObject(
+					companyId, externalReferenceCode, objectDefinition,
+					scopeKey),
+				objectDefinition);
+
+			ObjectField objectField = objectFieldLocalService.getObjectField(
+				objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+			if (jsonObject.has(objectField.getExternalReferenceCode())) {
+				_checkAccountEntryPermission(
+					ActionKeys.UPDATE, dtoConverterContext, jsonObject,
+					objectDefinition);
+			}
+		}
+
 		JSONObject responseJSONObject = _objectEntryManagerHttp.put(
 			objectDefinition.getCompanyId(),
 			getGroupId(objectDefinition, scopeKey),
 			StringBundler.concat(
 				objectDefinition.getExternalReferenceCode(),
 				StringPool.FORWARD_SLASH, externalReferenceCode),
-			toJSONObject(
-				dtoConverterContext, objectDefinition, objectEntry,
-				_getUnsafeTriConsumer(objectDefinition)));
+			jsonObject);
 
 		return toObjectEntry(
 			objectDefinition.getCompanyId(), _getDateFormat(),
@@ -187,21 +238,51 @@ public class SugarCRMObjectEntryManagerImpl
 	}
 
 	private void _appendFilter(
-		StringBuilder sb, ObjectDefinition objectDefinition,
-		String filterString) {
+			StringBuilder sb, long companyId,
+			DTOConverterContext dtoConverterContext,
+			ObjectDefinition objectDefinition, String scopeKey,
+			String filterString)
+		throws Exception {
 
-		if (Validator.isNull(filterString)) {
+		boolean accountEntryRestricted = _isAccountEntryRestricted(
+			companyId, objectDefinition, scopeKey);
+
+		if (Validator.isNull(filterString) && !accountEntryRestricted) {
 			return;
 		}
-
-		filterString = StringUtil.trim(filterString);
 
 		sb.append("&filter");
 		sb.append(StringPool.EQUAL);
 		sb.append(StringPool.OPEN_BRACKET);
-		sb.append(
-			URLCodec.encodeURL(
-				_filterFactory.create(filterString, objectDefinition)));
+
+		if (Validator.isNotNull(filterString)) {
+			filterString = StringUtil.trim(filterString);
+
+			sb.append(
+				URLCodec.encodeURL(
+					_filterFactory.create(filterString, objectDefinition)));
+
+			if (accountEntryRestricted) {
+				sb.append(StringPool.COMMA);
+			}
+		}
+
+		if (accountEntryRestricted) {
+			ObjectField objectField = objectFieldLocalService.getObjectField(
+				objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+			sb.append(
+				URLCodec.encodeURL(
+					JSONUtil.put(
+						objectField.getExternalReferenceCode(),
+						JSONUtil.put(
+							"$in",
+							JSONUtil.toJSONArray(
+								_getUserAccountEntries(dtoConverterContext),
+								AccountEntry::getExternalReferenceCode))
+					).toString()));
+		}
+
 		sb.append(StringPool.CLOSE_BRACKET);
 	}
 
@@ -250,13 +331,54 @@ public class SugarCRMObjectEntryManagerImpl
 		}
 	}
 
+	private void _checkAccountEntryPermission(
+			String actionId, DTOConverterContext dtoConverterContext,
+			JSONObject jsonObject, ObjectDefinition objectDefinition)
+		throws Exception {
+
+		ObjectField objectField = objectFieldLocalService.getObjectField(
+			objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+		String accountEntryExternalReferenceCode = jsonObject.getString(
+			objectField.getExternalReferenceCode());
+
+		for (AccountEntry accountEntry :
+				_getUserAccountEntries(dtoConverterContext)) {
+
+			if (Objects.equals(
+					accountEntry.getExternalReferenceCode(),
+					accountEntryExternalReferenceCode)) {
+
+				return;
+			}
+		}
+
+		throw new PrincipalException.MustHavePermission(
+			dtoConverterContext.getUserId(), objectDefinition.getClassName(),
+			objectDefinition.getObjectDefinitionId(), actionId);
+	}
+
 	private DateFormat _getDateFormat() {
 		return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX");
 	}
 
+	private JSONObject _getJSONObject(
+			long companyId, String externalReferenceCode,
+			ObjectDefinition objectDefinition, String scopeKey)
+		throws Exception {
+
+		return _objectEntryManagerHttp.get(
+			companyId, getGroupId(objectDefinition, scopeKey),
+			StringBundler.concat(
+				objectDefinition.getExternalReferenceCode(),
+				StringPool.FORWARD_SLASH, externalReferenceCode));
+	}
+
 	private String _getLocation(
-			ObjectDefinition objectDefinition, String filterString,
-			Pagination pagination, Sort[] sorts, boolean count)
+			long companyId, DTOConverterContext dtoConverterContext,
+			ObjectDefinition objectDefinition, String scopeKey,
+			String filterString, Pagination pagination, Sort[] sorts,
+			boolean count)
 		throws Exception {
 
 		StringBuilder sb = new StringBuilder();
@@ -270,7 +392,9 @@ public class SugarCRMObjectEntryManagerImpl
 
 		sb.append(StringPool.QUESTION);
 
-		_appendFilter(sb, objectDefinition, filterString);
+		_appendFilter(
+			sb, companyId, dtoConverterContext, objectDefinition, scopeKey,
+			filterString);
 
 		if (!count) {
 			_appendPagination(sb, pagination);
@@ -288,10 +412,17 @@ public class SugarCRMObjectEntryManagerImpl
 			Pagination pagination, Sort[] sorts)
 		throws Exception {
 
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey) &&
+			ListUtil.isEmpty(_getUserAccountEntries(dtoConverterContext))) {
+
+			return Page.of(Collections.emptyList());
+		}
+
 		JSONObject responseJSONObject = _objectEntryManagerHttp.get(
 			companyId, getGroupId(objectDefinition, scopeKey),
 			_getLocation(
-				objectDefinition, filterString, pagination, sorts, false));
+				companyId, dtoConverterContext, objectDefinition, scopeKey,
+				filterString, pagination, sorts, false));
 
 		if ((responseJSONObject == null) ||
 			(responseJSONObject.length() == 0)) {
@@ -306,19 +437,21 @@ public class SugarCRMObjectEntryManagerImpl
 				responseJSONObject.getJSONArray("records"), objectDefinition),
 			pagination,
 			_getTotalCount(
-				companyId, objectDefinition, scopeKey, filterString, pagination,
-				sorts));
+				companyId, dtoConverterContext, objectDefinition, scopeKey,
+				filterString, pagination, sorts));
 	}
 
 	private int _getTotalCount(
-			long companyId, ObjectDefinition objectDefinition, String scopeKey,
+			long companyId, DTOConverterContext dtoConverterContext,
+			ObjectDefinition objectDefinition, String scopeKey,
 			String filterString, Pagination pagination, Sort[] sorts)
 		throws Exception {
 
 		JSONObject responseJSONObject = _objectEntryManagerHttp.get(
 			companyId, getGroupId(objectDefinition, scopeKey),
 			_getLocation(
-				objectDefinition, filterString, pagination, sorts, true));
+				companyId, dtoConverterContext, objectDefinition, scopeKey,
+				filterString, pagination, sorts, true));
 
 		return responseJSONObject.getInt("record_count", 0);
 	}
@@ -336,6 +469,35 @@ public class SugarCRMObjectEntryManagerImpl
 			}
 		};
 	}
+
+	private List<AccountEntry> _getUserAccountEntries(
+			DTOConverterContext dtoConverterContext)
+		throws Exception {
+
+		return _accountEntryLocalService.getUserAccountEntries(
+			dtoConverterContext.getUserId(),
+			AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT, null,
+			AccountConstants.ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
+			WorkflowConstants.STATUS_APPROVED, QueryUtil.ALL_POS,
+			QueryUtil.ALL_POS);
+	}
+
+	private boolean _isAccountEntryRestricted(
+			long companyId, ObjectDefinition objectDefinition, String scopeKey)
+		throws Exception {
+
+		if (_inlineSQLHelper.isEnabled(
+				companyId, getGroupId(objectDefinition, scopeKey)) &&
+			objectDefinition.isAccountEntryRestricted()) {
+
+			return true;
+		}
+
+		return false;
+	}
+
+	@Reference
+	private AccountEntryLocalService _accountEntryLocalService;
 
 	@Reference
 	private ConfigurationProvider _configurationProvider;
@@ -355,6 +517,9 @@ public class SugarCRMObjectEntryManagerImpl
 		target = "(filter.factory.key=" + ObjectDefinitionConstants.STORAGE_TYPE_SUGARCRM + ")"
 	)
 	private FilterFactory<String> _filterFactory;
+
+	@Reference
+	private InlineSQLHelper _inlineSQLHelper;
 
 	private final ObjectEntryManagerHttp _objectEntryManagerHttp =
 		new BaseObjectEntryManagerHttp() {
