@@ -16,6 +16,7 @@ import com.liferay.portal.kernel.security.auth.PrincipalThreadLocal;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
+import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.randomizerbumpers.NumericStringRandomizerBumper;
@@ -39,6 +40,7 @@ import com.liferay.portal.workflow.configuration.WorkflowDefinitionConfiguration
 import com.liferay.portal.workflow.kaleo.model.KaleoDefinition;
 import com.liferay.portal.workflow.kaleo.model.KaleoDefinitionVersion;
 import com.liferay.portal.workflow.kaleo.service.KaleoDefinitionLocalService;
+import com.liferay.portal.workflow.kaleo.service.KaleoDefinitionService;
 import com.liferay.portal.workflow.kaleo.service.KaleoDefinitionVersionLocalService;
 import com.liferay.portal.workflow.kaleo.service.KaleoDefinitionVersionService;
 
@@ -50,6 +52,7 @@ import org.junit.Assert;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
 /**
@@ -101,9 +104,8 @@ public class KaleoDefinitionVersionServiceImplTest {
 						"company.administrator.can.publish", true
 					).build())) {
 
-			AssertUtils.assertFailure(
-				PrincipalException.class,
-				"User is not an omniadmin and does not belong to the company",
+			_assertMustHavePermission(
+				ActionKeys.DELETE,
 				() ->
 					_kaleoDefinitionVersionService.
 						deleteKaleoDefinitionVersions(
@@ -123,6 +125,43 @@ public class KaleoDefinitionVersionServiceImplTest {
 		Assert.assertEquals(
 			kaleoDefinitionVersions.toString(), 0,
 			kaleoDefinitionVersions.size());
+	}
+
+	@Test
+	public void testGetKaleoDefinition() throws Exception {
+		KaleoDefinition kaleoDefinition =
+			_kaleoDefinitionLocalService.addKaleoDefinition(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				_read(), StringPool.BLANK, false, 1,
+				ServiceContextTestUtil.getServiceContext());
+
+		Company company = CompanyTestUtil.addCompany();
+
+		PortalInstances.initCompany(company);
+
+		User user = UserTestUtil.addCompanyAdminUser(company);
+
+		_setUpPermissionThreadLocal(user);
+
+		AssertUtils.assertFailure(
+			PrincipalException.MustBeCompanyAdmin.class,
+			StringBundler.concat(
+				"User ", user.getUserId(), " must be the company ",
+				"administrator to perform the action"),
+			() -> _kaleoDefinitionService.getKaleoDefinition(
+				kaleoDefinition.getKaleoDefinitionId()));
+
+		_setUpPermissionThreadLocal(
+			UserTestUtil.addCompanyAdminUser(
+				_companyLocalService.getCompany(
+					kaleoDefinition.getCompanyId())));
+
+		Assert.assertNotNull(
+			_kaleoDefinitionService.getKaleoDefinition(
+				kaleoDefinition.getKaleoDefinitionId()));
+
+		_testGetKaleoDefinitionVersions();
 	}
 
 	@Test
@@ -166,10 +205,32 @@ public class KaleoDefinitionVersionServiceImplTest {
 
 		_setUpPermissionThreadLocal(companyAdminUser);
 
+		_assertMustHavePermission(
+			ActionKeys.VIEW,
+			() -> _kaleoDefinitionVersionService.getKaleoDefinitionVersion(
+				kaleoDefinition.getCompanyId(), kaleoDefinition.getName(),
+				_getVersion(kaleoDefinition.getVersion())));
+
+		_setUpPermissionThreadLocal(
+			UserTestUtil.addCompanyAdminUser(
+				_companyLocalService.getCompany(
+					kaleoDefinition.getCompanyId())));
+
 		Assert.assertNotNull(
 			_kaleoDefinitionVersionService.getKaleoDefinitionVersion(
 				kaleoDefinition.getCompanyId(), kaleoDefinition.getName(),
 				_getVersion(kaleoDefinition.getVersion())));
+	}
+
+	private void _assertMustHavePermission(
+		String actionId, ThrowingRunnable throwingRunnable) {
+
+		PrincipalException.MustHavePermission mustHavePermission =
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class, throwingRunnable);
+
+		Assert.assertArrayEquals(
+			new String[] {actionId}, mustHavePermission.actionId);
 	}
 
 	private String _getVersion(int version) {
@@ -195,8 +256,47 @@ public class KaleoDefinitionVersionServiceImplTest {
 			PermissionCheckerFactoryUtil.create(user));
 	}
 
+	private void _testGetKaleoDefinitionVersions() throws Exception {
+		KaleoDefinition kaleoDefinition =
+			_kaleoDefinitionLocalService.addKaleoDefinition(
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				RandomTestUtil.randomString(), RandomTestUtil.randomString(),
+				_read(), StringPool.BLANK, false, 1,
+				ServiceContextTestUtil.getServiceContext());
+
+		Company company = CompanyTestUtil.addCompany();
+
+		PortalInstances.initCompany(company);
+
+		_setUpPermissionThreadLocal(UserTestUtil.addCompanyAdminUser(company));
+
+		_assertMustHavePermission(
+			ActionKeys.VIEW,
+			() -> _kaleoDefinitionVersionService.getKaleoDefinitionVersions(
+				kaleoDefinition.getCompanyId(), kaleoDefinition.getName()));
+
+		_setUpPermissionThreadLocal(
+			UserTestUtil.addCompanyAdminUser(
+				_companyLocalService.getCompany(
+					kaleoDefinition.getCompanyId())));
+
+		List<KaleoDefinitionVersion> kaleoDefinitionVersions =
+			_kaleoDefinitionVersionService.getKaleoDefinitionVersions(
+				kaleoDefinition.getCompanyId(), kaleoDefinition.getName());
+
+		Assert.assertEquals(
+			kaleoDefinitionVersions.toString(), 1,
+			kaleoDefinitionVersions.size());
+	}
+
+	@Inject
+	private CompanyLocalService _companyLocalService;
+
 	@Inject
 	private KaleoDefinitionLocalService _kaleoDefinitionLocalService;
+
+	@Inject
+	private KaleoDefinitionService _kaleoDefinitionService;
 
 	@Inject
 	private KaleoDefinitionVersionLocalService
