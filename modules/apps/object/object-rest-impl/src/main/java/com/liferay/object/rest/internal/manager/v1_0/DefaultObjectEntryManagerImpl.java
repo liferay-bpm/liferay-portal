@@ -4903,7 +4903,8 @@ public class DefaultObjectEntryManagerImpl
 		String[] attachmentFileURLHostsAllowed =
 			objectConfiguration.attachmentFileURLHostsAllowed();
 
-		if (ArrayUtil.isNotEmpty(attachmentFileURLHostsAllowed) &&
+		if (!ArrayUtil.contains(
+				attachmentFileURLHostsAllowed, StringPool.STAR) &&
 			!ArrayUtil.contains(attachmentFileURLHostsAllowed, host, true)) {
 
 			throw new IllegalArgumentException(
