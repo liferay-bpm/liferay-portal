@@ -519,6 +519,10 @@ public class DataDefinitionResourceImpl extends BaseDataDefinitionResourceImpl {
 			Long siteId, String contentType, DataDefinition dataDefinition)
 		throws Exception {
 
+		_checkPermission(
+			contentType, dataDefinition.getDataDefinitionFields(),
+			Collections.emptyList(), GetterUtil.getLong(siteId));
+
 		return _postSiteDataDefinitionByContentType(
 			siteId, contentType, dataDefinition, false);
 	}
@@ -535,6 +539,16 @@ public class DataDefinitionResourceImpl extends BaseDataDefinitionResourceImpl {
 
 		DDMStructure ddmStructure = _ddmStructureLocalService.getDDMStructure(
 			dataDefinitionId);
+
+		DataDefinitionContentType dataDefinitionContentType =
+			DataDefinitionContentTypeRegistryUtil.getDataDefinitionContentType(
+				ddmStructure.getClassNameId());
+
+		_checkPermission(
+			dataDefinitionContentType.getContentType(),
+			dataDefinition.getDataDefinitionFields(),
+			Collections.singletonList(dataDefinitionId),
+			ddmStructure.getGroupId());
 
 		DataLayout dataLayout = dataDefinition.getDefaultDataLayout();
 
@@ -584,10 +598,6 @@ public class DataDefinitionResourceImpl extends BaseDataDefinitionResourceImpl {
 
 		_deDataDefinitionFieldLinkLocalService.deleteDEDataDefinitionFieldLinks(
 			_portal.getClassNameId(DDMStructure.class), dataDefinitionId);
-
-		DataDefinitionContentType dataDefinitionContentType =
-			DataDefinitionContentTypeRegistryUtil.getDataDefinitionContentType(
-				ddmStructure.getClassNameId());
 
 		Long id = dataDefinition.getSiteId();
 
@@ -666,6 +676,56 @@ public class DataDefinitionResourceImpl extends BaseDataDefinitionResourceImpl {
 			_addDataDefinitionFieldLinks(
 				contentType, dataDefinitionId,
 				ddmFormField.getNestedDDMFormFields(), groupId);
+		}
+	}
+
+	private void _checkPermission(
+			String contentType, DataDefinitionField[] dataDefinitionFields,
+			List<Long> dataDefinitionIds, long groupId)
+		throws Exception {
+
+		if (dataDefinitionFields == null) {
+			return;
+		}
+
+		for (DataDefinitionField dataDefinitionField : dataDefinitionFields) {
+			DDMStructure ddmStructure = null;
+
+			Map<String, Object> customProperties =
+				dataDefinitionField.getCustomProperties();
+
+			if (customProperties != null) {
+				ddmStructure = _getDDMStructure(
+					contentType, groupId, customProperties);
+			}
+
+			if (ddmStructure == null) {
+				_checkPermission(
+					contentType,
+					dataDefinitionField.getNestedDataDefinitionFields(),
+					dataDefinitionIds, groupId);
+
+				continue;
+			}
+
+			if (Collections.disjoint(
+					dataDefinitionIds,
+					_deDataDefinitionFieldLinkLocalService.getClassPKS(
+						_portal.getClassNameId(DDMStructure.class),
+						ddmStructure.getStructureId()))) {
+
+				DataDefinitionPermissionUtil.check(
+					PermissionThreadLocal.getPermissionChecker(), ddmStructure,
+					ActionKeys.VIEW);
+			}
+
+			_checkPermission(
+				contentType,
+				dataDefinitionField.getNestedDataDefinitionFields(),
+				ListUtil.concat(
+					dataDefinitionIds,
+					Collections.singletonList(ddmStructure.getStructureId())),
+				groupId);
 		}
 	}
 
