@@ -3141,7 +3141,7 @@
 					"type": "boolean"
 				},
 				"attachmentFileURLHostsAllowed": {
-					"description": "List the host names that an object entry attachment may be downloaded from through its file URL. Leave the list blank for any host. A host that resolves to a local network address also requires local network access.",
+					"description": "List the host names that an object entry attachment may be downloaded from through its file URL, or enter * for any host. A blank list allows no host. A host that resolves to a local network address also requires local network access.",
 					"items": {
 						"type": "string"
 					},
