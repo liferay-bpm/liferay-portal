@@ -25,20 +25,20 @@ for (Map.Entry<String, Serializable> entry : objectEntryValues.entrySet()) {
 				Link fileEntryLink = (Link)entry.getValue();
 				%>
 
-				<a class="text-truncate-inline" href="<%= fileEntryLink.getHref() %>">
-					<span class="text-truncate"><%= fileEntryLink.getLabel() %></span>
+				<a class="text-truncate-inline" href="<%= HtmlUtil.escapeHREF(fileEntryLink.getHref()) %>">
+					<span class="text-truncate"><%= HtmlUtil.escape(fileEntryLink.getLabel()) %></span>
 				</a>
 			</c:when>
 			<c:otherwise>
 				<c:choose>
 					<c:when test="<%= Validator.isNotNull(friendlyURL) %>">
-						<a class="text-truncate-inline" href="<%= friendlyURL %>">
-							<span class="text-truncate"><%= entry.getValue() %></span>
+						<a class="text-truncate-inline" href="<%= HtmlUtil.escapeHREF(friendlyURL) %>">
+							<span class="text-truncate"><%= HtmlUtil.escape(String.valueOf(entry.getValue())) %></span>
 						</a>
 					</c:when>
 					<c:otherwise>
 						<span class="text-truncate-inline">
-							<span class="text-truncate"><%= entry.getValue() %></span>
+							<span class="text-truncate"><%= HtmlUtil.escape(String.valueOf(entry.getValue())) %></span>
 						</span>
 					</c:otherwise>
 				</c:choose>
