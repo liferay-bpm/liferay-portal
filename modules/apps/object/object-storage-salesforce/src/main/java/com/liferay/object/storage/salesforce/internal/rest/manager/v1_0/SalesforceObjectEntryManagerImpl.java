@@ -6,6 +6,7 @@
 package com.liferay.object.storage.salesforce.internal.rest.manager.v1_0;
 
 import com.liferay.account.constants.AccountConstants;
+import com.liferay.account.model.AccountEntry;
 import com.liferay.account.service.AccountEntryLocalService;
 import com.liferay.object.constants.ObjectActionKeys;
 import com.liferay.object.constants.ObjectDefinitionConstants;
@@ -34,6 +35,7 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.module.configuration.ConfigurationException;
 import com.liferay.portal.kernel.search.Sort;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
 import com.liferay.portal.kernel.security.permission.ActionKeys;
 import com.liferay.portal.kernel.security.permission.InlineSQLHelper;
 import com.liferay.portal.kernel.settings.CompanyServiceSettingsLocator;
@@ -83,13 +85,23 @@ public class SalesforceObjectEntryManagerImpl
 			ObjectActionKeys.ADD_OBJECT_ENTRY, objectDefinition, scopeKey,
 			dtoConverterContext.getUser());
 
+		JSONObject jsonObject = toJSONObject(
+			dtoConverterContext, objectDefinition, objectEntry,
+			_getUnsafeTriConsumer(objectDefinition));
+
+		if (_isAccountEntryRestricted(
+				objectDefinition.getCompanyId(), objectDefinition, scopeKey)) {
+
+			_checkAccountEntryPermission(
+				ObjectActionKeys.ADD_OBJECT_ENTRY, dtoConverterContext,
+				jsonObject, objectDefinition);
+		}
+
 		JSONObject responseJSONObject = _objectEntryManagerHttp.post(
 			objectDefinition.getCompanyId(),
 			getGroupId(objectDefinition, scopeKey),
 			"sobjects/" + objectDefinition.getExternalReferenceCode(),
-			toJSONObject(
-				dtoConverterContext, objectDefinition, objectEntry,
-				_getUnsafeTriConsumer(objectDefinition)));
+			jsonObject);
 
 		return getObjectEntry(
 			objectDefinition.getCompanyId(), dtoConverterContext,
@@ -106,6 +118,15 @@ public class SalesforceObjectEntryManagerImpl
 		checkPortletResourcePermission(
 			ActionKeys.DELETE, objectDefinition, scopeKey,
 			dtoConverterContext.getUser());
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.DELETE, dtoConverterContext,
+				_getJSONObject(
+					companyId, externalReferenceCode, objectDefinition,
+					scopeKey),
+				objectDefinition);
+		}
 
 		_objectEntryManagerHttp.delete(
 			companyId, getGroupId(objectDefinition, scopeKey),
@@ -146,15 +167,19 @@ public class SalesforceObjectEntryManagerImpl
 			return null;
 		}
 
+		JSONObject jsonObject = _getJSONObject(
+			companyId, externalReferenceCode, objectDefinition, scopeKey);
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.VIEW, dtoConverterContext, jsonObject,
+				objectDefinition);
+		}
+
 		return toObjectEntry(
 			companyId, _getDateFormat(),
 			_defaultObjectFieldNamesToJSONObjectKeys, dtoConverterContext,
-			_objectEntryManagerHttp.get(
-				companyId, getGroupId(objectDefinition, scopeKey),
-				StringBundler.concat(
-					"sobjects/", objectDefinition.getExternalReferenceCode(),
-					"/", externalReferenceCode)),
-			objectDefinition);
+			jsonObject, objectDefinition);
 	}
 
 	@Override
@@ -179,18 +204,65 @@ public class SalesforceObjectEntryManagerImpl
 			ActionKeys.UPDATE, objectDefinition, scopeKey,
 			dtoConverterContext.getUser());
 
+		JSONObject jsonObject = toJSONObject(
+			dtoConverterContext, objectDefinition, objectEntry,
+			_getUnsafeTriConsumer(objectDefinition));
+
+		if (_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
+			_checkAccountEntryPermission(
+				ActionKeys.UPDATE, dtoConverterContext,
+				_getJSONObject(
+					companyId, externalReferenceCode, objectDefinition,
+					scopeKey),
+				objectDefinition);
+
+			ObjectField objectField = _objectFieldLocalService.getObjectField(
+				objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+			if (jsonObject.has(objectField.getExternalReferenceCode())) {
+				_checkAccountEntryPermission(
+					ActionKeys.UPDATE, dtoConverterContext, jsonObject,
+					objectDefinition);
+			}
+		}
+
 		_objectEntryManagerHttp.patch(
 			companyId, getGroupId(objectDefinition, scopeKey),
 			StringBundler.concat(
 				"sobjects/", objectDefinition.getExternalReferenceCode(), "/",
 				externalReferenceCode),
-			toJSONObject(
-				dtoConverterContext, objectDefinition, objectEntry,
-				_getUnsafeTriConsumer(objectDefinition)));
+			jsonObject);
 
 		return getObjectEntry(
 			companyId, dtoConverterContext, externalReferenceCode,
 			objectDefinition, scopeKey);
+	}
+
+	private void _checkAccountEntryPermission(
+			String actionId, DTOConverterContext dtoConverterContext,
+			JSONObject jsonObject, ObjectDefinition objectDefinition)
+		throws Exception {
+
+		ObjectField objectField = _objectFieldLocalService.getObjectField(
+			objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+		String accountEntryExternalReferenceCode = jsonObject.getString(
+			objectField.getExternalReferenceCode());
+
+		for (AccountEntry accountEntry :
+				_getUserAccountEntries(dtoConverterContext)) {
+
+			if (Objects.equals(
+					accountEntry.getExternalReferenceCode(),
+					accountEntryExternalReferenceCode)) {
+
+				return;
+			}
+		}
+
+		throw new PrincipalException.MustHavePermission(
+			dtoConverterContext.getUserId(), objectDefinition.getClassName(),
+			objectDefinition.getObjectDefinitionId(), actionId);
 	}
 
 	private String _escape(String delimiter, String value) {
@@ -206,10 +278,7 @@ public class SalesforceObjectEntryManagerImpl
 			ObjectDefinition objectDefinition, String scopeKey)
 		throws Exception {
 
-		if (!_inlineSQLHelper.isEnabled(
-				companyId, getGroupId(objectDefinition, scopeKey)) ||
-			!objectDefinition.isAccountEntryRestricted()) {
-
+		if (!_isAccountEntryRestricted(companyId, objectDefinition, scopeKey)) {
 			return StringPool.BLANK;
 		}
 
@@ -220,13 +289,7 @@ public class SalesforceObjectEntryManagerImpl
 			objectField.getExternalReferenceCode(), " IN ('",
 			StringUtil.merge(
 				TransformUtil.transform(
-					_accountEntryLocalService.getUserAccountEntries(
-						dtoConverterContext.getUserId(),
-						AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT, null,
-						AccountConstants.
-							ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
-						WorkflowConstants.STATUS_APPROVED, QueryUtil.ALL_POS,
-						QueryUtil.ALL_POS),
+					_getUserAccountEntries(dtoConverterContext),
 					accountEntry -> _escape(
 						StringPool.APOSTROPHE,
 						accountEntry.getExternalReferenceCode())),
@@ -236,6 +299,18 @@ public class SalesforceObjectEntryManagerImpl
 
 	private DateFormat _getDateFormat() {
 		return new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
+	}
+
+	private JSONObject _getJSONObject(
+			long companyId, String externalReferenceCode,
+			ObjectDefinition objectDefinition, String scopeKey)
+		throws Exception {
+
+		return _objectEntryManagerHttp.get(
+			companyId, getGroupId(objectDefinition, scopeKey),
+			StringBundler.concat(
+				"sobjects/", objectDefinition.getExternalReferenceCode(), "/",
+				externalReferenceCode));
 	}
 
 	private String _getLocation(
@@ -453,6 +528,32 @@ public class SalesforceObjectEntryManagerImpl
 				map.put("Name", value);
 			}
 		};
+	}
+
+	private List<AccountEntry> _getUserAccountEntries(
+			DTOConverterContext dtoConverterContext)
+		throws Exception {
+
+		return _accountEntryLocalService.getUserAccountEntries(
+			dtoConverterContext.getUserId(),
+			AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT, null,
+			AccountConstants.ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
+			WorkflowConstants.STATUS_APPROVED, QueryUtil.ALL_POS,
+			QueryUtil.ALL_POS);
+	}
+
+	private boolean _isAccountEntryRestricted(
+			long companyId, ObjectDefinition objectDefinition, String scopeKey)
+		throws Exception {
+
+		if (_inlineSQLHelper.isEnabled(
+				companyId, getGroupId(objectDefinition, scopeKey)) &&
+			objectDefinition.isAccountEntryRestricted()) {
+
+			return true;
+		}
+
+		return false;
 	}
 
 	private static final String _CUSTOM_OBJECT_SUFFIX = "__c";
