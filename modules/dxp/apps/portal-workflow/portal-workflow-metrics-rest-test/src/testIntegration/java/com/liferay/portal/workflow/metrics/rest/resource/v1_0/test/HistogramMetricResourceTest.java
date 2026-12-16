@@ -85,26 +85,26 @@ public class HistogramMetricResourceTest
 
 		LocalDateTime nowLocalDateTime = _createLocalDateTime(nowlocalDate);
 
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(6), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(29), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(89), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(179), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate.minusDays(364), LocalTime.MIDNIGHT));
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			nowLocalDateTime,
 			LocalDateTime.of(nowlocalDate, LocalTime.MIDNIGHT));
 
-		_testGetProcessMetric(
+		_testGetProcessHistogramMetric(
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MAX),
 			LocalDateTime.of(nowlocalDate.minusDays(1), LocalTime.MIDNIGHT));
 	}
@@ -232,7 +232,7 @@ public class HistogramMetricResourceTest
 		return 1D / timeAmount;
 	}
 
-	private void _testGetProcessMetric(
+	private void _testGetProcessHistogramMetric(
 			LocalDateTime endLocalDateTime, LocalDateTime startLocalDateTime)
 		throws Exception {
 
