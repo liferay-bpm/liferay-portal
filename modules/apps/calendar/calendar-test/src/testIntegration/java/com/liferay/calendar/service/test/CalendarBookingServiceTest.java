@@ -7,6 +7,7 @@ package com.liferay.calendar.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.calendar.constants.CalendarActionKeys;
+import com.liferay.calendar.exception.NoSuchBookingException;
 import com.liferay.calendar.model.Calendar;
 import com.liferay.calendar.model.CalendarBooking;
 import com.liferay.calendar.service.CalendarBookingLocalService;
@@ -79,6 +80,67 @@ public class CalendarBookingServiceTest {
 	}
 
 	@Test
+	public void testGetCalendarBooking() throws Exception {
+		ServiceContext serviceContext = createServiceContext();
+
+		Calendar calendar = CalendarTestUtil.addCalendar(
+			_user1, serviceContext);
+
+		CalendarBooking draftCalendarBooking =
+			CalendarBookingTestUtil.addRegularCalendarBooking(
+				_user1, calendar, serviceContext);
+
+		draftCalendarBooking.setStatus(WorkflowConstants.STATUS_DRAFT);
+
+		_calendarBookingLocalService.updateCalendarBooking(
+			draftCalendarBooking);
+
+		CalendarBooking trashedCalendarBooking =
+			CalendarBookingTestUtil.addRegularCalendarBooking(
+				_user1, calendar, serviceContext);
+
+		trashedCalendarBooking.setStatus(WorkflowConstants.STATUS_IN_TRASH);
+
+		_calendarBookingLocalService.updateCalendarBooking(
+			trashedCalendarBooking);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user1)) {
+
+			Assert.assertNotNull(
+				_calendarBookingService.getCalendarBooking(
+					draftCalendarBooking.getCalendarBookingId()));
+			Assert.assertNotNull(
+				_calendarBookingService.getCalendarBooking(
+					trashedCalendarBooking.getCalendarBookingId()));
+		}
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user2)) {
+
+			Assert.assertThrows(
+				NoSuchBookingException.class,
+				() -> _calendarBookingService.getCalendarBooking(
+					draftCalendarBooking.getCalendarBookingId()));
+			Assert.assertThrows(
+				NoSuchBookingException.class,
+				() -> _calendarBookingService.getCalendarBooking(
+					trashedCalendarBooking.getCalendarBookingId()));
+		}
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_omnidminUser)) {
+
+			Assert.assertNotNull(
+				_calendarBookingService.getCalendarBooking(
+					draftCalendarBooking.getCalendarBookingId()));
+			Assert.assertNotNull(
+				_calendarBookingService.getCalendarBooking(
+					trashedCalendarBooking.getCalendarBookingId()));
+		}
+	}
+
+	@Test
 	public void testGetCalendarBookingsWithEmptyStatuses() throws Exception {
 		ServiceContext serviceContext = createServiceContext();
 
@@ -100,6 +162,8 @@ public class CalendarBookingServiceTest {
 
 		Assert.assertTrue(
 			calendarBookings.toString(), calendarBookings.isEmpty());
+
+		_testGetCalendarBookingsWithEmptyStatuses();
 	}
 
 	@Test
@@ -350,6 +414,66 @@ public class CalendarBookingServiceTest {
 			Assert.assertTrue(
 				message.contains(CalendarActionKeys.MANAGE_BOOKINGS));
 		}
+	}
+
+	private void _testGetCalendarBookingsWithEmptyStatuses() throws Exception {
+		ServiceContext serviceContext = createServiceContext();
+
+		Calendar calendar = CalendarTestUtil.addCalendar(
+			_user1, serviceContext);
+
+		CalendarBooking draftCalendarBooking =
+			CalendarBookingTestUtil.addRegularCalendarBooking(
+				_user1, calendar, serviceContext);
+
+		draftCalendarBooking.setStatus(WorkflowConstants.STATUS_DRAFT);
+
+		_calendarBookingLocalService.updateCalendarBooking(
+			draftCalendarBooking);
+
+		CalendarBooking trashedCalendarBooking =
+			CalendarBookingTestUtil.addRegularCalendarBooking(
+				_user1, calendar, serviceContext);
+
+		trashedCalendarBooking.setStatus(WorkflowConstants.STATUS_IN_TRASH);
+
+		_calendarBookingLocalService.updateCalendarBooking(
+			trashedCalendarBooking);
+
+		int[] statuses = {
+			WorkflowConstants.STATUS_DRAFT, WorkflowConstants.STATUS_IN_TRASH
+		};
+
+		List<CalendarBooking> calendarBookings = Collections.emptyList();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user1)) {
+
+			calendarBookings = _calendarBookingService.getCalendarBookings(
+				calendar.getCalendarId(), statuses);
+		}
+
+		Assert.assertEquals(
+			calendarBookings.toString(), 2, calendarBookings.size());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_user2)) {
+
+			calendarBookings = _calendarBookingService.getCalendarBookings(
+				calendar.getCalendarId(), statuses);
+		}
+
+		Assert.assertTrue(calendarBookings.isEmpty());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				_omnidminUser)) {
+
+			calendarBookings = _calendarBookingService.getCalendarBookings(
+				calendar.getCalendarId(), statuses);
+		}
+
+		Assert.assertEquals(
+			calendarBookings.toString(), 2, calendarBookings.size());
 	}
 
 	@Inject
