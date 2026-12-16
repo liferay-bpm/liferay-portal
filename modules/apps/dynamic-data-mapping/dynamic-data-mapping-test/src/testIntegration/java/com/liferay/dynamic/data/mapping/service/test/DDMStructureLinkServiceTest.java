@@ -13,8 +13,13 @@ import com.liferay.dynamic.data.mapping.service.DDMStructureLinkService;
 import com.liferay.dynamic.data.mapping.util.comparator.StructureLinkStructureNameComparator;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.portal.kernel.dao.orm.QueryUtil;
+import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.test.rule.Inject;
@@ -73,6 +78,39 @@ public class DDMStructureLinkServiceTest extends BaseDDMServiceTestCase {
 				classNameId, classPK, new long[] {group.getGroupId()}, keyword,
 				DDL_RECORD_SET_CLASS_NAME, QueryUtil.ALL_POS, QueryUtil.ALL_POS,
 				structureLinkStructureNameComparator));
+
+		_testGetStructureLinksWithUserGroupId(classNameId, classPK, keyword);
+	}
+
+	private void _testGetStructureLinksWithUserGroupId(
+			long classNameId, long classPK, String keyword)
+		throws Exception {
+
+		User user = UserTestUtil.addUser();
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user)) {
+
+			Group userGroup = user.getGroup();
+
+			long[] groupIds = {userGroup.getGroupId()};
+
+			Assert.assertEquals(
+				0,
+				_ddmStructureLinkService.getStructureLinksCount(
+					classNameId, classPK, groupIds, keyword,
+					DDL_RECORD_SET_CLASS_NAME));
+
+			List<DDMStructureLink> ddmStructureLinks =
+				_ddmStructureLinkService.getStructureLinks(
+					classNameId, classPK, groupIds, keyword,
+					DDL_RECORD_SET_CLASS_NAME, QueryUtil.ALL_POS,
+					QueryUtil.ALL_POS, null);
+
+			Assert.assertTrue(ddmStructureLinks.isEmpty());
+		}
+
+		_userLocalService.deleteUser(user);
 	}
 
 	@Inject
@@ -80,5 +118,8 @@ public class DDMStructureLinkServiceTest extends BaseDDMServiceTestCase {
 
 	@Inject
 	private DDMStructureLinkService _ddmStructureLinkService;
+
+	@Inject
+	private UserLocalService _userLocalService;
 
 }
