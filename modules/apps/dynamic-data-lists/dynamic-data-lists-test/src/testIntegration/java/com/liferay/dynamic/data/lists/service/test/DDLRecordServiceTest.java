@@ -15,6 +15,7 @@ import com.liferay.dynamic.data.lists.model.DDLRecord;
 import com.liferay.dynamic.data.lists.model.DDLRecordSet;
 import com.liferay.dynamic.data.lists.model.DDLRecordVersion;
 import com.liferay.dynamic.data.lists.service.DDLRecordLocalServiceUtil;
+import com.liferay.dynamic.data.lists.service.DDLRecordService;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
@@ -26,17 +27,21 @@ import com.liferay.dynamic.data.mapping.storage.StorageType;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormValuesTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestHelper;
+import com.liferay.dynamic.data.mapping.validator.DDMFormValuesValidationException;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
+import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.test.rule.LiferayIntegrationTestRule;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -144,6 +149,29 @@ public class DDLRecordServiceTest {
 
 		Assert.assertEquals(
 			recordSet.getVersion(), recordVersion.getRecordSetVersion());
+
+		DDMForm requiredFieldDDMForm = _createRequiredFieldDDMForm();
+
+		DDLRecordSet ddlRecordSet = addRecordSet(requiredFieldDDMForm);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				TestPropsValues.getUser())) {
+
+			Assert.assertThrows(
+				DDMFormValuesValidationException.class,
+				() -> _ddlRecordService.addRecord(
+					_group.getGroupId(), ddlRecordSet.getRecordSetId(),
+					DDLRecordConstants.DISPLAY_INDEX_DEFAULT,
+					_createBlankDDMFormValues(requiredFieldDDMForm),
+					_getServiceContext()));
+			Assert.assertThrows(
+				DDMFormValuesValidationException.class,
+				() -> _ddlRecordService.addRecord(
+					_group.getGroupId(), ddlRecordSet.getRecordSetId(),
+					DDLRecordConstants.DISPLAY_INDEX_DEFAULT,
+					Collections.singletonMap("Name", StringPool.BLANK),
+					_getServiceContext()));
+		}
 	}
 
 	@Test(expected = RecordGroupIdException.class)
@@ -359,6 +387,21 @@ public class DDLRecordServiceTest {
 	}
 
 	@Test
+	public void testRevertRecord() throws Exception {
+		DDLRecord ddlRecord = _addBlankRecord(_createRequiredFieldDDMForm());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				TestPropsValues.getUser())) {
+
+			Assert.assertThrows(
+				DDMFormValuesValidationException.class,
+				() -> _ddlRecordService.revertRecord(
+					ddlRecord.getRecordId(), ddlRecord.getVersion(),
+					_getServiceContext()));
+		}
+	}
+
+	@Test
 	public void testUpdateRecord() throws Exception {
 		DDMForm ddmForm = createDDMForm();
 
@@ -387,6 +430,29 @@ public class DDLRecordServiceTest {
 
 		assertRecordFieldValue(record, "Name", "Joe Bloggs");
 		assertRecordFieldValue(record, "Phone", "123456");
+
+		DDMForm requiredFieldDDMForm = _createRequiredFieldDDMForm();
+
+		DDLRecord ddlRecord = _addBlankRecord(requiredFieldDDMForm);
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				TestPropsValues.getUser())) {
+
+			Assert.assertThrows(
+				DDMFormValuesValidationException.class,
+				() -> _ddlRecordService.updateRecord(
+					ddlRecord.getRecordId(), false,
+					DDLRecordConstants.DISPLAY_INDEX_DEFAULT,
+					_createBlankDDMFormValues(requiredFieldDDMForm),
+					_getServiceContext()));
+			Assert.assertThrows(
+				DDMFormValuesValidationException.class,
+				() -> _ddlRecordService.updateRecord(
+					ddlRecord.getRecordId(),
+					DDLRecordConstants.DISPLAY_INDEX_DEFAULT,
+					Collections.singletonMap("Name", StringPool.BLANK), false,
+					_getServiceContext()));
+		}
 	}
 
 	@Test
@@ -543,7 +609,50 @@ public class DDLRecordServiceTest {
 			DDLRecordTestUtil.getServiceContext(workflowAction));
 	}
 
+	private DDLRecord _addBlankRecord(DDMForm ddmForm) throws Exception {
+		DDLRecordSet ddlRecordSet = addRecordSet(ddmForm);
+
+		return DDLRecordLocalServiceUtil.addRecord(
+			TestPropsValues.getUserId(), _group.getGroupId(),
+			ddlRecordSet.getRecordSetId(),
+			DDLRecordConstants.DISPLAY_INDEX_DEFAULT,
+			_createBlankDDMFormValues(ddmForm), _getServiceContext());
+	}
+
+	private DDMFormValues _createBlankDDMFormValues(DDMForm ddmForm) {
+		DDMFormValues ddmFormValues = createDDMFormValues(ddmForm);
+
+		ddmFormValues.addDDMFormFieldValue(
+			createLocalizedDDMFormFieldValue("Name", StringPool.BLANK));
+
+		return ddmFormValues;
+	}
+
+	private DDMForm _createRequiredFieldDDMForm() {
+		DDMForm ddmForm = createDDMForm();
+
+		DDMFormField ddmFormField = createTextDDMFormField("Name", true, false);
+
+		ddmFormField.setRequired(true);
+
+		ddmForm.addDDMFormField(ddmFormField);
+
+		return ddmForm;
+	}
+
+	private ServiceContext _getServiceContext() throws Exception {
+		ServiceContext serviceContext = DDLRecordTestUtil.getServiceContext(
+			WorkflowConstants.ACTION_PUBLISH);
+
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.FALSE);
+
+		return serviceContext;
+	}
+
 	private static Group _group;
+
+	@Inject
+	private DDLRecordService _ddlRecordService;
 
 	private DDMStructureTestHelper _ddmStructureTestHelper;
 	private final Locale _defaultLocale = LocaleUtil.US;
