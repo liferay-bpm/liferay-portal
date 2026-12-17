@@ -123,9 +123,6 @@ public class CollectDigitalSignaturePortletTest {
 	}
 
 	private void _testRenderWithExternalBackURL() throws Exception {
-		MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
-			_getMockLiferayPortletRenderRequest("https://example.com");
-
 		ServiceContext serviceContext = new ServiceContext();
 
 		serviceContext.setPortalURL("http://localhost");
@@ -133,6 +130,9 @@ public class CollectDigitalSignaturePortletTest {
 		ServiceContextThreadLocal.pushServiceContext(serviceContext);
 
 		try {
+			MockLiferayPortletRenderRequest mockLiferayPortletRenderRequest =
+				_getMockLiferayPortletRenderRequest("https://example.com");
+
 			_portlet.render(
 				mockLiferayPortletRenderRequest,
 				new MockLiferayPortletRenderResponse());
