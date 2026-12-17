@@ -335,4 +335,4 @@ public interface DDLRecordSetService extends BaseService {
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:2025745021
+// LIFERAY-SERVICE-BUILDER-HASH:-920395772
