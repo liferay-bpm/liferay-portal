@@ -385,10 +385,15 @@ public class NotificationTemplateLocalServiceImpl
 		NotificationTemplate notificationTemplate =
 			notificationContext.getNotificationTemplate();
 
-		String name = notificationTemplate.getName();
+		NotificationTemplate existingNotificationTemplate =
+			notificationTemplatePersistence.findByPrimaryKey(
+				notificationTemplate.getNotificationTemplateId());
 
-		notificationTemplate = notificationTemplatePersistence.findByPrimaryKey(
-			notificationTemplate.getNotificationTemplateId());
+		if (!existingNotificationTemplate.isSystem()) {
+			NotificationTemplateUtil.validateInvokerBundle(
+				"Only allowed bundles can update system notification templates",
+				notificationTemplate.isSystem());
+		}
 
 		_validate(notificationContext);
 
@@ -396,10 +401,11 @@ public class NotificationTemplateLocalServiceImpl
 			_notificationRecipientLocalService.updateNotificationRecipient(
 				notificationContext.getNotificationRecipient());
 
-		if (notificationTemplate.isSystem() &&
+		if (existingNotificationTemplate.isSystem() &&
 			!ObjectDefinitionUtil.isInvokerBundleAllowed()) {
 
-			notificationTemplate.setName(name);
+			existingNotificationTemplate.setName(
+				notificationTemplate.getName());
 
 			Map<String, Object> notificationRecipientSettings =
 				NotificationRecipientSettingUtil.toMap(
@@ -418,7 +424,8 @@ public class NotificationTemplateLocalServiceImpl
 					notificationRecipientSettings.get(
 						NotificationRecipientSettingConstants.NAME_FROM_NAME));
 
-			return notificationTemplatePersistence.update(notificationTemplate);
+			return notificationTemplatePersistence.update(
+				existingNotificationTemplate);
 		}
 
 		for (NotificationRecipientSetting notificationRecipientSetting :
