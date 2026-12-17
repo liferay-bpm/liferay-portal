@@ -1255,79 +1255,36 @@ public class ObjectActionLocalServiceTest {
 
 		// With an invalid input value
 
-		try {
-			_addObjectAction(
-				RandomTestUtil.randomString(),
-				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
-				ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
-				_getAIHubAgentParametersUnicodeProperties(
-					agentDefinitionExternalReferenceCode, false, "firstName +"),
-				false);
-
-			Assert.fail();
-		}
-		catch (ObjectActionParametersException
-					objectActionParametersException) {
-
-			Map<String, Object> messageKeys =
-				objectActionParametersException.getMessageKeys();
-
-			Assert.assertEquals(
-				"syntax-error",
-				MapUtil.getString(
-					(Map<String, String>)messageKeys.get("predefinedValues"),
-					"topic"));
-		}
+		_assertAIHubAgentObjectActionParametersException(
+			HashMapBuilder.<String, Object>put(
+				"predefinedValues",
+				HashMapBuilder.put(
+					"topic", "syntax-error"
+				).build()
+			).build(),
+			_getAIHubAgentParametersUnicodeProperties(
+				agentDefinitionExternalReferenceCode, false, "firstName +"));
 
 		// Without an agent
 
-		try {
-			_addObjectAction(
-				RandomTestUtil.randomString(),
-				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
-				ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
-				_getAIHubAgentParametersUnicodeProperties(
-					StringPool.BLANK, false, RandomTestUtil.randomString()),
-				false);
-
-			Assert.fail();
-		}
-		catch (ObjectActionParametersException
-					objectActionParametersException) {
-
-			Assert.assertEquals(
-				"required",
-				MapUtil.getString(
-					objectActionParametersException.getMessageKeys(),
-					"agentDefinitionExternalReferenceCode"));
-		}
+		_assertAIHubAgentObjectActionParametersException(
+			HashMapBuilder.<String, Object>put(
+				"agentDefinitionExternalReferenceCode", "required"
+			).build(),
+			_getAIHubAgentParametersUnicodeProperties(
+				StringPool.BLANK, false, "firstName"));
 
 		// Without an input value
 
-		try {
-			_addObjectAction(
-				RandomTestUtil.randomString(),
-				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
-				ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
-				_getAIHubAgentParametersUnicodeProperties(
-					agentDefinitionExternalReferenceCode, false,
-					StringPool.BLANK),
-				false);
-
-			Assert.fail();
-		}
-		catch (ObjectActionParametersException
-					objectActionParametersException) {
-
-			Map<String, Object> messageKeys =
-				objectActionParametersException.getMessageKeys();
-
-			Assert.assertEquals(
-				"required",
-				MapUtil.getString(
-					(Map<String, String>)messageKeys.get("predefinedValues"),
-					"topic"));
-		}
+		_assertAIHubAgentObjectActionParametersException(
+			HashMapBuilder.<String, Object>put(
+				"predefinedValues",
+				HashMapBuilder.put(
+					"topic", "required"
+				).build()
+			).build(),
+			_getAIHubAgentParametersUnicodeProperties(
+				agentDefinitionExternalReferenceCode, false, StringPool.BLANK));
 
 		Assert.assertNotNull(
 			_addObjectAction(
@@ -4308,6 +4265,29 @@ public class ObjectActionLocalServiceTest {
 
 		Assert.assertEquals(
 			ObjectActionConstants.STATUS_FAILED, objectAction.getStatus());
+	}
+
+	private void _assertAIHubAgentObjectActionParametersException(
+			Map<String, Object> expectedMessageKeys,
+			UnicodeProperties parametersUnicodeProperties)
+		throws Exception {
+
+		try {
+			_addObjectAction(
+				RandomTestUtil.randomString(),
+				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
+				ObjectActionTriggerConstants.KEY_ON_AFTER_ADD,
+				parametersUnicodeProperties, false);
+
+			Assert.fail();
+		}
+		catch (ObjectActionParametersException
+					objectActionParametersException) {
+
+			Assert.assertEquals(
+				expectedMessageKeys,
+				objectActionParametersException.getMessageKeys());
+		}
 	}
 
 	private void _assertEmailNotificationSent(String body, int inboxSize) {
