@@ -113,6 +113,10 @@ public class ObjectDefinitionsActionsDisplayContext
 				JSONObject jsonObject =
 					allAIHubAgentDefinitionsJSONArray.getJSONObject(i);
 
+				if (!jsonObject.getBoolean("active")) {
+					continue;
+				}
+
 				String externalReferenceCode = jsonObject.getString(
 					"externalReferenceCode");
 
@@ -121,9 +125,7 @@ public class ObjectDefinitionsActionsDisplayContext
 						fetchServiceAccountUser(
 							externalReferenceCode, themeDisplay.getCompanyId());
 
-				if (!jsonObject.getBoolean("active") ||
-					(serviceAccountUser == null)) {
-
+				if (serviceAccountUser == null) {
 					continue;
 				}
 
