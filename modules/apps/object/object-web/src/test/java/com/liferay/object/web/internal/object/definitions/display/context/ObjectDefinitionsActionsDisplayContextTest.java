@@ -236,7 +236,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 			);
 
 			userLocalServiceUtilMockedStatic.verify(
-				() -> UserLocalServiceUtil.getUserByExternalReferenceCode(
+				() -> UserLocalServiceUtil.fetchUserByExternalReferenceCode(
 					AIHubAgentDefinitionServiceAccountUtil.
 						getExternalReferenceCode(
 							inactiveAIHubAgentDefinitionJSONObject.getString(
@@ -560,7 +560,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		MockedStatic<UserLocalServiceUtil> userLocalServiceUtilMockedStatic) {
 
 		userLocalServiceUtilMockedStatic.when(
-			() -> UserLocalServiceUtil.getUserByExternalReferenceCode(
+			() -> UserLocalServiceUtil.fetchUserByExternalReferenceCode(
 				AIHubAgentDefinitionServiceAccountUtil.getExternalReferenceCode(
 					aiHubAgentDefinitionJSONObject.getString(
 						"externalReferenceCode")),
