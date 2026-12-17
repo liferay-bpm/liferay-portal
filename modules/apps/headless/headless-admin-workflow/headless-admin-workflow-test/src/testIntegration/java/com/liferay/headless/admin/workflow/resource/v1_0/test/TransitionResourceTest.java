@@ -12,10 +12,16 @@ import com.liferay.headless.admin.workflow.client.dto.v1_0.WorkflowInstance;
 import com.liferay.headless.admin.workflow.client.dto.v1_0.WorkflowTask;
 import com.liferay.headless.admin.workflow.client.pagination.Page;
 import com.liferay.headless.admin.workflow.client.pagination.Pagination;
+import com.liferay.headless.admin.workflow.client.resource.v1_0.TransitionResource;
 import com.liferay.headless.admin.workflow.resource.v1_0.test.util.ObjectReviewedTestUtil;
 import com.liferay.headless.admin.workflow.resource.v1_0.test.util.WorkflowDefinitionTestUtil;
 import com.liferay.headless.admin.workflow.resource.v1_0.test.util.WorkflowInstanceTestUtil;
 import com.liferay.headless.admin.workflow.resource.v1_0.test.util.WorkflowTaskTestUtil;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
+import com.liferay.portal.kernel.util.LocaleUtil;
+import com.liferay.portal.kernel.util.PortalUtil;
 
 import java.util.Arrays;
 import java.util.List;
@@ -79,6 +85,8 @@ public class TransitionResourceTest extends BaseTransitionResourceTestCase {
 				}),
 			(List<Transition>)page.getItems());
 		assertValid(page);
+
+		_testGetWorkflowInstanceNextTransitionsPage();
 	}
 
 	@Override
@@ -227,6 +235,30 @@ public class TransitionResourceTest extends BaseTransitionResourceTestCase {
 			_workflowInstance.getId());
 
 		return workflowTask.getId();
+	}
+
+	private void _testGetWorkflowInstanceNextTransitionsPage()
+		throws Exception {
+
+		String password = RandomTestUtil.randomString();
+
+		User user = UserTestUtil.addUser(testCompany, password);
+
+		TransitionResource userTransitionResource = TransitionResource.builder(
+		).authentication(
+			user.getEmailAddress(), password
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).locale(
+			LocaleUtil.getDefault()
+		).build();
+
+		assertHttpResponseStatusCode(
+			404,
+			userTransitionResource.
+				getWorkflowInstanceNextTransitionsPageHttpResponse(
+					_workflowInstance.getId(), Pagination.of(1, 2)));
 	}
 
 	private static WorkflowDefinition _workflowDefinition;
