@@ -6,6 +6,7 @@
 package com.liferay.dynamic.data.mapping.form.evaluator.internal.function;
 
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFunction;
+import com.liferay.petra.string.StringBundler;
 
 import java.math.BigDecimal;
 
@@ -22,6 +23,14 @@ public class PowFunction
 		BigDecimal bigDecimal1 = new BigDecimal(number.toString());
 		BigDecimal bigDecimal2 = new BigDecimal(exponent.toString());
 
+		if (((long)bigDecimal1.precision() * bigDecimal2.intValue()) >
+				_MAX_PRECISION) {
+
+			throw new ArithmeticException(
+				StringBundler.concat(
+					"Result may exceed ", _MAX_PRECISION, " digits"));
+		}
+
 		return bigDecimal1.pow(bigDecimal2.intValue());
 	}
 
@@ -29,5 +38,7 @@ public class PowFunction
 	public String getName() {
 		return NAME;
 	}
+
+	private static final int _MAX_PRECISION = 10000;
 
 }
