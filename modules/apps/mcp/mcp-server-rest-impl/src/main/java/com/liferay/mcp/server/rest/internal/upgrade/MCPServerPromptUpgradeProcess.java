@@ -13,6 +13,7 @@ import com.liferay.object.constants.ObjectFieldConstants;
 import com.liferay.object.constants.ObjectFieldSettingConstants;
 import com.liferay.object.constants.ObjectValidationRuleConstants;
 import com.liferay.object.definition.util.ObjectDefinitionThreadLocal;
+import com.liferay.object.entry.util.ObjectEntryThreadLocal;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.model.ObjectField;
@@ -268,10 +269,17 @@ public class MCPServerPromptUpgradeProcess extends UpgradeProcess {
 
 			ObjectEntry objectEntry = entry.getKey();
 
-			_objectEntryLocalService.updateObjectEntry(
-				objectEntry.getUserId(), objectEntry.getObjectEntryId(),
-				objectEntry.getObjectEntryFolderId(), values,
-				new ServiceContext());
+			try {
+				ObjectEntryThreadLocal.setSkipObjectValidationRules(true);
+
+				_objectEntryLocalService.updateObjectEntry(
+					objectEntry.getUserId(), objectEntry.getObjectEntryId(),
+					objectEntry.getObjectEntryFolderId(), values,
+					new ServiceContext());
+			}
+			finally {
+				ObjectEntryThreadLocal.setSkipObjectValidationRules(false);
+			}
 		}
 	}
 

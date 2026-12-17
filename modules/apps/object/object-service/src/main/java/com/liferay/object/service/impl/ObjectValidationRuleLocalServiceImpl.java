@@ -64,6 +64,9 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.module.service.Snapshot;
 import com.liferay.portal.kernel.search.Indexable;
 import com.liferay.portal.kernel.search.IndexableType;
+import com.liferay.portal.kernel.security.permission.PermissionChecker;
+import com.liferay.portal.kernel.security.permission.PermissionCheckerFactory;
+import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.systemevent.SystemEvent;
 import com.liferay.portal.kernel.util.GetterUtil;
@@ -448,15 +451,29 @@ public class ObjectValidationRuleLocalServiceImpl
 				});
 		}
 
-		_validate(
-			objectEntry, objectEntry.getObjectDefinitionId(),
-			ObjectEntryPayloadUtil.getPayloadJSONObject(
-				_dtoConverterRegistry, _jsonFactory, null,
-				_objectDefinitionPersistence.fetchByPrimaryKey(
-					objectEntry.getObjectDefinitionId()),
-				objectEntry, objectEntry, null,
-				_userLocalService.getUser(userId)),
-			userId, objectValidationRules);
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
+
+		try {
+			User user = _userLocalService.getUser(userId);
+
+			if (permissionChecker == null) {
+				PermissionThreadLocal.setPermissionChecker(
+					_permissionCheckerFactory.create(user));
+			}
+
+			_validate(
+				objectEntry, objectEntry.getObjectDefinitionId(),
+				ObjectEntryPayloadUtil.getPayloadJSONObject(
+					_dtoConverterRegistry, _jsonFactory, null,
+					_objectDefinitionPersistence.fetchByPrimaryKey(
+						objectEntry.getObjectDefinitionId()),
+					objectEntry, objectEntry, null, user),
+				userId, objectValidationRules);
+		}
+		finally {
+			PermissionThreadLocal.setPermissionChecker(permissionChecker);
+		}
 	}
 
 	private void _addRelatedObjectEntryValues(
@@ -1099,6 +1116,9 @@ public class ObjectValidationRuleLocalServiceImpl
 	@Reference
 	private ObjectValidationRuleSettingPersistence
 		_objectValidationRuleSettingPersistence;
+
+	@Reference
+	private PermissionCheckerFactory _permissionCheckerFactory;
 
 	@Reference
 	private ScriptManagementConfigurationHelper
