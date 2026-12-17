@@ -167,7 +167,6 @@ import com.liferay.portal.kernel.workflow.WorkflowTask;
 import com.liferay.portal.kernel.workflow.WorkflowTaskManager;
 import com.liferay.portal.security.script.management.test.rule.ScriptManagementConfigurationTestRule;
 import com.liferay.portal.security.script.management.test.util.ScriptManagementConfigurationTestUtil;
-import com.liferay.portal.spring.aop.AopInvocationHandler;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
@@ -272,17 +271,6 @@ public class ObjectActionLocalServiceTest {
 					return null;
 				});
 
-		AopInvocationHandler aopInvocationHandler =
-			ProxyUtil.fetchInvocationHandler(
-				_objectActionLocalService, AopInvocationHandler.class);
-
-		_objectActionLocalServiceImpl = aopInvocationHandler.getTarget();
-
-		_originalObjectActionLocalServiceAIHubCellClient =
-			(AIHubCellClient)ReflectionTestUtil.getAndSetFieldValue(
-				_objectActionLocalServiceImpl, "_aiHubCellClient",
-				aiHubCellClient);
-
 		_group = GroupTestUtil.addGroup();
 
 		_accountEntry = CommerceTestUtil.addAccount(
@@ -351,9 +339,6 @@ public class ObjectActionLocalServiceTest {
 
 	@After
 	public void tearDown() throws PortalException {
-		ReflectionTestUtil.setFieldValue(
-			_objectActionLocalServiceImpl, "_aiHubCellClient",
-			_originalObjectActionLocalServiceAIHubCellClient);
 		ReflectionTestUtil.setFieldValue(
 			_objectActionExecutorRegistry.getObjectActionExecutor(
 				0, ObjectActionExecutorConstants.KEY_AI_HUB_AGENT),
@@ -5229,19 +5214,46 @@ public class ObjectActionLocalServiceTest {
 
 		// Disabled
 
-		try (SafeCloseable safeCloseable =
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.object.internal.action.engine." +
+					"ObjectActionEngineImpl",
+				LoggerTestUtil.ERROR);
+			SafeCloseable safeCloseable =
 				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
 					false, "LPD-65215")) {
 
-			_assertAIHubAgentObjectActionNotExecuted(
-				ObjectActionExecutorKeyException.class,
+			_addObjectEntry(
+				_objectDefinition,
+				HashMapBuilder.<String, Serializable>put(
+					"firstName", RandomTestUtil.randomString()
+				).build());
+
+			List<LogEntry> logEntries = logCapture.getLogEntries();
+
+			LogEntry logEntry = logEntries.get(0);
+
+			Throwable throwable = logEntry.getThrowable();
+
+			Assert.assertSame(
+				ObjectActionExecutorKeyException.class, throwable.getClass());
+			Assert.assertEquals(
 				StringBundler.concat(
 					"The object action executor key ",
 					ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
 					" is not allowed for company ",
 					TestPropsValues.getCompanyId()),
-				objectAction.getObjectActionId());
+				throwable.getMessage());
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
+
+		Assert.assertEquals(_callables.toString(), 0, _callables.size());
+
+		objectAction = _objectActionLocalService.getObjectAction(
+			objectAction.getObjectActionId());
+
+		Assert.assertEquals(
+			ObjectActionConstants.STATUS_FAILED, objectAction.getStatus());
 
 		// Entry added by the agent
 
@@ -5454,8 +5466,6 @@ public class ObjectActionLocalServiceTest {
 	@Inject
 	private ObjectActionLocalService _objectActionLocalService;
 
-	private Object _objectActionLocalServiceImpl;
-
 	@Inject
 	private ObjectActionTriggerRegistry _objectActionTriggerRegistry;
 
@@ -5483,7 +5493,6 @@ public class ObjectActionLocalServiceTest {
 	private AIHubCellClient _originalAIHubCellClient;
 	private Http _originalHttp;
 	private NoticeableExecutorService _originalNoticeableExecutorService;
-	private AIHubCellClient _originalObjectActionLocalServiceAIHubCellClient;
 	private ObjectScriptingExecutor _originalObjectScriptingExecutor;
 
 	@Inject

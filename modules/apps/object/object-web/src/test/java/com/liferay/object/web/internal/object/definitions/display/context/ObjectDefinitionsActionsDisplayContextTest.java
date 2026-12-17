@@ -23,7 +23,6 @@ import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.web.internal.object.definitions.display.context.util.ObjectCodeEditorUtil;
 import com.liferay.portal.json.JSONFactoryImpl;
-import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
@@ -103,7 +102,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 	public void testGetAIHubAgentDefinitionsJSONArray() throws Exception {
 		long companyId = RandomTestUtil.randomLong();
 
-		AIHubCellClient aiHubCellClient = _mockAIHubCellClient(companyId);
+		AIHubCellClient aiHubCellClient = Mockito.mock(AIHubCellClient.class);
 
 		JSONObject activeAIHubAgentDefinitionJSONObject =
 			_getAIHubAgentDefinitionJSONObject(true);
@@ -123,19 +122,28 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 				invalidServiceAccountAIHubAgentDefinitionJSONObject)
 		);
 
-		try (MockedStatic<FeatureFlagManagerUtil>
-				featureFlagManagerUtilMockedStatic = Mockito.mockStatic(
-					FeatureFlagManagerUtil.class);
-			MockedStatic<UserLocalServiceUtil>
+		ObjectActionExecutorRegistry objectActionExecutorRegistry =
+			Mockito.mock(ObjectActionExecutorRegistry.class);
+
+		ObjectActionExecutor objectActionExecutor = Mockito.mock(
+			ObjectActionExecutor.class);
+
+		Mockito.when(
+			objectActionExecutor.isEnabled(companyId)
+		).thenReturn(
+			true
+		);
+
+		Mockito.when(
+			objectActionExecutorRegistry.getObjectActionExecutor(
+				companyId, ObjectActionExecutorConstants.KEY_AI_HUB_AGENT)
+		).thenReturn(
+			objectActionExecutor
+		);
+
+		try (MockedStatic<UserLocalServiceUtil>
 				userLocalServiceUtilMockedStatic = Mockito.mockStatic(
 					UserLocalServiceUtil.class)) {
-
-			featureFlagManagerUtilMockedStatic.when(
-				() -> FeatureFlagManagerUtil.isEnabled(
-					Mockito.eq(companyId), Mockito.anyString())
-			).thenReturn(
-				true
-			);
 
 			_mockUserLocalServiceUtil(
 				activeAIHubAgentDefinitionJSONObject, companyId,
@@ -157,7 +165,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 						_getHttpServletRequest(companyId, languageId),
 						new JSONFactoryImpl(),
 						Mockito.mock(NotificationTemplateLocalService.class),
-						Mockito.mock(ObjectActionExecutorRegistry.class),
+						objectActionExecutorRegistry,
 						Mockito.mock(ObjectActionTriggerRegistry.class),
 						Mockito.mock(ObjectDefinitionLocalService.class),
 						Mockito.mock(ModelResourcePermission.class),
@@ -213,8 +221,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					logEntries.toString(), 1, logEntries.size());
 			}
 
-			featureFlagManagerUtilMockedStatic.when(
-				() -> FeatureFlagManagerUtil.isEnabled(companyId, "LPD-65215")
+			Mockito.when(
+				objectActionExecutor.isEnabled(companyId)
 			).thenReturn(
 				false
 			);
@@ -353,91 +361,6 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		Assert.assertEquals(
 			operators.toString(), ddmExpressionOperators.length,
 			operators.size());
-	}
-
-	@Test
-	@TestInfo("LPD-120988")
-	public void testGetObjectActionExecutorsJSONArray() {
-		long companyId = RandomTestUtil.randomLong();
-
-		Mockito.when(
-			_objectDefinition.getCompanyId()
-		).thenReturn(
-			companyId
-		);
-
-		Mockito.when(
-			_objectDefinition.getName()
-		).thenReturn(
-			RandomTestUtil.randomString()
-		);
-
-		ObjectActionExecutorRegistry objectActionExecutorRegistry =
-			Mockito.mock(ObjectActionExecutorRegistry.class);
-
-		List<ObjectActionExecutor> objectActionExecutors = Arrays.asList(
-			_mockObjectActionExecutor(
-				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT),
-			_mockObjectActionExecutor(
-				ObjectActionExecutorConstants.KEY_WEBHOOK));
-
-		Mockito.when(
-			objectActionExecutorRegistry.getObjectActionExecutors(
-				companyId, _objectDefinition.getName())
-		).thenReturn(
-			objectActionExecutors
-		);
-
-		AIHubCellClient aiHubCellClient = _mockAIHubCellClient(companyId);
-
-		try (MockedStatic<FeatureFlagManagerUtil>
-				featureFlagManagerUtilMockedStatic = Mockito.mockStatic(
-					FeatureFlagManagerUtil.class)) {
-
-			featureFlagManagerUtilMockedStatic.when(
-				() -> FeatureFlagManagerUtil.isEnabled(
-					Mockito.eq(companyId), Mockito.anyString())
-			).thenReturn(
-				true
-			);
-
-			ObjectDefinitionsActionsDisplayContext
-				objectDefinitionsActionsDisplayContext =
-					new ObjectDefinitionsActionsDisplayContext(
-						aiHubCellClient, _getHttpServletRequest(),
-						new JSONFactoryImpl(),
-						Mockito.mock(NotificationTemplateLocalService.class),
-						objectActionExecutorRegistry,
-						Mockito.mock(ObjectActionTriggerRegistry.class),
-						Mockito.mock(ObjectDefinitionLocalService.class),
-						Mockito.mock(ModelResourcePermission.class),
-						Mockito.mock(ObjectFieldLocalService.class),
-						Mockito.mock(ObjectFolderLocalService.class),
-						Mockito.mock(
-							ScriptManagementConfigurationHelper.class));
-
-			Assert.assertEquals(
-				Arrays.asList(
-					ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
-					ObjectActionExecutorConstants.KEY_WEBHOOK),
-				JSONUtil.toStringList(
-					objectDefinitionsActionsDisplayContext.
-						getObjectActionExecutorsJSONArray(),
-					"value"));
-
-			featureFlagManagerUtilMockedStatic.when(
-				() -> FeatureFlagManagerUtil.isEnabled(companyId, "LPD-65215")
-			).thenReturn(
-				false
-			);
-
-			Assert.assertEquals(
-				Arrays.asList(ObjectActionExecutorConstants.KEY_WEBHOOK),
-				JSONUtil.toStringList(
-					objectDefinitionsActionsDisplayContext.
-						getObjectActionExecutorsJSONArray(),
-					"value"));
-		}
 	}
 
 	@Test
@@ -607,31 +530,6 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		}
 
 		return false;
-	}
-
-	private AIHubCellClient _mockAIHubCellClient(long companyId) {
-		AIHubCellClient aiHubCellClient = Mockito.mock(AIHubCellClient.class);
-
-		Mockito.when(
-			aiHubCellClient.isAIHubCellConfigured(companyId)
-		).thenReturn(
-			true
-		);
-
-		return aiHubCellClient;
-	}
-
-	private ObjectActionExecutor _mockObjectActionExecutor(String key) {
-		ObjectActionExecutor objectActionExecutor = Mockito.mock(
-			ObjectActionExecutor.class);
-
-		Mockito.when(
-			objectActionExecutor.getKey()
-		).thenReturn(
-			key
-		);
-
-		return objectActionExecutor;
 	}
 
 	private User _mockUser(int type) {

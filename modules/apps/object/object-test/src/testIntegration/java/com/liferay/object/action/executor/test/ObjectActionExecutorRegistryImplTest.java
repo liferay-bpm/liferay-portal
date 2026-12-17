@@ -50,10 +50,11 @@ public class ObjectActionExecutorRegistryImplTest {
 		ServiceRegistration<ObjectActionExecutor>
 			objectActionExecutorServiceRegistration1 = _register(
 				new TestObjectActionExecutor(
-					1, Collections.emptyList(), false));
+					1, Collections.emptyList(), true, false));
 
 		ObjectActionExecutor objectActionExecutor =
-			new TestObjectActionExecutor(2, Collections.emptyList(), false);
+			new TestObjectActionExecutor(
+				2, Collections.emptyList(), true, false);
 
 		ServiceRegistration<ObjectActionExecutor>
 			objectActionExecutorServiceRegistration2 = _register(
@@ -73,7 +74,8 @@ public class ObjectActionExecutorRegistryImplTest {
 	@Test
 	public void testActivateWithException() {
 		TestObjectActionExecutor testObjectActionExecutor1 =
-			new TestObjectActionExecutor(1, Collections.emptyList(), true);
+			new TestObjectActionExecutor(
+				1, Collections.emptyList(), true, true);
 
 		ServiceRegistration<ObjectActionExecutor>
 			objectActionExecutorServiceRegistration1 = null;
@@ -103,7 +105,8 @@ public class ObjectActionExecutorRegistryImplTest {
 		}
 
 		TestObjectActionExecutor testObjectActionExecutor2 =
-			new TestObjectActionExecutor(1, Collections.emptyList(), false);
+			new TestObjectActionExecutor(
+				1, Collections.emptyList(), true, false);
 
 		ServiceRegistration<ObjectActionExecutor>
 			objectActionExecutorServiceRegistration2 = _register(
@@ -120,6 +123,26 @@ public class ObjectActionExecutorRegistryImplTest {
 
 		_unregister(objectActionExecutorServiceRegistration1);
 		_unregister(objectActionExecutorServiceRegistration2);
+	}
+
+	@Test
+	public void testGetObjectActionExecutorsWithDisabledObjectActionExecutor() {
+		ObjectActionExecutor objectActionExecutor =
+			new TestObjectActionExecutor(
+				1, Collections.emptyList(), false, false);
+
+		ServiceRegistration<ObjectActionExecutor>
+			objectActionExecutorServiceRegistration = _register(
+				objectActionExecutor);
+
+		List<ObjectActionExecutor> objectActionExecutors =
+			_objectActionExecutorRegistry.getObjectActionExecutors(
+				1, StringUtil.randomId());
+
+		Assert.assertFalse(
+			objectActionExecutors.contains(objectActionExecutor));
+
+		_unregister(objectActionExecutorServiceRegistration);
 	}
 
 	private ServiceRegistration<ObjectActionExecutor> _register(
@@ -153,10 +176,11 @@ public class ObjectActionExecutorRegistryImplTest {
 
 		public TestObjectActionExecutor(
 			long allowedCompanyId, List<String> allowedObjectDefinitionNames,
-			boolean fail) {
+			boolean enabled, boolean fail) {
 
 			_allowedCompanyId = allowedCompanyId;
 			_allowedObjectDefinitionNames = allowedObjectDefinitionNames;
+			_enabled = enabled;
 			_fail = fail;
 		}
 
@@ -187,8 +211,14 @@ public class ObjectActionExecutorRegistryImplTest {
 			return "test";
 		}
 
+		@Override
+		public boolean isEnabled(long companyId) {
+			return _enabled;
+		}
+
 		private final long _allowedCompanyId;
 		private final List<String> _allowedObjectDefinitionNames;
+		private final boolean _enabled;
 		private final boolean _fail;
 
 	}
