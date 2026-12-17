@@ -74,6 +74,10 @@ public class ObjectActionExecutorRegistryImpl
 			ListUtil.filter(
 				ListUtil.fromCollection(objectActionExecutors),
 				objectActionExecutor -> {
+					if (!objectActionExecutor.isEnabled(companyId)) {
+						return false;
+					}
+
 					if (objectActionExecutor instanceof CompanyScoped) {
 						CompanyScoped objectActionExecutorCompanyScoped =
 							(CompanyScoped)objectActionExecutor;

@@ -340,6 +340,17 @@ public class ObjectActionEngineImpl implements ObjectActionEngine {
 					objectAction.getCompanyId(),
 					objectAction.getObjectActionExecutorKey());
 
+			if (!objectActionExecutor.isEnabled(
+					objectDefinition.getCompanyId())) {
+
+				throw new ObjectActionExecutorKeyException(
+					StringBundler.concat(
+						"The object action executor key ",
+						objectActionExecutor.getKey(),
+						" is not allowed for company ",
+						objectDefinition.getCompanyId()));
+			}
+
 			if (objectActionExecutor instanceof CompanyScoped) {
 				CompanyScoped objectActionExecutorCompanyScoped =
 					(CompanyScoped)objectActionExecutor;

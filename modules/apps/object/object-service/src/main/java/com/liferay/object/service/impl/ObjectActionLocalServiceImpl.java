@@ -5,8 +5,6 @@
 
 package com.liferay.object.service.impl;
 
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
-import com.liferay.ai.hub.cell.util.AIHubAgentObjectActionUtil;
 import com.liferay.dynamic.data.mapping.expression.CreateExpressionRequest;
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFactory;
 import com.liferay.notification.constants.NotificationConstants;
@@ -784,19 +782,6 @@ public class ObjectActionLocalServiceImpl
 			String objectActionExecutorKey, ObjectDefinition objectDefinition)
 		throws PortalException {
 
-		if (Objects.equals(
-				objectActionExecutorKey,
-				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT) &&
-			!AIHubAgentObjectActionUtil.isEnabled(
-				_aiHubCellClient, objectDefinition.getCompanyId())) {
-
-			throw new ObjectActionExecutorKeyException(
-				StringBundler.concat(
-					"The object action executor key ", objectActionExecutorKey,
-					" is not allowed for company ",
-					objectDefinition.getCompanyId()));
-		}
-
 		if (!_objectActionExecutorRegistry.hasObjectActionExecutor(
 				objectActionExecutorKey)) {
 
@@ -822,6 +807,15 @@ public class ObjectActionLocalServiceImpl
 		ObjectActionExecutor objectActionExecutor =
 			_objectActionExecutorRegistry.getObjectActionExecutor(
 				objectDefinition.getCompanyId(), objectActionExecutorKey);
+
+		if (!objectActionExecutor.isEnabled(objectDefinition.getCompanyId())) {
+			throw new ObjectActionExecutorKeyException(
+				StringBundler.concat(
+					"The object action executor key ",
+					objectActionExecutor.getKey(),
+					" is not allowed for company ",
+					objectDefinition.getCompanyId()));
+		}
 
 		if (objectActionExecutor instanceof CompanyScoped) {
 			CompanyScoped objectActionExecutorCompanyScoped =
@@ -1222,9 +1216,6 @@ public class ObjectActionLocalServiceImpl
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectActionLocalServiceImpl.class);
-
-	@Reference
-	private AIHubCellClient _aiHubCellClient;
 
 	@Reference
 	private DDMExpressionFactory _ddmExpressionFactory;

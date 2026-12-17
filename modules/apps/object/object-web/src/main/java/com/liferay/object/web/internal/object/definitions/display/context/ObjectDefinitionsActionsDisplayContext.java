@@ -7,7 +7,6 @@ package com.liferay.object.web.internal.object.definitions.display.context;
 
 import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
-import com.liferay.ai.hub.cell.util.AIHubAgentObjectActionUtil;
 import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.DropdownItem;
 import com.liferay.notification.service.NotificationTemplateLocalService;
@@ -94,9 +93,12 @@ public class ObjectDefinitionsActionsDisplayContext
 
 		ThemeDisplay themeDisplay = objectRequestHelper.getThemeDisplay();
 
-		if (!AIHubAgentObjectActionUtil.isEnabled(
-				_aiHubCellClient, themeDisplay.getCompanyId())) {
+		ObjectActionExecutor objectActionExecutor =
+			_objectActionExecutorRegistry.getObjectActionExecutor(
+				themeDisplay.getCompanyId(),
+				ObjectActionExecutorConstants.KEY_AI_HUB_AGENT);
 
+		if (!objectActionExecutor.isEnabled(themeDisplay.getCompanyId())) {
 			return aiHubAgentDefinitionsJSONArray;
 		}
 
@@ -227,15 +229,6 @@ public class ObjectDefinitionsActionsDisplayContext
 				_objectActionExecutorRegistry.getObjectActionExecutors(
 					objectDefinition.getCompanyId(),
 					objectDefinition.getName())) {
-
-			if (StringUtil.equals(
-					objectActionExecutor.getKey(),
-					ObjectActionExecutorConstants.KEY_AI_HUB_AGENT) &&
-				!AIHubAgentObjectActionUtil.isEnabled(
-					_aiHubCellClient, objectDefinition.getCompanyId())) {
-
-				continue;
-			}
 
 			if (StringUtil.equals(objectDefinition.getName(), "Organization") &&
 				StringUtil.equals(

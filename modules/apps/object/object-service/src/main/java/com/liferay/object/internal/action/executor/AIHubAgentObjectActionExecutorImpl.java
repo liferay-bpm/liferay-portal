@@ -7,13 +7,11 @@ package com.liferay.object.internal.action.executor;
 
 import com.liferay.ai.hub.cell.client.AIHubCellClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
-import com.liferay.ai.hub.cell.util.AIHubAgentObjectActionUtil;
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFactory;
 import com.liferay.object.action.executor.BaseObjectActionExecutor;
 import com.liferay.object.action.executor.ObjectActionExecutor;
 import com.liferay.object.constants.ObjectActionConstants;
 import com.liferay.object.constants.ObjectActionExecutorConstants;
-import com.liferay.object.exception.ObjectActionExecutorKeyException;
 import com.liferay.object.internal.action.util.ObjectActionStatusUtil;
 import com.liferay.object.internal.action.util.ObjectEntryVariablesUtil;
 import com.liferay.object.service.ObjectActionLocalService;
@@ -21,8 +19,8 @@ import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
 import com.liferay.petra.concurrent.NoticeableExecutorService;
 import com.liferay.petra.executor.PortalExecutorManager;
-import com.liferay.petra.string.StringBundler;
 import com.liferay.portal.kernel.exception.PortalException;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.log.Log;
@@ -47,6 +45,18 @@ public class AIHubAgentObjectActionExecutorImpl
 	@Override
 	public String getKey() {
 		return ObjectActionExecutorConstants.KEY_AI_HUB_AGENT;
+	}
+
+	@Override
+	public boolean isEnabled(long companyId) {
+		if (FeatureFlagManagerUtil.isEnabled(companyId, "LPD-65215") &&
+			AIHubAgentDefinitionServiceAccountUtil.isEnabled(
+				_aiHubCellClient, companyId)) {
+
+			return true;
+		}
+
+		return false;
 	}
 
 	@Activate
@@ -94,15 +104,6 @@ public class AIHubAgentObjectActionExecutorImpl
 			long companyId, UnicodeProperties parametersUnicodeProperties,
 			JSONObject payloadJSONObject, long userId)
 		throws Exception {
-
-		if (!AIHubAgentObjectActionUtil.isEnabled(
-				_aiHubCellClient, companyId)) {
-
-			throw new ObjectActionExecutorKeyException(
-				StringBundler.concat(
-					"The object action executor key ", getKey(),
-					" is not allowed for company ", companyId));
-		}
 
 		String agentDefinitionExternalReferenceCode =
 			parametersUnicodeProperties.get(
