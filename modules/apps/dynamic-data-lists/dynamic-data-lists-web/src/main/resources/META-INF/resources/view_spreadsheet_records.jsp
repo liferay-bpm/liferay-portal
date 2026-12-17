@@ -116,7 +116,7 @@ DDMStructure ddmStructure = recordSet.getDDMStructure();
 	%>
 
 	var records =
-		<%= ddlDisplayContext.getRecordsJSONArray(records, !editable, locale) %>;
+		<%= ddlDisplayContext.getRecordsJSONArray(records, false, locale) %>;
 
 	records.sort((a, b) => {
 		return a.displayIndex - b.displayIndex;

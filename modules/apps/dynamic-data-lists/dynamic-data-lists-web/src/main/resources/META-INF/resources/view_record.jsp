@@ -26,7 +26,7 @@ DDMStructure ddmStructure = recordSet.getDDMStructure(formDDMTemplateId);
 
 String version = ParamUtil.getString(request, "version", DDLRecordConstants.VERSION_DEFAULT);
 
-DDLRecordVersion recordVersion = record.getRecordVersion(version);
+DDLRecordVersion recordVersion = (DDLRecordVersion)request.getAttribute(DDLWebKeys.DYNAMIC_DATA_LISTS_RECORD_VERSION);
 
 DDLRecordVersion latestRecordVersion = record.getLatestRecordVersion();
 

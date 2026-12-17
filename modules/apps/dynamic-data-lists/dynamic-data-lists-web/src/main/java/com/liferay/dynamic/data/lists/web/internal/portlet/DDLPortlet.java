@@ -17,6 +17,7 @@ import com.liferay.dynamic.data.lists.service.DDLRecordSetService;
 import com.liferay.dynamic.data.lists.util.DDL;
 import com.liferay.dynamic.data.lists.web.internal.configuration.DDLWebConfiguration;
 import com.liferay.dynamic.data.lists.web.internal.display.context.DDLDisplayContext;
+import com.liferay.dynamic.data.lists.web.internal.util.DDLRecordVersionUtil;
 import com.liferay.dynamic.data.mapping.security.permission.DDMPermissionSupport;
 import com.liferay.dynamic.data.mapping.service.DDMTemplateLocalService;
 import com.liferay.dynamic.data.mapping.storage.DDMStorageEngineManager;
@@ -176,6 +177,9 @@ public class DDLPortlet extends MVCPortlet {
 
 		renderRequest.setAttribute(
 			DDLWebKeys.DYNAMIC_DATA_LISTS_RECORD, record);
+		renderRequest.setAttribute(
+			DDLWebKeys.DYNAMIC_DATA_LISTS_RECORD_VERSION,
+			DDLRecordVersionUtil.getRecordVersion(record, renderRequest));
 	}
 
 	protected void setDDLRecordSetRequestAttribute(RenderRequest renderRequest)

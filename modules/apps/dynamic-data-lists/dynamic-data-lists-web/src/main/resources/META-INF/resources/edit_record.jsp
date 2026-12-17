@@ -20,11 +20,7 @@ long recordSetId = BeanParamUtil.getLong(record, request, "recordSetId", DDLReco
 
 long formDDMTemplateId = ParamUtil.getLong(request, "formDDMTemplateId");
 
-DDLRecordVersion recordVersion = null;
-
-if (record != null) {
-	recordVersion = record.getLatestRecordVersion();
-}
+DDLRecordVersion recordVersion = (DDLRecordVersion)request.getAttribute(DDLWebKeys.DYNAMIC_DATA_LISTS_RECORD_VERSION);
 
 DDLRecordSet recordSet = DDLRecordSetServiceUtil.getRecordSet(recordSetId);
 

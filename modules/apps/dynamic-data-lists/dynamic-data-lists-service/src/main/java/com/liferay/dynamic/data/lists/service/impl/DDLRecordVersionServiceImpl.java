@@ -5,6 +5,7 @@
 
 package com.liferay.dynamic.data.lists.service.impl;
 
+import com.liferay.dynamic.data.lists.constants.DDLActionKeys;
 import com.liferay.dynamic.data.lists.model.DDLRecord;
 import com.liferay.dynamic.data.lists.model.DDLRecordSet;
 import com.liferay.dynamic.data.lists.model.DDLRecordVersion;
@@ -53,9 +54,7 @@ public class DDLRecordVersionServiceImpl
 		DDLRecordVersion recordVersion =
 			ddlRecordVersionPersistence.findByPrimaryKey(recordVersionId);
 
-		_ddlRecordSetModelResourcePermission.check(
-			getPermissionChecker(), recordVersion.getRecordSetId(),
-			ActionKeys.VIEW);
+		_checkPermission(recordVersion);
 
 		return recordVersion;
 	}
@@ -76,9 +75,7 @@ public class DDLRecordVersionServiceImpl
 		DDLRecordVersion recordVersion = ddlRecordVersionPersistence.findByR_V(
 			recordId, version);
 
-		_ddlRecordSetModelResourcePermission.check(
-			getPermissionChecker(), recordVersion.getRecordSetId(),
-			ActionKeys.VIEW);
+		_checkPermission(recordVersion);
 
 		return recordVersion;
 	}
@@ -153,6 +150,24 @@ public class DDLRecordVersionServiceImpl
 			getPermissionChecker(), record.getRecordSetId(), ActionKeys.VIEW);
 
 		return ddlRecordVersionPersistence.countByRecordId(recordId);
+	}
+
+	private void _checkPermission(DDLRecordVersion recordVersion)
+		throws PortalException {
+
+		_ddlRecordSetModelResourcePermission.check(
+			getPermissionChecker(), recordVersion.getRecordSetId(),
+			ActionKeys.VIEW);
+
+		if (!recordVersion.isApproved() &&
+			!_ddlRecordSetModelResourcePermission.contains(
+				getPermissionChecker(), recordVersion.getRecordSetId(),
+				DDLActionKeys.ADD_RECORD)) {
+
+			_ddlRecordSetModelResourcePermission.check(
+				getPermissionChecker(), recordVersion.getRecordSetId(),
+				ActionKeys.UPDATE);
+		}
 	}
 
 	@Reference

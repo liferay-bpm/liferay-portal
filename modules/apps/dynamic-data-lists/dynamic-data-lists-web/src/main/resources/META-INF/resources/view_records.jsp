@@ -76,7 +76,7 @@ if (!ddlDisplayContext.isAdminPortlet()) {
 				<%
 				DDLRecordVersion recordVersion = record.getRecordVersion();
 
-				if (ddlViewRecordsDisplayContext.isEditable()) {
+				if (ddlViewRecordsDisplayContext.hasUpdatePermission()) {
 					recordVersion = record.getLatestRecordVersion();
 				}
 
