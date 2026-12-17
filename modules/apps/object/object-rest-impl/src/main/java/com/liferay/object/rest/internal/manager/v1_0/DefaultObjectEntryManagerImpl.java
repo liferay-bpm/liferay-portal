@@ -2021,11 +2021,10 @@ public class DefaultObjectEntryManagerImpl
 
 		properties.put(objectField.getName(), objectEntryId);
 
-		ServiceContext serviceContext = _createServiceContext(
-			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
-
 		long objectEntryFolderId = GetterUtil.getLong(
 			objectEntry.getObjectEntryFolderId());
+		ServiceContext serviceContext = _createServiceContext(
+			dtoConverterContext, objectDefinition, objectEntry, scopeKey);
 
 		return _toObjectEntry(
 			dtoConverterContext, objectDefinition,
@@ -2615,14 +2614,6 @@ public class DefaultObjectEntryManagerImpl
 		}
 
 		return facets;
-	}
-
-	private long _getFileContentLimit(long maximumFileSize) {
-		if ((maximumFileSize <= 0) || (maximumFileSize == Long.MAX_VALUE)) {
-			return 0;
-		}
-
-		return maximumFileSize + 1;
 	}
 
 	private long _getFileEntryGroupId(
@@ -3850,29 +3841,26 @@ public class DefaultObjectEntryManagerImpl
 		}
 		else if (fileEntry.getFileURL() != null) {
 			try {
-				URL url = _exportImportAttachmentManager.getURL(
-					fileEntry.getFileURL());
-
 				ObjectConfiguration objectConfiguration =
 					_configurationProvider.getCompanyConfiguration(
 						ObjectConfiguration.class, objectField.getCompanyId());
+				URL url = _exportImportAttachmentManager.getURL(
+					fileEntry.getFileURL());
 				User user = userLocalService.getUser(
 					serviceContext.getUserId());
 
 				_validateFileURL(
 					fileEntry.getFileURL(), objectConfiguration, url, user);
 
+				long readTimeout =
+					objectConfiguration.attachmentFileURLReadTimeout() *
+						Time.SECOND;
 				URLConnection urlConnection = url.openConnection();
 
 				urlConnection.setConnectTimeout(
 					(int)
 						(objectConfiguration.attachmentFileURLConnectTimeout() *
 							Time.SECOND));
-
-				long readTimeout =
-					objectConfiguration.attachmentFileURLReadTimeout() *
-						Time.SECOND;
-
 				urlConnection.setReadTimeout((int)readTimeout);
 
 				if (urlConnection instanceof
@@ -3900,13 +3888,20 @@ public class DefaultObjectEntryManagerImpl
 						urlConnection.getContentLengthLong(),
 						objectField.getObjectFieldId(), signedIn);
 
+					long limit = 0;
+					long maximumFileSize =
+						_attachmentManager.getMaximumFileSize(
+							objectField.getObjectFieldId(), signedIn);
+
+					if ((maximumFileSize > 0) &&
+						(maximumFileSize != Long.MAX_VALUE)) {
+
+						limit = maximumFileSize + 1;
+					}
+
 					fileContent = StreamUtil.toByteArray(
 						new LimitedInputStream(
-							inputStream,
-							_getFileContentLimit(
-								_attachmentManager.getMaximumFileSize(
-									objectField.getObjectFieldId(), signedIn)),
-							readTimeout));
+							inputStream, limit, readTimeout));
 				}
 
 				_attachmentManager.validateFileSize(
@@ -4557,14 +4552,15 @@ public class DefaultObjectEntryManagerImpl
 				serviceContext, values);
 		}
 
-		for (ObjectField objectField : attachmentObjectFields) {
+		for (ObjectField attachmentObjectField : attachmentObjectFields) {
 			_processAttachment(
-				objectDefinition, objectEntryFolderId, objectField, properties,
-				scopeKey, serviceBuilderObjectEntry, serviceContext, values);
+				objectDefinition, objectEntryFolderId, attachmentObjectField,
+				properties, scopeKey, serviceBuilderObjectEntry, serviceContext,
+				values);
 
 			_putObjectValue(
-				groupId, locale, objectEntry, objectField, properties, scopeKey,
-				serviceContext, values);
+				groupId, locale, objectEntry, attachmentObjectField, properties,
+				scopeKey, serviceContext, values);
 		}
 
 		return values;
@@ -4868,8 +4864,8 @@ public class DefaultObjectEntryManagerImpl
 			User user)
 		throws Exception {
 
-		if (user.isGuestUser() &&
-			!objectConfiguration.attachmentFileURLGuestUsersEnabled()) {
+		if (!objectConfiguration.attachmentFileURLGuestUsersEnabled() &&
+			user.isGuestUser()) {
 
 			throw new IllegalArgumentException(
 				StringBundler.concat(
