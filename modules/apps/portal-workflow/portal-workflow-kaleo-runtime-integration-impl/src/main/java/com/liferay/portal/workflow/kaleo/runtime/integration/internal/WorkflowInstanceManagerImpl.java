@@ -90,7 +90,7 @@ public class WorkflowInstanceManagerImpl implements WorkflowInstanceManager {
 			serviceContext.setUserId(userId);
 
 			KaleoInstance kaleoInstance =
-				_kaleoInstanceLocalService.getKaleoInstance(workflowInstanceId);
+				_kaleoInstanceService.getKaleoInstance(workflowInstanceId);
 
 			KaleoInstanceToken rootKaleoInstanceToken =
 				kaleoInstance.getRootKaleoInstanceToken(null, serviceContext);
