@@ -9,6 +9,8 @@ import com.liferay.dynamic.data.lists.constants.DDLActionKeys;
 import com.liferay.dynamic.data.lists.constants.DDLConstants;
 import com.liferay.dynamic.data.lists.model.DDLRecordSet;
 import com.liferay.dynamic.data.lists.service.base.DDLRecordSetServiceBaseImpl;
+import com.liferay.dynamic.data.mapping.model.DDMStructure;
+import com.liferay.dynamic.data.mapping.service.DDMStructureLocalService;
 import com.liferay.dynamic.data.mapping.storage.DDMFormValues;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -71,6 +73,7 @@ public class DDLRecordSetServiceImpl extends DDLRecordSetServiceBaseImpl {
 			int minDisplayRows, int scope, ServiceContext serviceContext)
 		throws PortalException {
 
+		_checkDDMStructurePermission(ddmStructureId);
 		_portletResourcePermission.check(
 			getPermissionChecker(), groupId, DDLActionKeys.ADD_RECORD_SET);
 
@@ -368,8 +371,15 @@ public class DDLRecordSetServiceImpl extends DDLRecordSetServiceBaseImpl {
 			ServiceContext serviceContext)
 		throws PortalException {
 
+		DDLRecordSet ddlRecordSet = ddlRecordSetPersistence.findByPrimaryKey(
+			recordSetId);
+
 		_ddlRecordSetModelResourcePermission.check(
-			getPermissionChecker(), recordSetId, ActionKeys.UPDATE);
+			getPermissionChecker(), ddlRecordSet, ActionKeys.UPDATE);
+
+		if (ddlRecordSet.getDDMStructureId() != ddmStructureId) {
+			_checkDDMStructurePermission(ddmStructureId);
+		}
 
 		return ddlRecordSetLocalService.updateRecordSet(
 			recordSetId, ddmStructureId, nameMap, descriptionMap,
@@ -406,9 +416,27 @@ public class DDLRecordSetServiceImpl extends DDLRecordSetServiceBaseImpl {
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), recordSet, ActionKeys.UPDATE);
 
+		if (recordSet.getDDMStructureId() != ddmStructureId) {
+			_checkDDMStructurePermission(ddmStructureId);
+		}
+
 		return ddlRecordSetLocalService.updateRecordSet(
 			groupId, ddmStructureId, recordSetKey, nameMap, descriptionMap,
 			minDisplayRows, serviceContext);
+	}
+
+	private void _checkDDMStructurePermission(long ddmStructureId)
+		throws PortalException {
+
+		DDMStructure ddmStructure = _ddmStructureLocalService.fetchStructure(
+			ddmStructureId);
+
+		if (ddmStructure == null) {
+			return;
+		}
+
+		_ddmStructureModelResourcePermission.check(
+			getPermissionChecker(), ddmStructure, ActionKeys.VIEW);
 	}
 
 	@Reference(
@@ -416,6 +444,15 @@ public class DDLRecordSetServiceImpl extends DDLRecordSetServiceBaseImpl {
 	)
 	private ModelResourcePermission<DDLRecordSet>
 		_ddlRecordSetModelResourcePermission;
+
+	@Reference
+	private DDMStructureLocalService _ddmStructureLocalService;
+
+	@Reference(
+		target = "(model.class.name=com.liferay.dynamic.data.mapping.model.DDMStructure)"
+	)
+	private ModelResourcePermission<DDMStructure>
+		_ddmStructureModelResourcePermission;
 
 	@Reference(target = "(resource.name=" + DDLConstants.RESOURCE_NAME + ")")
 	private PortletResourcePermission _portletResourcePermission;
