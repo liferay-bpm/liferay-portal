@@ -150,10 +150,6 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 				_mockUser(UserConstants.TYPE_SERVICE_ACCOUNT),
 				userLocalServiceUtilMockedStatic);
 			_mockUserLocalServiceUtil(
-				inactiveAIHubAgentDefinitionJSONObject, companyId,
-				_mockUser(UserConstants.TYPE_SERVICE_ACCOUNT),
-				userLocalServiceUtilMockedStatic);
-			_mockUserLocalServiceUtil(
 				invalidServiceAccountAIHubAgentDefinitionJSONObject, companyId,
 				_mockUser(UserConstants.TYPE_REGULAR),
 				userLocalServiceUtilMockedStatic);
@@ -238,6 +234,15 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 			).getAIHubAgentDefinitionsJSONArray(
 				companyId, languageId
 			);
+
+			userLocalServiceUtilMockedStatic.verify(
+				() -> UserLocalServiceUtil.getUserByExternalReferenceCode(
+					AIHubAgentDefinitionServiceAccountUtil.
+						getExternalReferenceCode(
+							inactiveAIHubAgentDefinitionJSONObject.getString(
+								"externalReferenceCode")),
+					companyId),
+				Mockito.never());
 		}
 	}
 
