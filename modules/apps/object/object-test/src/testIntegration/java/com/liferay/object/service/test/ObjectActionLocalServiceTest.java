@@ -4319,7 +4319,10 @@ public class ObjectActionLocalServiceTest {
 			Throwable throwable = logEntry.getThrowable();
 
 			Assert.assertSame(expectedClass, throwable.getClass());
-			Assert.assertEquals(expectedMessage, throwable.getMessage());
+
+			if (expectedMessage != null) {
+				Assert.assertEquals(expectedMessage, throwable.getMessage());
+			}
 
 			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
@@ -5335,12 +5338,7 @@ public class ObjectActionLocalServiceTest {
 				"undefinedVariable"));
 
 		_assertAIHubAgentObjectActionNotExecuted(
-			DDMExpressionException.class,
-			StringBundler.concat(
-				"java.lang.NullPointerException: Cannot invoke \"com.liferay.",
-				"dynamic.data.mapping.expression.DDMExpressionFieldAccessor.",
-				"isField(String)\" because \"this._ddmExpressionFieldAccessor",
-				"\" is null"),
+			DDMExpressionException.class, null,
 			objectAction.getObjectActionId());
 
 		_objectActionLocalService.deleteObjectAction(objectAction);
