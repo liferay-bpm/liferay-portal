@@ -19,6 +19,7 @@ import {featureFlagsTest} from '../../../fixtures/featureFlagsTest';
 import {loginTest} from '../../../fixtures/loginTest';
 import {objectPagesTest} from '../../../fixtures/objectPagesTest';
 import {ObjectFieldsPage} from '../../../pages/object-web/object-fields/ObjectFieldsPage';
+import {clickAndExpectToBeVisible} from '../../../utils/clickAndExpectToBeVisible';
 import {getRandomInt} from '../../../utils/getRandomInt';
 import getRandomString from '../../../utils/getRandomString';
 import {waitForAlert} from '../../../utils/waitForAlert';
@@ -36,12 +37,20 @@ import {
 } from '../utils/location';
 import {postAggregationObjectDefinitions} from '../utils/postAggregationObjectDefinitions';
 import {postListTypeDefinitionListTypeEntries} from '../utils/postListTypeDefinitionListTypeEntries';
+import {postObjectRelationship} from '../utils/postObjectRelationship';
 
 const test = mergeTests(
 	apiHelpersTest,
 	dataApiHelpersTest,
 	loginTest(),
 	objectPagesTest
+);
+
+const arrangeOrderTest = mergeTests(
+	test,
+	featureFlagsTest({
+		'LPD-110248': {enabled: true},
+	})
 );
 
 const cmsTest = mergeTests(
@@ -4572,3 +4581,73 @@ test.describe('Manage object field descriptions', () => {
 		}
 	);
 });
+
+arrangeOrderTest.describe(
+	'Arrange the order of object fields and relationships',
+	() => {
+		arrangeOrderTest(
+			'can see the object fields and relationships in the arrange order modal',
+			{tag: '@LPD-117772'},
+			async ({apiHelpers, objectFieldsPage, page}) => {
+				const objectFieldLabel = `textField${getRandomInt()}`;
+
+				const objectDefinition1 =
+					await apiHelpers.objectAdmin.postRandomObjectDefinition({
+						objectFields: [
+							{
+								DBType: 'String',
+								businessType: 'Text',
+								label: {en_US: objectFieldLabel},
+								name: objectFieldLabel,
+							},
+						],
+						status: {code: 0},
+					});
+
+				apiHelpers.data.push({
+					id: objectDefinition1.id,
+					type: 'objectDefinition',
+				});
+
+				const objectDefinition2 =
+					await apiHelpers.objectAdmin.postRandomObjectDefinition({
+						status: {code: 0},
+					});
+
+				apiHelpers.data.push({
+					id: objectDefinition2.id,
+					type: 'objectDefinition',
+				});
+
+				const objectRelationship = await postObjectRelationship({
+					apiHelpers,
+					objectDefinition1,
+					objectDefinition2,
+					type: 'oneToMany',
+				});
+
+				await objectFieldsPage.goto(objectDefinition1.label.en_US);
+
+				await expect(
+					objectFieldsPage.addObjectFieldButton
+				).toBeVisible();
+
+				const dialog = page.getByRole('dialog', {
+					name: 'Arrange Fields and Relationships',
+				});
+
+				await clickAndExpectToBeVisible({
+					target: dialog,
+					trigger: page.getByRole('button', {name: 'Arrange Order'}),
+				});
+
+				await expect(
+					dialog.getByRole('row', {name: objectFieldLabel})
+				).toBeVisible();
+				await expect(dialog.getByRole('row').last()).toContainText(
+					objectRelationship.label.en_US
+				);
+			}
+		);
+	}
+);
