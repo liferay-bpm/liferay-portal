@@ -6,11 +6,15 @@
 package com.liferay.dynamic.data.lists.service.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.dynamic.data.lists.constants.DDLActionKeys;
+import com.liferay.dynamic.data.lists.constants.DDLConstants;
 import com.liferay.dynamic.data.lists.constants.DDLRecordSetConstants;
+import com.liferay.dynamic.data.lists.exception.RecordSetDDMStructureIdException;
 import com.liferay.dynamic.data.lists.helper.DDLRecordSetTestHelper;
 import com.liferay.dynamic.data.lists.model.DDLRecordSet;
 import com.liferay.dynamic.data.lists.model.DDLRecordSetVersion;
 import com.liferay.dynamic.data.lists.service.DDLRecordSetLocalServiceUtil;
+import com.liferay.dynamic.data.lists.service.DDLRecordSetServiceUtil;
 import com.liferay.dynamic.data.lists.service.persistence.DDLRecordSetVersionUtil;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMStructure;
@@ -18,14 +22,26 @@ import com.liferay.dynamic.data.mapping.storage.StorageType;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestHelper;
 import com.liferay.portal.kernel.model.Group;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
+import com.liferay.portal.kernel.model.RoleConstants;
+import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.security.auth.PrincipalException;
+import com.liferay.portal.kernel.security.permission.ActionKeys;
+import com.liferay.portal.kernel.security.permission.ResourceActionsUtil;
+import com.liferay.portal.kernel.service.RoleLocalServiceUtil;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.test.context.ContextUserReplace;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
 import com.liferay.portal.kernel.test.rule.DeleteAfterTestRun;
 import com.liferay.portal.kernel.test.util.GroupTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
+import com.liferay.portal.kernel.test.util.RoleTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.TransactionTestUtil;
+import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.PortalUtil;
@@ -41,6 +57,7 @@ import org.junit.Before;
 import org.junit.ClassRule;
 import org.junit.Rule;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 
 /**
@@ -80,6 +97,42 @@ public class DDLRecordSetServiceTest {
 		Assert.assertEquals(
 			DDLRecordSetConstants.VERSION_DEFAULT,
 			ddlRecordSetVersion.getVersion());
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		RoleTestUtil.addResourcePermission(
+			role, DDLConstants.RESOURCE_NAME, ResourceConstants.SCOPE_GROUP,
+			String.valueOf(_group.getGroupId()), DDLActionKeys.ADD_RECORD_SET);
+
+		User user = UserTestUtil.addUser();
+
+		RoleLocalServiceUtil.addUserRole(user.getUserId(), role);
+
+		DDMStructure ddmStructure = _ddmStructureTestHelper.addStructure(
+			DDMFormTestUtil.createDDMForm("Field"),
+			StorageType.DEFAULT.toString());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user)) {
+
+			Assert.assertThrows(
+				RecordSetDDMStructureIdException.class, () -> _addRecordSet(0));
+
+			_assertMustHaveViewPermission(
+				() -> _addRecordSet(ddmStructure.getStructureId()));
+
+			_addDDMStructureViewPermission(role);
+
+			ddlRecordSet = _addRecordSet(ddmStructure.getStructureId());
+
+			Assert.assertEquals(
+				ddmStructure.getStructureId(),
+				ddlRecordSet.getDDMStructureId());
+		}
+
+		UserLocalServiceUtil.deleteUser(user);
+
+		RoleLocalServiceUtil.deleteRole(role);
 	}
 
 	@Test
@@ -277,6 +330,73 @@ public class DDLRecordSetServiceTest {
 
 		Assert.assertEquals(
 			updatedDDLRecordSet.getVersion(), ddlRecordSetVersion.getVersion());
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		RoleTestUtil.addResourcePermission(
+			role, DDLRecordSet.class.getName(), ResourceConstants.SCOPE_GROUP,
+			String.valueOf(_group.getGroupId()), ActionKeys.UPDATE);
+
+		User user = UserTestUtil.addUser();
+
+		RoleLocalServiceUtil.addUserRole(user.getUserId(), role);
+
+		DDMStructure ddmStructure = _ddmStructureTestHelper.addStructure(
+			DDMFormTestUtil.createDDMForm("Field"),
+			StorageType.DEFAULT.toString());
+
+		ServiceContext serviceContext =
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId());
+
+		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
+				user)) {
+
+			_assertMustHaveViewPermission(
+				() -> DDLRecordSetServiceUtil.updateRecordSet(
+					_group.getGroupId(), ddmStructure.getStructureId(),
+					ddlRecordSet.getRecordSetKey(), ddlRecordSet.getNameMap(),
+					null, DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT,
+					serviceContext));
+			_assertMustHaveViewPermission(
+				() -> DDLRecordSetServiceUtil.updateRecordSet(
+					ddlRecordSet.getRecordSetId(),
+					ddmStructure.getStructureId(), ddlRecordSet.getNameMap(),
+					null, DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT,
+					serviceContext));
+
+			updatedDDLRecordSet = DDLRecordSetServiceUtil.updateRecordSet(
+				_group.getGroupId(), ddlRecordSet.getDDMStructureId(),
+				ddlRecordSet.getRecordSetKey(), ddlRecordSet.getNameMap(), null,
+				DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT, serviceContext);
+
+			Assert.assertEquals(
+				ddlRecordSet.getDDMStructureId(),
+				updatedDDLRecordSet.getDDMStructureId());
+
+			updatedDDLRecordSet = DDLRecordSetServiceUtil.updateRecordSet(
+				ddlRecordSet.getRecordSetId(), ddlRecordSet.getDDMStructureId(),
+				ddlRecordSet.getNameMap(), null,
+				DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT, serviceContext);
+
+			Assert.assertEquals(
+				ddlRecordSet.getDDMStructureId(),
+				updatedDDLRecordSet.getDDMStructureId());
+
+			_addDDMStructureViewPermission(role);
+
+			updatedDDLRecordSet = DDLRecordSetServiceUtil.updateRecordSet(
+				ddlRecordSet.getRecordSetId(), ddmStructure.getStructureId(),
+				ddlRecordSet.getNameMap(), null,
+				DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT, serviceContext);
+
+			Assert.assertEquals(
+				ddmStructure.getStructureId(),
+				updatedDDLRecordSet.getDDMStructureId());
+		}
+
+		UserLocalServiceUtil.deleteUser(user);
+
+		RoleLocalServiceUtil.deleteRole(role);
 	}
 
 	@Test
@@ -320,6 +440,37 @@ public class DDLRecordSetServiceTest {
 
 		return _ddlRecordSetTestHelper.updateRecordSet(
 			ddlRecordSet.getRecordSetId(), ddmStructure);
+	}
+
+	private void _addDDMStructureViewPermission(Role role) throws Exception {
+		RoleTestUtil.addResourcePermission(
+			role,
+			ResourceActionsUtil.getCompositeModelName(
+				DDLRecordSet.class.getName(), DDMStructure.class.getName()),
+			ResourceConstants.SCOPE_GROUP, String.valueOf(_group.getGroupId()),
+			ActionKeys.VIEW);
+	}
+
+	private DDLRecordSet _addRecordSet(long ddmStructureId) throws Exception {
+		return DDLRecordSetServiceUtil.addRecordSet(
+			_group.getGroupId(), ddmStructureId, null,
+			HashMapBuilder.put(
+				LocaleUtil.US, RandomTestUtil.randomString()
+			).build(),
+			null, DDLRecordSetConstants.MIN_DISPLAY_ROWS_DEFAULT,
+			DDLRecordSetConstants.SCOPE_DYNAMIC_DATA_LISTS,
+			ServiceContextTestUtil.getServiceContext(_group.getGroupId()));
+	}
+
+	private void _assertMustHaveViewPermission(
+		ThrowingRunnable throwingRunnable) {
+
+		PrincipalException.MustHavePermission principalException =
+			Assert.assertThrows(
+				PrincipalException.MustHavePermission.class, throwingRunnable);
+
+		Assert.assertArrayEquals(
+			new String[] {ActionKeys.VIEW}, principalException.actionId);
 	}
 
 	private List<DDLRecordSetVersion> _getRecordSetVersions(long recordSetId)
