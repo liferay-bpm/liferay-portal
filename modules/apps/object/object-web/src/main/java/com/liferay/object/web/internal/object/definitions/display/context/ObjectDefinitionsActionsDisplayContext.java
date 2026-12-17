@@ -102,54 +102,52 @@ public class ObjectDefinitionsActionsDisplayContext
 			return aiHubAgentDefinitionsJSONArray;
 		}
 
+		JSONArray allAIHubAgentDefinitionsJSONArray = null;
+
 		try {
-			JSONArray allAIHubAgentDefinitionsJSONArray =
+			allAIHubAgentDefinitionsJSONArray =
 				_aiHubCellClient.getAIHubAgentDefinitionsJSONArray(
 					themeDisplay.getCompanyId(), themeDisplay.getLanguageId());
-
-			for (int i = 0; i < allAIHubAgentDefinitionsJSONArray.length();
-				 i++) {
-
-				JSONObject jsonObject =
-					allAIHubAgentDefinitionsJSONArray.getJSONObject(i);
-
-				if (!jsonObject.getBoolean("active")) {
-					continue;
-				}
-
-				String externalReferenceCode = jsonObject.getString(
-					"externalReferenceCode");
-
-				User serviceAccountUser =
-					AIHubAgentDefinitionServiceAccountUtil.
-						fetchServiceAccountUser(
-							externalReferenceCode, themeDisplay.getCompanyId());
-
-				if (serviceAccountUser == null) {
-					continue;
-				}
-
-				aiHubAgentDefinitionsJSONArray.put(
-					JSONUtil.put(
-						"description", jsonObject.getString("description")
-					).put(
-						"externalReferenceCode", externalReferenceCode
-					).put(
-						"inputVariables",
-						jsonObject.getJSONArray("inputVariables")
-					).put(
-						"model", jsonObject.getJSONObject("model")
-					).put(
-						"system", jsonObject.getBoolean("system")
-					).put(
-						"title", jsonObject.getString("title")
-					));
-			}
 		}
 		catch (Exception exception) {
 			_log.error(exception);
 
-			return _jsonFactory.createJSONArray();
+			return aiHubAgentDefinitionsJSONArray;
+		}
+
+		for (int i = 0; i < allAIHubAgentDefinitionsJSONArray.length(); i++) {
+			JSONObject jsonObject =
+				allAIHubAgentDefinitionsJSONArray.getJSONObject(i);
+
+			if (!jsonObject.getBoolean("active")) {
+				continue;
+			}
+
+			String externalReferenceCode = jsonObject.getString(
+				"externalReferenceCode");
+
+			User serviceAccountUser =
+				AIHubAgentDefinitionServiceAccountUtil.fetchServiceAccountUser(
+					externalReferenceCode, themeDisplay.getCompanyId());
+
+			if (serviceAccountUser == null) {
+				continue;
+			}
+
+			aiHubAgentDefinitionsJSONArray.put(
+				JSONUtil.put(
+					"description", jsonObject.getString("description")
+				).put(
+					"externalReferenceCode", externalReferenceCode
+				).put(
+					"inputVariables", jsonObject.getJSONArray("inputVariables")
+				).put(
+					"model", jsonObject.getJSONObject("model")
+				).put(
+					"system", jsonObject.getBoolean("system")
+				).put(
+					"title", jsonObject.getString("title")
+				));
 		}
 
 		return aiHubAgentDefinitionsJSONArray;
