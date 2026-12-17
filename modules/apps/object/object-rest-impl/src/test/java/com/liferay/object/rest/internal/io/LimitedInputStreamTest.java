@@ -37,7 +37,7 @@ public class LimitedInputStreamTest {
 		byte[] bytes = _getRandomBytes(_LIMIT + 1);
 
 		Assert.assertArrayEquals(
-			Arrays.copyOf(bytes, _LIMIT), _toByteArray(bytes, _LIMIT, 0));
+			Arrays.copyOf(bytes, _LIMIT), _toByteArray(bytes, _LIMIT));
 	}
 
 	@Test
@@ -84,14 +84,14 @@ public class LimitedInputStreamTest {
 	public void testReadWithinLimit() throws Exception {
 		byte[] bytes = _getRandomBytes(_LIMIT);
 
-		Assert.assertArrayEquals(bytes, _toByteArray(bytes, _LIMIT, 0));
+		Assert.assertArrayEquals(bytes, _toByteArray(bytes, _LIMIT));
 	}
 
 	@Test
 	public void testReadWithoutLimit() throws Exception {
 		byte[] bytes = _getRandomBytes(_LIMIT + 1);
 
-		Assert.assertArrayEquals(bytes, _toByteArray(bytes, 0, 0));
+		Assert.assertArrayEquals(bytes, _toByteArray(bytes, 0));
 	}
 
 	@Test
@@ -115,12 +115,9 @@ public class LimitedInputStreamTest {
 		return bytes;
 	}
 
-	private byte[] _toByteArray(byte[] bytes, long limit, long timeout)
-		throws Exception {
-
+	private byte[] _toByteArray(byte[] bytes, long limit) throws Exception {
 		return StreamUtil.toByteArray(
-			new LimitedInputStream(
-				new ByteArrayInputStream(bytes), limit, timeout));
+			new LimitedInputStream(new ByteArrayInputStream(bytes), limit, 0));
 	}
 
 	private static final int _LIMIT = 10;

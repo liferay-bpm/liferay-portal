@@ -1585,13 +1585,15 @@ public class ObjectEntryResourceAttachmentTest
 		boolean useExternalReferenceCode) {
 
 		if (useExternalReferenceCode) {
-			return getEndpoint(objectDefinition, testGroupId) +
-				"/by-external-reference-code/" +
-					objectEntryJSONObject.getString("externalReferenceCode");
+			return StringBundler.concat(
+				getEndpoint(objectDefinition, testGroupId),
+				"/by-external-reference-code/",
+				objectEntryJSONObject.getString("externalReferenceCode"));
 		}
 
-		return objectDefinition.getRESTContextPath() + StringPool.SLASH +
-			objectEntryJSONObject.getLong("id");
+		return StringBundler.concat(
+			objectDefinition.getRESTContextPath(), StringPool.SLASH,
+			objectEntryJSONObject.getLong("id"));
 	}
 
 	private boolean _isMetadataQueried(String endpoint) throws Exception {
@@ -1736,7 +1738,7 @@ public class ObjectEntryResourceAttachmentTest
 
 	private void _testFileURL(
 			HttpHandler httpHandler,
-			UnsafeConsumer<String, Exception> fileURLUnsafeConsumer)
+			UnsafeConsumer<String, Exception> unsafeConsumer)
 		throws Exception {
 
 		ExecutorService executorService = Executors.newCachedThreadPool();
@@ -1755,7 +1757,7 @@ public class ObjectEntryResourceAttachmentTest
 
 			InetSocketAddress inetSocketAddress = httpServer.getAddress();
 
-			fileURLUnsafeConsumer.accept(
+			unsafeConsumer.accept(
 				StringBundler.concat(
 					"http://127.0.0.1:", inetSocketAddress.getPort(),
 					StringPool.SLASH, RandomTestUtil.randomString(), ".txt"));
@@ -2310,13 +2312,8 @@ public class ObjectEntryResourceAttachmentTest
 
 				Assert.assertEquals(1, requestsCount.get());
 
-				JSONObject objectEntryJSONObject =
-					HTTPTestUtil.invokeToJSONObject(
-						JSONUtil.put(
-							OBJECT_FIELD_NAME_1, RandomTestUtil.randomString()
-						).toString(),
-						getEndpoint(objectDefinition, testGroupId),
-						Http.Method.POST);
+				JSONObject objectEntryJSONObject = postObjectEntry(
+					testGroupId, objectDefinition);
 
 				HTTPTestUtil.customize(
 				).withCredentials(
@@ -3078,10 +3075,10 @@ public class ObjectEntryResourceAttachmentTest
 			httpExchange -> {
 				httpExchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, 0);
 
-				byte[] bytes = new byte[8192];
-
 				try (OutputStream outputStream =
 						httpExchange.getResponseBody()) {
+
+					byte[] bytes = new byte[8192];
 
 					for (long i = 0; i < (maximumFileSize * 64);
 						 i += bytes.length) {
