@@ -23,8 +23,13 @@ public class AIHubAgentDefinitionServiceAccountUtil {
 		String agentDefinitionExternalReferenceCode, long companyId) {
 
 		try {
-			return getServiceAccountUser(
-				agentDefinitionExternalReferenceCode, companyId);
+			User user = UserLocalServiceUtil.fetchUserByExternalReferenceCode(
+				getExternalReferenceCode(agentDefinitionExternalReferenceCode),
+				companyId);
+
+			_validateServiceAccountUser(user);
+
+			return user;
 		}
 		catch (PortalException portalException) {
 			if (_log.isDebugEnabled()) {
@@ -51,15 +56,7 @@ public class AIHubAgentDefinitionServiceAccountUtil {
 			getExternalReferenceCode(aiHubAgentDefinitionExternalReferenceCode),
 			companyId);
 
-		if (user.getType() != UserConstants.TYPE_SERVICE_ACCOUNT) {
-			throw new PortalException(
-				"User " + user.getUserId() + " is not a service account");
-		}
-
-		if (!user.isActive()) {
-			throw new PortalException(
-				"Service account " + user.getUserId() + " is inactive");
-		}
+		_validateServiceAccountUser(user);
 
 		return user;
 	}
@@ -73,6 +70,24 @@ public class AIHubAgentDefinitionServiceAccountUtil {
 		}
 
 		return false;
+	}
+
+	private static void _validateServiceAccountUser(User user)
+		throws PortalException {
+
+		if (user == null) {
+			return;
+		}
+
+		if (user.getType() != UserConstants.TYPE_SERVICE_ACCOUNT) {
+			throw new PortalException(
+				"User " + user.getUserId() + " is not a service account");
+		}
+
+		if (!user.isActive()) {
+			throw new PortalException(
+				"Service account " + user.getUserId() + " is inactive");
+		}
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
