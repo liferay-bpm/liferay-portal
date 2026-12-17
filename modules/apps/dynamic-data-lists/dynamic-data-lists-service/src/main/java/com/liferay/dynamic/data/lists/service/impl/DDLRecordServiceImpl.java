@@ -64,6 +64,8 @@ public class DDLRecordServiceImpl extends DDLRecordServiceBaseImpl {
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), recordSetId, DDLActionKeys.ADD_RECORD);
 
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.TRUE);
+
 		return ddlRecordLocalService.addRecord(
 			getGuestOrUserId(), groupId, recordSetId, displayIndex,
 			ddmFormValues, serviceContext);
@@ -92,6 +94,8 @@ public class DDLRecordServiceImpl extends DDLRecordServiceBaseImpl {
 
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), recordSetId, DDLActionKeys.ADD_RECORD);
+
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.TRUE);
 
 		return ddlRecordLocalService.addRecord(
 			getGuestOrUserId(), groupId, recordSetId, displayIndex, fieldsMap,
@@ -165,6 +169,8 @@ public class DDLRecordServiceImpl extends DDLRecordServiceBaseImpl {
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), record.getRecordSetId(), ActionKeys.UPDATE);
 
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.TRUE);
+
 		ddlRecordLocalService.revertRecord(
 			getGuestOrUserId(), recordId, version, serviceContext);
 	}
@@ -194,6 +200,8 @@ public class DDLRecordServiceImpl extends DDLRecordServiceBaseImpl {
 
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), record.getRecordSetId(), ActionKeys.UPDATE);
+
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.TRUE);
 
 		return ddlRecordLocalService.updateRecord(
 			getUserId(), recordId, majorVersion, displayIndex, ddmFormValues,
@@ -226,6 +234,8 @@ public class DDLRecordServiceImpl extends DDLRecordServiceBaseImpl {
 
 		_ddlRecordSetModelResourcePermission.check(
 			getPermissionChecker(), record.getRecordSetId(), ActionKeys.UPDATE);
+
+		serviceContext.setAttribute("validateDDMFormValues", Boolean.TRUE);
 
 		return ddlRecordLocalService.updateRecord(
 			getUserId(), recordId, displayIndex, fieldsMap, mergeFields,
