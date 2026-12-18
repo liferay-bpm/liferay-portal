@@ -36,6 +36,7 @@ import com.liferay.object.rest.test.util.ObjectFieldTestUtil;
 import com.liferay.object.scope.ObjectScopeProvider;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.petra.function.UnsafeBiConsumer;
+import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.function.UnsafeFunction;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.string.StringBundler;
@@ -83,6 +84,7 @@ import com.liferay.portal.kernel.util.PortalUtil;
 import com.liferay.portal.kernel.util.PropsValues;
 import com.liferay.portal.kernel.util.StringUtil;
 import com.liferay.portal.kernel.util.TempFileEntryUtil;
+import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.util.URLCodec;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
@@ -97,14 +99,27 @@ import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.portal.vulcan.util.ObjectMapperUtil;
 import com.liferay.portlet.documentlibrary.constants.DLConstants;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
+import com.sun.net.httpserver.HttpServer;
+
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+
+import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import org.junit.After;
@@ -654,6 +669,7 @@ public class ObjectEntryResourceAttachmentTest
 	}
 
 	@Test
+	@TestInfo("LPD-120174")
 	public void testPatchPutCustomObjectEntryWithAttachmentObjectField()
 		throws Exception {
 
@@ -676,6 +692,7 @@ public class ObjectEntryResourceAttachmentTest
 	}
 
 	@Test
+	@TestInfo("LPD-120174")
 	public void testPostCustomObjectEntryWithAttachmentObjectField()
 		throws Exception {
 
@@ -1189,16 +1206,8 @@ public class ObjectEntryResourceAttachmentTest
 			).toString(),
 			getEndpoint(objectDefinition, testGroupId), Http.Method.POST);
 
-		String endpoint =
-			objectDefinition.getRESTContextPath() + StringPool.SLASH +
-				jsonObject.getLong("id");
-
-		if (useExternalReferenceCode) {
-			endpoint =
-				getEndpoint(objectDefinition, testGroupId) +
-					"/by-external-reference-code/" +
-						jsonObject.getString("externalReferenceCode");
-		}
+		String endpoint = _getObjectEntryEndpoint(
+			objectDefinition, jsonObject, useExternalReferenceCode);
 
 		if (nestedFields != null) {
 			endpoint = StringBundler.concat(
@@ -1280,6 +1289,42 @@ public class ObjectEntryResourceAttachmentTest
 		_assertJSONObjectWithAttachmentObjectField(
 			expectedJSONObjectUnsafeFunction.apply(fileEntry), jsonObject,
 			objectFieldName);
+	}
+
+	private void _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
+			String fileURL, ObjectDefinition objectDefinition)
+		throws Exception {
+
+		_assertPostCustomObjectEntryWithAttachmentObjectField(
+			fileEntry -> JSONUtil.put(
+				"status", "BAD_REQUEST"
+			).put(
+				"title",
+				StringBundler.concat(
+					"File ", fileEntry.getName(),
+					" exceeds the maximum permitted size of ",
+					MAX_FILE_SIZE_VALUE, " MB")
+			),
+			_toFileEntryWithFileURL(
+				RandomTestUtil.randomString() + ".txt", fileURL,
+				group.getGroupId()),
+			null, objectDefinition,
+			OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+	}
+
+	private void _assertPostCustomObjectEntryWithFileURLTimeout(
+			String fileURL, ObjectDefinition objectDefinition)
+		throws Exception {
+
+		long startTime = System.currentTimeMillis();
+
+		_assertPostCustomObjectEntryWithInvalidFileURL(
+			"Unable to download file from " + fileURL, fileURL,
+			objectDefinition);
+
+		long elapsedTime = System.currentTimeMillis() - startTime;
+
+		Assert.assertTrue(elapsedTime < (_TIMEOUT * 5 * Time.SECOND));
 	}
 
 	private void _assertPostCustomObjectEntryWithInvalidFileURL(
@@ -1535,6 +1580,22 @@ public class ObjectEntryResourceAttachmentTest
 		return jsonObject;
 	}
 
+	private String _getObjectEntryEndpoint(
+		ObjectDefinition objectDefinition, JSONObject objectEntryJSONObject,
+		boolean useExternalReferenceCode) {
+
+		if (useExternalReferenceCode) {
+			return StringBundler.concat(
+				getEndpoint(objectDefinition, testGroupId),
+				"/by-external-reference-code/",
+				objectEntryJSONObject.getString("externalReferenceCode"));
+		}
+
+		return StringBundler.concat(
+			objectDefinition.getRESTContextPath(), StringPool.SLASH,
+			objectEntryJSONObject.getLong("id"));
+	}
+
 	private boolean _isMetadataQueried(String endpoint) throws Exception {
 		CacheRegistryUtil.clear();
 
@@ -1614,19 +1675,98 @@ public class ObjectEntryResourceAttachmentTest
 			ObjectDefinitionConstants.SCOPE_COMPANY);
 	}
 
+	private void _sendTextFile(
+			HttpExchange httpExchange, AtomicInteger requestsCount)
+		throws IOException {
+
+		requestsCount.incrementAndGet();
+
+		byte[] bytes = DLTestUtil.randomTextFileBytes();
+
+		httpExchange.sendResponseHeaders(
+			HttpURLConnection.HTTP_OK, bytes.length);
+
+		try (OutputStream outputStream = httpExchange.getResponseBody()) {
+			outputStream.write(bytes);
+		}
+	}
+
+	private void _sleep(long milliseconds) throws IOException {
+		try {
+			Thread.sleep(milliseconds);
+		}
+		catch (InterruptedException interruptedException) {
+			throw new IOException(interruptedException);
+		}
+	}
+
 	private CompanyConfigurationTemporarySwapper _swapObjectConfiguration(
+			int attachmentFileURLConnectTimeout,
+			boolean attachmentFileURLGuestUsersEnabled,
 			String[] attachmentFileURLHostsAllowed,
-			boolean attachmentFileURLLocalNetworkAccessEnabled)
+			boolean attachmentFileURLLocalNetworkAccessEnabled,
+			int attachmentFileURLReadTimeout)
 		throws Exception {
 
 		return new CompanyConfigurationTemporarySwapper(
 			TestPropsValues.getCompanyId(), ObjectConfiguration.class.getName(),
 			HashMapDictionaryBuilder.<String, Object>put(
+				"attachmentFileURLConnectTimeout",
+				attachmentFileURLConnectTimeout
+			).put(
+				"attachmentFileURLGuestUsersEnabled",
+				attachmentFileURLGuestUsersEnabled
+			).put(
 				"attachmentFileURLHostsAllowed", attachmentFileURLHostsAllowed
 			).put(
 				"attachmentFileURLLocalNetworkAccessEnabled",
 				attachmentFileURLLocalNetworkAccessEnabled
+			).put(
+				"attachmentFileURLReadTimeout", attachmentFileURLReadTimeout
 			).build());
+	}
+
+	private CompanyConfigurationTemporarySwapper _swapObjectConfiguration(
+			String[] attachmentFileURLHostsAllowed,
+			boolean attachmentFileURLLocalNetworkAccessEnabled)
+		throws Exception {
+
+		return _swapObjectConfiguration(
+			10, false, attachmentFileURLHostsAllowed,
+			attachmentFileURLLocalNetworkAccessEnabled, 30);
+	}
+
+	private void _testFileURL(
+			HttpHandler httpHandler,
+			UnsafeConsumer<String, Exception> unsafeConsumer)
+		throws Exception {
+
+		ExecutorService executorService = Executors.newCachedThreadPool();
+		HttpServer httpServer = HttpServer.create(
+			new InetSocketAddress("127.0.0.1", 0), 0);
+
+		httpServer.createContext(StringPool.SLASH, httpHandler);
+		httpServer.setExecutor(executorService);
+
+		httpServer.start();
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					_TIMEOUT, false, new String[] {StringPool.STAR}, true,
+					_TIMEOUT)) {
+
+			InetSocketAddress inetSocketAddress = httpServer.getAddress();
+
+			unsafeConsumer.accept(
+				StringBundler.concat(
+					"http://127.0.0.1:", inetSocketAddress.getPort(),
+					StringPool.SLASH, RandomTestUtil.randomString(), ".txt"));
+		}
+		finally {
+			httpServer.stop(0);
+
+			executorService.shutdownNow();
+		}
 	}
 
 	private void _testGetObjectEntryWithAttachmentObjectFieldImageMetadata(
@@ -1940,20 +2080,20 @@ public class ObjectEntryResourceAttachmentTest
 		// Documents and media source, file from Base64 without add document
 		// permission
 
-		String userName = RandomTestUtil.randomString(
+		String userName1 = RandomTestUtil.randomString(
 			UniqueStringRandomizerBumper.INSTANCE);
-		String userPassword = RandomTestUtil.randomString();
+		String userPassword1 = RandomTestUtil.randomString();
 
 		HTTPTestUtil.customize(
 		).withCredentials(
-			userName + "@liferay.com", userPassword
+			userName1 + "@liferay.com", userPassword1
 		).apply(
 			() -> {
 				DLFolder dlFolder = DLTestUtil.addDLFolder(testGroupId);
 
 				Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
 
-				User user = addUser(userName, userPassword);
+				User user = addUser(userName1, userPassword1);
 
 				roleLocalService.addUserRole(
 					user.getUserId(), role.getRoleId());
@@ -2019,6 +2159,46 @@ public class ObjectEntryResourceAttachmentTest
 			"Unable to download file from ", previewFileURL, " because host ",
 			company.getVirtualHostname(), " is not allowed");
 
+		// Documents and media source, file from local URL with any host allowed
+		// and local network access disabled
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, false)) {
+
+			_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, httpMethod,
+				objectDefinition, useExternalReferenceCode);
+		}
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, true)) {
+
+			// Documents and media source, file from local URL with any host
+			// allowed and local network access enabled
+
+			_assertPatchPutCustomObjectEntryWithAttachmentObjectField(
+				fileEntry -> JSONUtil.put(
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+					_getFileEntryJSONObject(
+						null, fileEntry, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+				_toFileEntryWithFileURL(
+					RandomTestUtil.randomString() + ".txt", previewFileURL,
+					null),
+				httpMethod, null, objectDefinition,
+				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+				useExternalReferenceCode);
+
+			_testUnreachableFileURLs(
+				company,
+				(expectedTitle, fileURL) ->
+					_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+						expectedTitle, fileURL, httpMethod, objectDefinition,
+						useExternalReferenceCode));
+		}
+
 		// Documents and media source, file from local URL with host allowed
 		// and local network access disabled
 
@@ -2055,39 +2235,15 @@ public class ObjectEntryResourceAttachmentTest
 				useExternalReferenceCode);
 		}
 
-		// Documents and media source, file from local URL with local network
-		// access disabled
-
-		_assertPatchPutCustomObjectEntryWithInvalidFileURL(
-			hostNotAllowedMessage, previewFileURL, httpMethod, objectDefinition,
-			useExternalReferenceCode);
+		// Documents and media source, file from local URL with no host allowed
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
 					new String[0], true)) {
 
-			// Documents and media source, file from local URL with local
-			// network access enabled
-
-			_assertPatchPutCustomObjectEntryWithAttachmentObjectField(
-				fileEntry -> JSONUtil.put(
-					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-					_getFileEntryJSONObject(
-						null, fileEntry, objectDefinition,
-						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
-				_toFileEntryWithFileURL(
-					RandomTestUtil.randomString() + ".txt", previewFileURL,
-					null),
-				httpMethod, null, objectDefinition,
-				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-				useExternalReferenceCode);
-
-			_testUnreachableFileURLs(
-				company,
-				(expectedTitle, fileURL) ->
-					_assertPatchPutCustomObjectEntryWithInvalidFileURL(
-						expectedTitle, fileURL, httpMethod, objectDefinition,
-						useExternalReferenceCode));
+			_assertPatchPutCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, httpMethod,
+				objectDefinition, useExternalReferenceCode);
 		}
 
 		// Documents and media source, file from URL with host not allowed
@@ -2121,6 +2277,71 @@ public class ObjectEntryResourceAttachmentTest
 				" because protocol file is not supported",
 			unsupportedProtocolFileURL, httpMethod, objectDefinition,
 			useExternalReferenceCode);
+
+		// Documents and media source, file from URL without update permission
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		addResourcePermission(
+			ActionKeys.VIEW, objectDefinition.getClassName(), role);
+
+		String userName2 = RandomTestUtil.randomString(
+			UniqueStringRandomizerBumper.INSTANCE);
+		String userPassword2 = RandomTestUtil.randomString();
+
+		User user = addUser(userName2, userPassword2);
+
+		roleLocalService.addUserRole(user.getUserId(), role.getRoleId());
+
+		AtomicInteger requestsCount = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestsCount),
+			fileURL -> {
+				_assertPatchPutCustomObjectEntryWithAttachmentObjectField(
+					fileEntry -> JSONUtil.put(
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+						_getFileEntryJSONObject(
+							null, fileEntry, objectDefinition,
+							OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+					_toFileEntryWithFileURL(
+						RandomTestUtil.randomString() + ".txt", fileURL, null),
+					httpMethod, null, objectDefinition,
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+					useExternalReferenceCode);
+
+				Assert.assertEquals(1, requestsCount.get());
+
+				JSONObject objectEntryJSONObject = postObjectEntry(
+					testGroupId, objectDefinition);
+
+				HTTPTestUtil.customize(
+				).withCredentials(
+					userName2 + "@liferay.com", userPassword2
+				).apply(
+					() -> {
+						JSONObject jsonObject = HTTPTestUtil.invokeToJSONObject(
+							JSONUtil.put(
+								OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+								JSONFactoryUtil.createJSONObject(
+									String.valueOf(
+										_toFileEntryWithFileURL(
+											RandomTestUtil.randomString() +
+												".txt",
+											fileURL, null)))
+							).toString(),
+							_getObjectEntryEndpoint(
+								objectDefinition, objectEntryJSONObject,
+								useExternalReferenceCode),
+							httpMethod);
+
+						Assert.assertEquals(
+							"FORBIDDEN", jsonObject.getString("status"));
+					}
+				);
+
+				Assert.assertEquals(1, requestsCount.get());
+			});
 
 		// User computer to CMS basic document source, file from Base64
 
@@ -2679,6 +2900,51 @@ public class ObjectEntryResourceAttachmentTest
 			"Unable to download file from ", previewFileURL, " because host ",
 			company.getVirtualHostname(), " is not allowed");
 
+		// Documents and media source, file from local URL with any host allowed
+		// and local network access disabled
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, false)) {
+
+			_assertPostCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, objectDefinition);
+		}
+
+		try (CompanyConfigurationTemporarySwapper
+				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
+					new String[] {StringPool.STAR}, true)) {
+
+			// Documents and media source, file from local URL with any host
+			// allowed and local network access enabled
+
+			FileEntry tempFileEntry = TempFileEntryUtil.addTempFileEntry(
+				testGroupId, TestPropsValues.getUserId(),
+				RandomTestUtil.randomString(),
+				TempFileEntryUtil.getTempFileName(
+					RandomTestUtil.randomString() + ".txt"),
+				FileUtil.createTempFile(DLTestUtil.randomTextFileBytes()),
+				ContentTypes.TEXT_PLAIN);
+
+			_assertPostCustomObjectEntryWithAttachmentObjectField(
+				fileEntry -> JSONUtil.put(
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+					_getFileEntryJSONObject(
+						null, fileEntry, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+				_toFileEntryWithFileURL(
+					tempFileEntry.getTitle(), previewFileURL,
+					group.getGroupId()),
+				null, objectDefinition,
+				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+
+			_testUnreachableFileURLs(
+				company,
+				(expectedTitle, fileURL) ->
+					_assertPostCustomObjectEntryWithInvalidFileURL(
+						expectedTitle, fileURL, objectDefinition));
+		}
+
 		// Documents and media source, file from local URL with host allowed
 		// and local network access disabled
 
@@ -2713,45 +2979,30 @@ public class ObjectEntryResourceAttachmentTest
 				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
 		}
 
-		// Documents and media source, file from local URL with local network
-		// access disabled
-
-		_assertPostCustomObjectEntryWithInvalidFileURL(
-			hostNotAllowedMessage, previewFileURL, objectDefinition);
+		// Documents and media source, file from local URL with no host allowed
 
 		try (CompanyConfigurationTemporarySwapper
 				companyConfigurationTemporarySwapper = _swapObjectConfiguration(
 					new String[0], true)) {
 
-			// Documents and media source, file from local URL with local
-			// network access enabled
-
-			FileEntry tempFileEntry = TempFileEntryUtil.addTempFileEntry(
-				testGroupId, TestPropsValues.getUserId(),
-				RandomTestUtil.randomString(),
-				TempFileEntryUtil.getTempFileName(
-					RandomTestUtil.randomString() + ".txt"),
-				FileUtil.createTempFile(DLTestUtil.randomTextFileBytes()),
-				ContentTypes.TEXT_PLAIN);
-
-			_assertPostCustomObjectEntryWithAttachmentObjectField(
-				fileEntry -> JSONUtil.put(
-					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
-					_getFileEntryJSONObject(
-						null, fileEntry, objectDefinition,
-						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
-				_toFileEntryWithFileURL(
-					tempFileEntry.getTitle(), previewFileURL,
-					group.getGroupId()),
-				null, objectDefinition,
-				OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
-
-			_testUnreachableFileURLs(
-				company,
-				(expectedTitle, fileURL) ->
-					_assertPostCustomObjectEntryWithInvalidFileURL(
-						expectedTitle, fileURL, objectDefinition));
+			_assertPostCustomObjectEntryWithInvalidFileURL(
+				hostNotAllowedMessage, previewFileURL, objectDefinition);
 		}
+
+		// Documents and media source, file from URL with content length
+		// exceeding the maximum file size
+
+		long maximumFileSize = MAX_FILE_SIZE_VALUE * 1024 * 1024;
+
+		_testFileURL(
+			httpExchange -> {
+				httpExchange.sendResponseHeaders(
+					HttpURLConnection.HTTP_OK, maximumFileSize + 1);
+
+				_sleep(_TIMEOUT * 10 * Time.SECOND);
+			},
+			fileURL -> _assertPostCustomObjectEntryWithFileURLMaximumFileSize(
+				fileURL, objectDefinition));
 
 		// Documents and media source, file from URL with host not allowed
 
@@ -2762,6 +3013,88 @@ public class ObjectEntryResourceAttachmentTest
 			_assertPostCustomObjectEntryWithInvalidFileURL(
 				hostNotAllowedMessage, previewFileURL, objectDefinition);
 		}
+
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				"com.liferay.object.rest.internal.manager.v1_0." +
+					"DefaultObjectEntryManagerImpl",
+				LoggerTestUtil.ERROR)) {
+
+			// Documents and media source, file from URL with host not answering
+			// the connection
+
+			try (CompanyConfigurationTemporarySwapper
+					companyConfigurationTemporarySwapper =
+						_swapObjectConfiguration(
+							_TIMEOUT, false, new String[] {StringPool.STAR},
+							false, _TIMEOUT)) {
+
+				_assertPostCustomObjectEntryWithFileURLTimeout(
+					StringBundler.concat(
+						"http://192.0.2.1/", RandomTestUtil.randomString(),
+						".txt"),
+					objectDefinition);
+			}
+
+			// Documents and media source, file from URL with host not sending
+			// the file
+
+			_testFileURL(
+				httpExchange -> _sleep(_TIMEOUT * 10 * Time.SECOND),
+				fileURL -> _assertPostCustomObjectEntryWithFileURLTimeout(
+					fileURL, objectDefinition));
+
+			// Documents and media source, file from URL with host sending the
+			// file too slowly
+
+			_testFileURL(
+				httpExchange -> {
+					httpExchange.sendResponseHeaders(
+						HttpURLConnection.HTTP_OK, 0);
+
+					try (OutputStream outputStream =
+							httpExchange.getResponseBody()) {
+
+						for (int i = 0; i < 20; i++) {
+							outputStream.write(1);
+							outputStream.flush();
+
+							_sleep(_TIMEOUT * Time.SECOND / 2);
+						}
+					}
+				},
+				fileURL -> _assertPostCustomObjectEntryWithFileURLTimeout(
+					fileURL, objectDefinition));
+		}
+
+		// Documents and media source, file from URL with unknown content length
+		// exceeding the maximum file size
+
+		AtomicBoolean fileSent = new AtomicBoolean();
+
+		_testFileURL(
+			httpExchange -> {
+				httpExchange.sendResponseHeaders(HttpURLConnection.HTTP_OK, 0);
+
+				try (OutputStream outputStream =
+						httpExchange.getResponseBody()) {
+
+					byte[] bytes = new byte[8192];
+
+					for (long i = 0; i < (maximumFileSize * 64);
+						 i += bytes.length) {
+
+						outputStream.write(bytes);
+					}
+				}
+
+				fileSent.set(true);
+			},
+			fileURL -> {
+				_assertPostCustomObjectEntryWithFileURLMaximumFileSize(
+					fileURL, objectDefinition);
+
+				Assert.assertFalse(fileSent.get());
+			});
 
 		// Documents and media source, file from URL with unsupported protocol
 
@@ -2782,6 +3115,43 @@ public class ObjectEntryResourceAttachmentTest
 			"Unable to download file from " + unsupportedProtocolFileURL +
 				" because protocol file is not supported",
 			unsupportedProtocolFileURL, objectDefinition);
+
+		// Documents and media source, file from URL without add object entry
+		// permission
+
+		AtomicInteger requestsCount1 = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestsCount1),
+			fileURL -> {
+				_assertPostCustomObjectEntryWithAttachmentObjectField(
+					fileEntry -> JSONUtil.put(
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE,
+						_getFileEntryJSONObject(
+							null, fileEntry, objectDefinition,
+							OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)),
+					_toFileEntryWithFileURL(
+						RandomTestUtil.randomString() + ".txt", fileURL,
+						group.getGroupId()),
+					null, objectDefinition,
+					OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE);
+
+				Assert.assertEquals(1, requestsCount1.get());
+
+				HTTPTestUtil.customize(
+				).withGuest(
+				).apply(
+					() -> _assertPostCustomObjectEntryWithAttachmentObjectField(
+						fileEntry -> JSONUtil.put("status", "FORBIDDEN"),
+						_toFileEntryWithFileURL(
+							RandomTestUtil.randomString() + ".txt", fileURL,
+							group.getGroupId()),
+						null, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_DOCS_AND_MEDIA_SOURCE)
+				);
+
+				Assert.assertEquals(1, requestsCount1.get());
+			});
 
 		// User computer to CMS basic document source, file from Base64
 
@@ -3076,6 +3446,85 @@ public class ObjectEntryResourceAttachmentTest
 				RandomTestUtil.randomString() + ".txt", null, null),
 			"fileBase64,folder", objectDefinition,
 			OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_2);
+
+		// User computer to documents and media source, file from URL with guest
+		// user
+
+		addResourcePermission(
+			ObjectActionKeys.ADD_OBJECT_ENTRY,
+			objectDefinition.getResourceName(),
+			roleLocalService.getRole(
+				TestPropsValues.getCompanyId(), RoleConstants.GUEST));
+
+		AtomicInteger requestsCount2 = new AtomicInteger();
+
+		_testFileURL(
+			httpExchange -> _sendTextFile(httpExchange, requestsCount2),
+			fileURL -> {
+				HTTPTestUtil.customize(
+				).withGuest(
+				).apply(
+					() -> _assertPostCustomObjectEntryWithAttachmentObjectField(
+						fileEntry -> JSONUtil.put(
+							"status", "BAD_REQUEST"
+						).put(
+							"title",
+							StringBundler.concat(
+								"Unable to download file from ", fileURL,
+								" because file URLs are disabled for guest ",
+								"users")
+						),
+						_toFileEntryWithFileURL(
+							RandomTestUtil.randomString() + ".txt", fileURL,
+							null),
+						null, objectDefinition,
+						OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1)
+				);
+
+				Assert.assertEquals(0, requestsCount2.get());
+
+				try (CompanyConfigurationTemporarySwapper
+						companyConfigurationTemporarySwapper =
+							_swapObjectConfiguration(
+								_TIMEOUT, true, new String[] {StringPool.STAR},
+								true, _TIMEOUT)) {
+
+					HTTPTestUtil.customize(
+					).withGuest(
+					).apply(
+						() ->
+							_assertPostCustomObjectEntryWithAttachmentObjectField(
+								fileEntry -> {
+									JSONObject fileEntryJSONObject =
+										_getFileEntryJSONObject(
+											_getDLFolder(
+												objectDefinition, false),
+											fileEntry, objectDefinition,
+											OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1);
+
+									JSONObject linkJSONObject =
+										fileEntryJSONObject.getJSONObject(
+											"link");
+
+									linkJSONObject.put(
+										"href",
+										PortalUtil.getPathMain() +
+											"/portal/login");
+
+									return JSONUtil.put(
+										OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1,
+										fileEntryJSONObject);
+								},
+								_toFileEntryWithFileURL(
+									RandomTestUtil.randomString() + ".txt",
+									fileURL, null),
+								null, objectDefinition,
+								OBJECT_FIELD_NAME_ATTACHMENT_USER_COMPUTER_TO_DOCS_AND_MEDIA_SOURCE_1)
+					);
+				}
+
+				Assert.assertEquals(1, requestsCount2.get());
+			});
 	}
 
 	private void _testUnreachableFileURLs(
@@ -3185,6 +3634,8 @@ public class ObjectEntryResourceAttachmentTest
 
 		return fileEntry;
 	}
+
+	private static final int _TIMEOUT = 1;
 
 	@Inject
 	private DLAppLocalService _dlAppLocalService;

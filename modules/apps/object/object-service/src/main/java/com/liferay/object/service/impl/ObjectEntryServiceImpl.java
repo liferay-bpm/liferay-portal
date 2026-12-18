@@ -154,6 +154,16 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 	}
 
 	@Override
+	public void checkAddObjectEntryPermission(
+			long groupId, long objectDefinitionId, long objectEntryFolderId,
+			Map<String, Serializable> values)
+		throws PortalException {
+
+		_checkAddObjectEntryPortletResourcePermission(
+			groupId, objectDefinitionId, objectEntryFolderId, values);
+	}
+
+	@Override
 	@Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
 	public void checkModelResourcePermission(
 			long objectDefinitionId, long objectEntryId, String actionId)

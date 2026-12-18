@@ -3128,8 +3128,20 @@
 		},
 		{
 			"properties": {
+				"attachmentFileURLConnectTimeout": {
+					"default": 10,
+					"description": "Set the maximum number of seconds to wait for a connection to the host of an object entry attachment file URL.",
+					"title": "Attachment File URL Connect Timeout",
+					"type": "number"
+				},
+				"attachmentFileURLGuestUsersEnabled": {
+					"default": false,
+					"description": "Download object entry attachments from a file URL sent by a guest user. Guest users can still upload attachments from their computers.",
+					"title": "Attachment File URL Guest Users Enabled",
+					"type": "boolean"
+				},
 				"attachmentFileURLHostsAllowed": {
-					"description": "List the host names that an object entry attachment may be downloaded from through its file URL. Leave the list blank for any host. A host that resolves to a local network address also requires local network access.",
+					"description": "List the host names that an object entry attachment may be downloaded from through its file URL, or enter * for any host. A blank list allows no host. A host that resolves to a local network address also requires local network access.",
 					"items": {
 						"type": "string"
 					},
@@ -3141,6 +3153,12 @@
 					"description": "Download object entry attachments from a file URL that resolves to a local network address. Leave this disabled unless importing entries from a portal on the internal network requires it, because it lets an attacker use the portal to reach services on the internal network.",
 					"title": "Attachment File URL Local Network Access Enabled",
 					"type": "boolean"
+				},
+				"attachmentFileURLReadTimeout": {
+					"default": 30,
+					"description": "Set the maximum number of seconds to wait for the whole file of an object entry attachment file URL once connected.",
+					"title": "Attachment File URL Read Timeout",
+					"type": "number"
 				},
 				"duration": {
 					"default": 1,

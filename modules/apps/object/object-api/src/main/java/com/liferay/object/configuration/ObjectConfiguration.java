@@ -25,6 +25,20 @@ import org.osgi.annotation.versioning.ProviderType;
 public interface ObjectConfiguration {
 
 	@Meta.AD(
+		deflt = "10",
+		description = "attachment-file-url-connect-timeout-description",
+		name = "attachment-file-url-connect-timeout", required = false
+	)
+	public int attachmentFileURLConnectTimeout();
+
+	@Meta.AD(
+		deflt = "false",
+		description = "attachment-file-url-guest-users-enabled-description",
+		name = "attachment-file-url-guest-users-enabled", required = false
+	)
+	public boolean attachmentFileURLGuestUsersEnabled();
+
+	@Meta.AD(
 		description = "attachment-file-url-hosts-allowed-description",
 		name = "attachment-file-url-hosts-allowed", required = false
 	)
@@ -37,6 +51,13 @@ public interface ObjectConfiguration {
 		required = false
 	)
 	public boolean attachmentFileURLLocalNetworkAccessEnabled();
+
+	@Meta.AD(
+		deflt = "30",
+		description = "attachment-file-url-read-timeout-description",
+		name = "attachment-file-url-read-timeout", required = false
+	)
+	public int attachmentFileURLReadTimeout();
 
 	@Meta.AD(deflt = "1", name = "duration", required = false)
 	public long duration();
