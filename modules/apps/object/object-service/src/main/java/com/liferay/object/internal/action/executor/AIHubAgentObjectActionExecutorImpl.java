@@ -27,8 +27,8 @@ import com.liferay.portal.kernel.log.Log;
 import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.PrincipalInheritableThreadLocalCallable;
-import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.kernel.service.UserLocalService;
+import com.liferay.portal.kernel.util.UnicodeProperties;
 import com.liferay.portal.vulcan.dto.converter.DTOConverterRegistry;
 
 import org.osgi.service.component.annotations.Activate;
@@ -112,7 +112,8 @@ public class AIHubAgentObjectActionExecutorImpl
 
 		User serviceAccountUser =
 			AIHubAgentDefinitionServiceAccountUtil.getServiceAccountUser(
-				agentDefinitionExternalReferenceCode, companyId, _userLocalService);
+				agentDefinitionExternalReferenceCode, companyId,
+				_userLocalService);
 
 		if (serviceAccountUser.getUserId() == userId) {
 			return;

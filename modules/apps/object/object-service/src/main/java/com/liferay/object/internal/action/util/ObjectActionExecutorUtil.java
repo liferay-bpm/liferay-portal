@@ -24,7 +24,8 @@ public class ObjectActionExecutorUtil {
 
 		if (!objectActionExecutor.isEnabled(objectDefinition.getCompanyId()) ||
 			((objectActionExecutor instanceof CompanyScoped companyScoped) &&
-			 !companyScoped.isAllowedCompany(objectDefinition.getCompanyId()))) {
+			 !companyScoped.isAllowedCompany(
+				 objectDefinition.getCompanyId()))) {
 
 			throw new ObjectActionExecutorKeyException(
 				StringBundler.concat(

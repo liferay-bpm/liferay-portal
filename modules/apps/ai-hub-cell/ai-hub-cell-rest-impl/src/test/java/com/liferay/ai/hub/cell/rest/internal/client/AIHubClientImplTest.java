@@ -385,8 +385,7 @@ public class AIHubClientImplTest {
 			aiHubCellUserTokenWebCacheItemMockedStatic.when(
 				() -> AIHubCellUserTokenWebCacheItem.get(
 					Collections.singletonList(homePageURL), _localOAuthClient,
-					oAuth2Application, _oAuth2AuthorizationLocalService,
-					userId)
+					oAuth2Application, _oAuth2AuthorizationLocalService, userId)
 			).thenReturn(
 				userToken
 			);
@@ -466,9 +465,8 @@ public class AIHubClientImplTest {
 	private void _assertOptions(
 			String expectedAIHubAgentDefinitionExternalReferenceCode,
 			String expectedAccessToken, boolean expectedAsynchronous,
-			JSONObject expectedContextJSONObject,
-			String expectedServiceURL, int expectedTimeout,
-			String expectedUserToken, Http.Options options)
+			JSONObject expectedContextJSONObject, String expectedServiceURL,
+			int expectedTimeout, String expectedUserToken, Http.Options options)
 		throws Exception {
 
 		Assert.assertEquals(

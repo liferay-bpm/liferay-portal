@@ -98,7 +98,8 @@ public class AIHubAgentNodeExecutorTest {
 		Mockito.when(
 			_aiHubClient.postAIHubAgentInstanceAsUser(
 				Mockito.any(), Mockito.anyBoolean(), Mockito.anyLong(),
-				Mockito.any(), Mockito.any(), Mockito.anyInt(), Mockito.anyLong())
+				Mockito.any(), Mockito.any(), Mockito.anyInt(),
+				Mockito.anyLong())
 		).thenReturn(
 			_jsonFactory.createJSONObject()
 		);

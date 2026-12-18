@@ -112,8 +112,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		String languageId = RandomTestUtil.randomString();
 
 		Mockito.when(
-			aiHubClient.getAIHubAgentDefinitionsJSONArray(
-				companyId, languageId)
+			aiHubClient.getAIHubAgentDefinitionsJSONArray(companyId, languageId)
 		).thenReturn(
 			JSONUtil.putAll(
 				activeAIHubAgentDefinitionJSONObject,
@@ -153,8 +152,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
-					aiHubClient,
-					_getHttpServletRequest(companyId, languageId),
+					aiHubClient, _getHttpServletRequest(companyId, languageId),
 					new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					objectActionExecutorRegistry,
@@ -163,8 +161,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					Mockito.mock(ModelResourcePermission.class),
 					Mockito.mock(ObjectFieldLocalService.class),
 					Mockito.mock(ObjectFolderLocalService.class),
-					Mockito.mock(
-						ScriptManagementConfigurationHelper.class),
+					Mockito.mock(ScriptManagementConfigurationHelper.class),
 					userLocalService);
 
 		JSONArray jsonArray =
@@ -176,14 +173,13 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		Assert.assertEquals(
 			new HashSet<>(
 				Arrays.asList(
-					"description", "externalReferenceCode",
-					"inputVariables", "model", "system", "title")),
+					"description", "externalReferenceCode", "inputVariables",
+					"model", "system", "title")),
 			jsonObject.keySet());
 
 		for (String key : jsonObject.keySet()) {
 			Assert.assertEquals(
-				String.valueOf(
-					activeAIHubAgentDefinitionJSONObject.get(key)),
+				String.valueOf(activeAIHubAgentDefinitionJSONObject.get(key)),
 				String.valueOf(jsonObject.get(key)));
 		}
 
@@ -205,13 +201,11 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 				objectDefinitionsActionsDisplayContext.
 					getAIHubAgentDefinitionsJSONArray();
 
-			Assert.assertEquals(
-				jsonArray.toString(), 0, jsonArray.length());
+			Assert.assertEquals(jsonArray.toString(), 0, jsonArray.length());
 
 			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			Assert.assertEquals(
-				logEntries.toString(), 1, logEntries.size());
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 
 		Mockito.when(
@@ -301,8 +295,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
-					Mockito.mock(AIHubClient.class),
-					_getHttpServletRequest(), new JSONFactoryImpl(),
+					Mockito.mock(AIHubClient.class), _getHttpServletRequest(),
+					new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
 					Mockito.mock(ObjectActionTriggerRegistry.class),
@@ -403,8 +397,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
-					Mockito.mock(AIHubClient.class),
-					_getHttpServletRequest(), new JSONFactoryImpl(),
+					Mockito.mock(AIHubClient.class), _getHttpServletRequest(),
+					new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
 					objectActionTriggerRegistry,
