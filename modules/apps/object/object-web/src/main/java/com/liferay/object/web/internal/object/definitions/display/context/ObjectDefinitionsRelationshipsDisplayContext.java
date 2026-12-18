@@ -16,6 +16,7 @@ import com.liferay.object.service.ObjectDefinitionService;
 import com.liferay.object.service.ObjectFieldService;
 import com.liferay.object.service.ObjectFolderLocalService;
 import com.liferay.object.system.SystemObjectDefinitionManagerRegistry;
+import com.liferay.object.web.internal.object.definitions.display.context.util.ObjectDefinitionPrioritiesUtil;
 import com.liferay.petra.function.UnsafeConsumer;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
@@ -57,6 +58,18 @@ public class ObjectDefinitionsRelationshipsDisplayContext
 		_objectFieldService = objectFieldService;
 		_systemObjectDefinitionManagerRegistry =
 			systemObjectDefinitionManagerRegistry;
+	}
+
+	public String getEditObjectDefinitionPrioritiesURL()
+		throws PortalException {
+
+		if (!hasUpdateObjectDefinitionPermission()) {
+			return null;
+		}
+
+		return ObjectDefinitionPrioritiesUtil.
+			getEditObjectDefinitionPrioritiesURL(
+				getObjectDefinition(), objectRequestHelper);
 	}
 
 	public String getEditObjectRelationshipURL() throws Exception {

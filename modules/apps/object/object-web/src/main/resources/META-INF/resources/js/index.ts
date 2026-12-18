@@ -27,6 +27,7 @@ export {default as ModelBuilder} from './components/ModelBuilder/index';
 export {default as Actions} from './components/ObjectAction/Actions';
 export {default as AddObjectAction} from './components/ObjectAction/AddObjectAction';
 export {default as EditObjectAction} from './components/ObjectAction/EditObjectAction';
+export {default as EditObjectDefinitionPriorities} from './components/ObjectDefinitionPriorities/EditObjectDefinitionPriorities';
 export {default as EditObjectDetails} from './components/ObjectDetails/EditObjectDetails';
 export {default as EditObjectField} from './components/ObjectField/EditObjectField';
 export {default as Fields} from './components/ObjectField/Fields';

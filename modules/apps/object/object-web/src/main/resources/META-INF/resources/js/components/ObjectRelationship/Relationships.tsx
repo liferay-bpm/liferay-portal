@@ -20,6 +20,7 @@ import {defaultFDSDataSetProps, formatActionURL} from '../../utils/fds';
 import {getEditObjectRelationshipURL} from '../../utils/url';
 import LabelRenderer from '../LabelRenderer';
 import ModalDeletionNotAllowed from '../ModalDeletionNotAllowed';
+import EditObjectDefinitionPrioritiesButton from '../ObjectDefinitionPriorities/EditObjectDefinitionPrioritiesButton';
 import {deleteRelationship} from '../ViewObjectDefinitions/objectDefinitionUtil';
 import {ModalAddObjectRelationship} from './ModalAddObjectRelationship';
 import {ModalDeleteObjectRelationship} from './ModalDeleteObjectRelationship';
@@ -35,6 +36,7 @@ interface ItemData {
 
 interface RelationshipsProps extends IFDSTableProps {
 	baseResourceURL: string;
+	editObjectDefinitionPrioritiesURL?: string;
 	isApproved: boolean;
 	learnResources: ILearnResourceContext;
 	objectDefinitionExternalReferenceCode: string;
@@ -140,6 +142,7 @@ export default function Relationships({
 	apiURL,
 	baseResourceURL,
 	creationMenu,
+	editObjectDefinitionPrioritiesURL,
 	formName,
 	id,
 	isApproved,
@@ -192,6 +195,18 @@ export default function Relationships({
 		);
 	}
 
+	const inlineNotificationComponent = useMemo(
+		() =>
+			editObjectDefinitionPrioritiesURL
+				? () => (
+						<EditObjectDefinitionPrioritiesButton
+							url={editObjectDefinitionPrioritiesURL}
+						/>
+					)
+				: undefined,
+		[editObjectDefinitionPrioritiesURL]
+	);
+
 	const frontendDataSetProps = {
 		...defaultFDSDataSetProps,
 		apiURL,
@@ -204,6 +219,7 @@ export default function Relationships({
 		},
 		formName,
 		id,
+		inlineNotificationComponent,
 		itemsActions: items,
 		namespace:
 			'_com_liferay_object_web_internal_object_definitions_portlet_ObjectDefinitionsPortlet_',
