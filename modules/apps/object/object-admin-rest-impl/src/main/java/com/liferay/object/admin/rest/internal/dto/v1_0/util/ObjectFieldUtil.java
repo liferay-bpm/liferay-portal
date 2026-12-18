@@ -18,6 +18,7 @@ import com.liferay.object.service.ObjectFieldSettingLocalService;
 import com.liferay.object.service.ObjectFilterLocalService;
 import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
+import com.liferay.portal.kernel.feature.flag.FeatureFlagManagerUtil;
 import com.liferay.portal.kernel.json.JSONArray;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -215,7 +216,8 @@ public class ObjectFieldUtil {
 	}
 
 	public static com.liferay.object.model.ObjectField toObjectField(
-		String defaultLanguageId, GroupLocalService groupLocalService,
+		long companyId, String defaultLanguageId,
+		GroupLocalService groupLocalService,
 		ListTypeDefinitionLocalService listTypeDefinitionLocalService,
 		ObjectField objectField,
 		ObjectFieldLocalService objectFieldLocalService,
@@ -279,6 +281,12 @@ public class ObjectFieldUtil {
 			ObjectFieldSettingUtil.toObjectFieldSettings(
 				groupLocalService, listTypeDefinitionId, objectField,
 				objectFieldSettingLocalService, objectFilterLocalService));
+
+		if (FeatureFlagManagerUtil.isEnabled(companyId, "LPD-110248")) {
+			serviceBuilderObjectField.setPriority(
+				GetterUtil.getInteger(objectField.getPriority()));
+		}
+
 		serviceBuilderObjectField.setReadOnly(
 			objectField.getReadOnlyAsString());
 		serviceBuilderObjectField.setReadOnlyConditionExpression(
@@ -299,7 +307,8 @@ public class ObjectFieldUtil {
 	}
 
 	public static List<com.liferay.object.model.ObjectField> toObjectFields(
-		String defaultLanguageId, GroupLocalService groupLocalService,
+		long companyId, String defaultLanguageId,
+		GroupLocalService groupLocalService,
 		ListTypeDefinitionLocalService listTypeDefinitionLocalService,
 		ObjectFieldLocalService objectFieldLocalService,
 		ObjectField[] objectFields,
@@ -315,7 +324,7 @@ public class ObjectFieldUtil {
 			objectField -> {
 				com.liferay.object.model.ObjectField serviceBuilderObjectField =
 					toObjectField(
-						defaultLanguageId, groupLocalService,
+						companyId, defaultLanguageId, groupLocalService,
 						listTypeDefinitionLocalService, objectField,
 						objectFieldLocalService, objectFieldSettingLocalService,
 						objectFilterLocalService);
