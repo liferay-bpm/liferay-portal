@@ -8,7 +8,7 @@ package com.liferay.object.service.test;
 import com.liferay.account.constants.AccountConstants;
 import com.liferay.account.model.AccountEntry;
 import com.liferay.account.service.AccountEntryLocalService;
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.client.AIHubClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.commerce.constants.CommerceOrderConstants;
@@ -277,14 +277,14 @@ public class ObjectActionLocalServiceTest {
 					0, ObjectFieldConstants.BUSINESS_TYPE_TEXT, null,
 					ObjectFieldConstants.DB_TYPE_STRING, true, false, null,
 					"Last Name", "lastName", false, true)));
-		_originalAIHubCellClient =
-			(AIHubCellClient)ReflectionTestUtil.getAndSetFieldValue(
+		_originalAIHubClient =
+			(AIHubClient)ReflectionTestUtil.getAndSetFieldValue(
 				_objectActionExecutorRegistry.getObjectActionExecutor(
 					0, ObjectActionExecutorConstants.KEY_AI_HUB_AGENT),
-				"_aiHubCellClient",
+				"_aiHubClient",
 				ProxyUtil.newProxyInstance(
-					AIHubCellClient.class.getClassLoader(),
-					new Class<?>[] {AIHubCellClient.class},
+					AIHubClient.class.getClassLoader(),
+					new Class<?>[] {AIHubClient.class},
 					(proxy, method, arguments) -> {
 						if (Objects.equals(
 								method.getName(),
@@ -340,7 +340,7 @@ public class ObjectActionLocalServiceTest {
 		ReflectionTestUtil.setFieldValue(
 			_objectActionExecutorRegistry.getObjectActionExecutor(
 				0, ObjectActionExecutorConstants.KEY_AI_HUB_AGENT),
-			"_aiHubCellClient", _originalAIHubCellClient);
+			"_aiHubClient", _originalAIHubClient);
 		ReflectionTestUtil.setFieldValue(
 			_objectActionExecutorRegistry.getObjectActionExecutor(
 				0, ObjectActionExecutorConstants.KEY_WEBHOOK),
@@ -5306,14 +5306,14 @@ public class ObjectActionLocalServiceTest {
 
 		Object[] arguments = _argumentsList.poll();
 
-		Assert.assertTrue((boolean)arguments[0]);
-		Assert.assertEquals(TestPropsValues.getCompanyId(), arguments[1]);
+		Assert.assertEquals(agentDefinitionExternalReferenceCode, arguments[0]);
+		Assert.assertTrue((boolean)arguments[1]);
+		Assert.assertEquals(TestPropsValues.getCompanyId(), arguments[2]);
 		Assert.assertEquals(
 			JSONUtil.put(
 				"topic", firstName
 			).toString(),
-			String.valueOf(arguments[2]));
-		Assert.assertEquals(agentDefinitionExternalReferenceCode, arguments[3]);
+			String.valueOf(arguments[3]));
 		Assert.assertEquals(10000, arguments[4]);
 		Assert.assertEquals(Arrays.toString(arguments), 5, arguments.length);
 
@@ -5375,7 +5375,7 @@ public class ObjectActionLocalServiceTest {
 			JSONUtil.put(
 				"topic", organization.getName()
 			).toString(),
-			String.valueOf(arguments[2]));
+			String.valueOf(arguments[3]));
 
 		_objectActionLocalService.deleteObjectAction(objectAction);
 	}
@@ -5468,7 +5468,7 @@ public class ObjectActionLocalServiceTest {
 	@Inject
 	private OrganizationLocalService _organizationLocalService;
 
-	private AIHubCellClient _originalAIHubCellClient;
+	private AIHubClient _originalAIHubClient;
 	private Http _originalHttp;
 	private NoticeableExecutorService _originalNoticeableExecutorService;
 	private ObjectScriptingExecutor _originalObjectScriptingExecutor;

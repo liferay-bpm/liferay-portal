@@ -5,7 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.display.context;
 
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.client.AIHubClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutor;
@@ -34,7 +34,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserConstants;
 import com.liferay.portal.kernel.module.util.SystemBundleUtil;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
-import com.liferay.portal.kernel.service.UserLocalServiceUtil;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
@@ -100,12 +100,11 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 	@Test
 	@TestInfo("LPD-120988")
 	public void testGetAIHubAgentDefinitionsJSONArray() throws Exception {
-		long companyId = RandomTestUtil.randomLong();
-
-		AIHubCellClient aiHubCellClient = Mockito.mock(AIHubCellClient.class);
+		AIHubClient aiHubClient = Mockito.mock(AIHubClient.class);
 
 		JSONObject activeAIHubAgentDefinitionJSONObject =
 			_getAIHubAgentDefinitionJSONObject(true);
+		long companyId = RandomTestUtil.randomLong();
 		JSONObject inactiveAIHubAgentDefinitionJSONObject =
 			_getAIHubAgentDefinitionJSONObject(false);
 		JSONObject invalidServiceAccountAIHubAgentDefinitionJSONObject =
@@ -113,7 +112,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		String languageId = RandomTestUtil.randomString();
 
 		Mockito.when(
-			aiHubCellClient.getAIHubAgentDefinitionsJSONArray(
+			aiHubClient.getAIHubAgentDefinitionsJSONArray(
 				companyId, languageId)
 		).thenReturn(
 			JSONUtil.putAll(
@@ -141,109 +140,106 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 			objectActionExecutor
 		);
 
-		try (MockedStatic<UserLocalServiceUtil>
-				userLocalServiceUtilMockedStatic = Mockito.mockStatic(
-					UserLocalServiceUtil.class)) {
+		UserLocalService userLocalService = Mockito.mock(
+			UserLocalService.class);
 
-			_mockUserLocalServiceUtil(
-				activeAIHubAgentDefinitionJSONObject, companyId,
-				_mockUser(UserConstants.TYPE_SERVICE_ACCOUNT),
-				userLocalServiceUtilMockedStatic);
-			_mockUserLocalServiceUtil(
-				invalidServiceAccountAIHubAgentDefinitionJSONObject, companyId,
-				_mockUser(UserConstants.TYPE_REGULAR),
-				userLocalServiceUtilMockedStatic);
+		_mockUserLocalService(
+			activeAIHubAgentDefinitionJSONObject, companyId,
+			_mockUser(UserConstants.TYPE_SERVICE_ACCOUNT), userLocalService);
+		_mockUserLocalService(
+			invalidServiceAccountAIHubAgentDefinitionJSONObject, companyId,
+			_mockUser(UserConstants.TYPE_REGULAR), userLocalService);
 
-			ObjectDefinitionsActionsDisplayContext
-				objectDefinitionsActionsDisplayContext =
-					new ObjectDefinitionsActionsDisplayContext(
-						aiHubCellClient,
-						_getHttpServletRequest(companyId, languageId),
-						new JSONFactoryImpl(),
-						Mockito.mock(NotificationTemplateLocalService.class),
-						objectActionExecutorRegistry,
-						Mockito.mock(ObjectActionTriggerRegistry.class),
-						Mockito.mock(ObjectDefinitionLocalService.class),
-						Mockito.mock(ModelResourcePermission.class),
-						Mockito.mock(ObjectFieldLocalService.class),
-						Mockito.mock(ObjectFolderLocalService.class),
-						Mockito.mock(
-							ScriptManagementConfigurationHelper.class));
+		ObjectDefinitionsActionsDisplayContext
+			objectDefinitionsActionsDisplayContext =
+				new ObjectDefinitionsActionsDisplayContext(
+					aiHubClient,
+					_getHttpServletRequest(companyId, languageId),
+					new JSONFactoryImpl(),
+					Mockito.mock(NotificationTemplateLocalService.class),
+					objectActionExecutorRegistry,
+					Mockito.mock(ObjectActionTriggerRegistry.class),
+					Mockito.mock(ObjectDefinitionLocalService.class),
+					Mockito.mock(ModelResourcePermission.class),
+					Mockito.mock(ObjectFieldLocalService.class),
+					Mockito.mock(ObjectFolderLocalService.class),
+					Mockito.mock(
+						ScriptManagementConfigurationHelper.class),
+					userLocalService);
 
-			JSONArray jsonArray =
-				objectDefinitionsActionsDisplayContext.
-					getAIHubAgentDefinitionsJSONArray();
+		JSONArray jsonArray =
+			objectDefinitionsActionsDisplayContext.
+				getAIHubAgentDefinitionsJSONArray();
 
-			JSONObject jsonObject = jsonArray.getJSONObject(0);
+		JSONObject jsonObject = jsonArray.getJSONObject(0);
 
+		Assert.assertEquals(
+			new HashSet<>(
+				Arrays.asList(
+					"description", "externalReferenceCode",
+					"inputVariables", "model", "system", "title")),
+			jsonObject.keySet());
+
+		for (String key : jsonObject.keySet()) {
 			Assert.assertEquals(
-				new HashSet<>(
-					Arrays.asList(
-						"description", "externalReferenceCode",
-						"inputVariables", "model", "system", "title")),
-				jsonObject.keySet());
+				String.valueOf(
+					activeAIHubAgentDefinitionJSONObject.get(key)),
+				String.valueOf(jsonObject.get(key)));
+		}
 
-			for (String key : jsonObject.keySet()) {
-				Assert.assertEquals(
-					String.valueOf(
-						activeAIHubAgentDefinitionJSONObject.get(key)),
-					String.valueOf(jsonObject.get(key)));
-			}
+		Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
 
-			Assert.assertEquals(jsonArray.toString(), 1, jsonArray.length());
+		Mockito.doThrow(
+			new Exception()
+		).when(
+			aiHubClient
+		).getAIHubAgentDefinitionsJSONArray(
+			companyId, languageId
+		);
 
-			Mockito.doThrow(
-				new Exception()
-			).when(
-				aiHubCellClient
-			).getAIHubAgentDefinitionsJSONArray(
-				companyId, languageId
-			);
-
-			try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
-					ObjectDefinitionsActionsDisplayContext.class.getName(),
-					LoggerTestUtil.ERROR)) {
-
-				jsonArray =
-					objectDefinitionsActionsDisplayContext.
-						getAIHubAgentDefinitionsJSONArray();
-
-				Assert.assertEquals(
-					jsonArray.toString(), 0, jsonArray.length());
-
-				List<LogEntry> logEntries = logCapture.getLogEntries();
-
-				Assert.assertEquals(
-					logEntries.toString(), 1, logEntries.size());
-			}
-
-			Mockito.when(
-				objectActionExecutor.isEnabled(companyId)
-			).thenReturn(
-				false
-			);
+		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
+				ObjectDefinitionsActionsDisplayContext.class.getName(),
+				LoggerTestUtil.ERROR)) {
 
 			jsonArray =
 				objectDefinitionsActionsDisplayContext.
 					getAIHubAgentDefinitionsJSONArray();
 
-			Assert.assertEquals(jsonArray.toString(), 0, jsonArray.length());
+			Assert.assertEquals(
+				jsonArray.toString(), 0, jsonArray.length());
 
-			Mockito.verify(
-				aiHubCellClient, Mockito.times(2)
-			).getAIHubAgentDefinitionsJSONArray(
-				companyId, languageId
-			);
+			List<LogEntry> logEntries = logCapture.getLogEntries();
 
-			userLocalServiceUtilMockedStatic.verify(
-				() -> UserLocalServiceUtil.fetchUserByExternalReferenceCode(
-					AIHubAgentDefinitionServiceAccountUtil.
-						getExternalReferenceCode(
-							inactiveAIHubAgentDefinitionJSONObject.getString(
-								"externalReferenceCode")),
-					companyId),
-				Mockito.never());
+			Assert.assertEquals(
+				logEntries.toString(), 1, logEntries.size());
 		}
+
+		Mockito.when(
+			objectActionExecutor.isEnabled(companyId)
+		).thenReturn(
+			false
+		);
+
+		jsonArray =
+			objectDefinitionsActionsDisplayContext.
+				getAIHubAgentDefinitionsJSONArray();
+
+		Assert.assertEquals(jsonArray.toString(), 0, jsonArray.length());
+
+		Mockito.verify(
+			aiHubClient, Mockito.times(2)
+		).getAIHubAgentDefinitionsJSONArray(
+			companyId, languageId
+		);
+
+		Mockito.verify(
+			userLocalService, Mockito.never()
+		).fetchUserByExternalReferenceCode(
+			AIHubAgentDefinitionServiceAccountUtil.getExternalReferenceCode(
+				inactiveAIHubAgentDefinitionJSONObject.getString(
+					"externalReferenceCode")),
+			companyId
+		);
 	}
 
 	@Test
@@ -305,7 +301,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
-					Mockito.mock(AIHubCellClient.class),
+					Mockito.mock(AIHubClient.class),
 					_getHttpServletRequest(), new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
@@ -314,7 +310,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					Mockito.mock(ModelResourcePermission.class),
 					_objectFieldLocalService,
 					Mockito.mock(ObjectFolderLocalService.class),
-					Mockito.mock(ScriptManagementConfigurationHelper.class));
+					Mockito.mock(ScriptManagementConfigurationHelper.class),
+					Mockito.mock(UserLocalService.class));
 
 		List<Map<String, Object>> objectActionCodeEditorElements =
 			objectDefinitionsActionsDisplayContext.
@@ -406,7 +403,7 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		ObjectDefinitionsActionsDisplayContext
 			objectDefinitionsActionsDisplayContext =
 				new ObjectDefinitionsActionsDisplayContext(
-					Mockito.mock(AIHubCellClient.class),
+					Mockito.mock(AIHubClient.class),
 					_getHttpServletRequest(), new JSONFactoryImpl(),
 					Mockito.mock(NotificationTemplateLocalService.class),
 					Mockito.mock(ObjectActionExecutorRegistry.class),
@@ -415,7 +412,8 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 					Mockito.mock(ModelResourcePermission.class),
 					Mockito.mock(ObjectFieldLocalService.class),
 					Mockito.mock(ObjectFolderLocalService.class),
-					Mockito.mock(ScriptManagementConfigurationHelper.class));
+					Mockito.mock(ScriptManagementConfigurationHelper.class),
+					Mockito.mock(UserLocalService.class));
 
 		JSONArray jsonArray =
 			objectDefinitionsActionsDisplayContext.
@@ -555,12 +553,12 @@ public class ObjectDefinitionsActionsDisplayContextTest {
 		return user;
 	}
 
-	private void _mockUserLocalServiceUtil(
+	private void _mockUserLocalService(
 		JSONObject aiHubAgentDefinitionJSONObject, long companyId, User user,
-		MockedStatic<UserLocalServiceUtil> userLocalServiceUtilMockedStatic) {
+		UserLocalService userLocalService) {
 
-		userLocalServiceUtilMockedStatic.when(
-			() -> UserLocalServiceUtil.fetchUserByExternalReferenceCode(
+		Mockito.when(
+			userLocalService.fetchUserByExternalReferenceCode(
 				AIHubAgentDefinitionServiceAccountUtil.getExternalReferenceCode(
 					aiHubAgentDefinitionJSONObject.getString(
 						"externalReferenceCode")),

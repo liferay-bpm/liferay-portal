@@ -5,7 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.frontend.taglib.servlet.taglib;
 
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.client.AIHubClient;
 import com.liferay.frontend.taglib.servlet.taglib.ScreenNavigationEntry;
 import com.liferay.notification.service.NotificationTemplateLocalService;
 import com.liferay.object.action.executor.ObjectActionExecutorRegistry;
@@ -20,6 +20,7 @@ import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.util.WebKeys;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.security.script.management.configuration.helper.ScriptManagementConfigurationHelper;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -65,19 +66,19 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 		httpServletRequest.setAttribute(
 			WebKeys.PORTLET_DISPLAY_CONTEXT,
 			new ObjectDefinitionsActionsDisplayContext(
-				_aiHubCellClient, httpServletRequest, _jsonFactory,
+				_aiHubClient, httpServletRequest, _jsonFactory,
 				_notificationTemplateLocalService,
 				_objectActionExecutorRegistry, _objectActionTriggerRegistry,
 				_objectDefinitionLocalService,
 				_objectDefinitionModelResourcePermission,
 				_objectFieldLocalService, _objectFolderLocalService,
-				_scriptManagementConfigurationHelper));
+				_scriptManagementConfigurationHelper, _userLocalService));
 
 		super.render(httpServletRequest, httpServletResponse);
 	}
 
 	@Reference
-	private AIHubCellClient _aiHubCellClient;
+	private AIHubClient _aiHubClient;
 
 	@Reference
 	private JSONFactory _jsonFactory;
@@ -109,5 +110,8 @@ public class ActionsObjectDefinitionsScreenNavigationEntry
 	@Reference
 	private ScriptManagementConfigurationHelper
 		_scriptManagementConfigurationHelper;
+
+	@Reference
+	private UserLocalService _userLocalService;
 
 }

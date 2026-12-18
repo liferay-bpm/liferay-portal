@@ -5,7 +5,7 @@
 
 package com.liferay.object.internal.action.executor;
 
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.client.AIHubClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
 import com.liferay.dynamic.data.mapping.expression.DDMExpressionFactory;
 import com.liferay.object.action.executor.BaseObjectActionExecutor;
@@ -28,6 +28,7 @@ import com.liferay.portal.kernel.log.LogFactoryUtil;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.auth.PrincipalInheritableThreadLocalCallable;
 import com.liferay.portal.kernel.util.UnicodeProperties;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.vulcan.dto.converter.DTOConverterRegistry;
 
 import org.osgi.service.component.annotations.Activate;
@@ -51,7 +52,7 @@ public class AIHubAgentObjectActionExecutorImpl
 	public boolean isEnabled(long companyId) {
 		if (FeatureFlagManagerUtil.isEnabled(companyId, "LPD-65215") &&
 			AIHubAgentDefinitionServiceAccountUtil.isEnabled(
-				_aiHubCellClient, companyId)) {
+				_aiHubClient, companyId)) {
 
 			return true;
 		}
@@ -111,14 +112,14 @@ public class AIHubAgentObjectActionExecutorImpl
 
 		User serviceAccountUser =
 			AIHubAgentDefinitionServiceAccountUtil.getServiceAccountUser(
-				agentDefinitionExternalReferenceCode, companyId);
+				agentDefinitionExternalReferenceCode, companyId, _userLocalService);
 
 		if (serviceAccountUser.getUserId() == userId) {
 			return;
 		}
 
 		JSONObject aiHubAgentDefinitionJSONObject =
-			_aiHubCellClient.getAIHubAgentDefinitionJSONObject(
+			_aiHubClient.getAIHubAgentDefinitionJSONObject(
 				companyId, agentDefinitionExternalReferenceCode,
 				serviceAccountUser.getLanguageId());
 
@@ -128,8 +129,8 @@ public class AIHubAgentObjectActionExecutorImpl
 					" is not active");
 		}
 
-		_aiHubCellClient.postAIHubAgentInstanceAsServiceAccount(
-			true, companyId,
+		_aiHubClient.postAIHubAgentInstanceAsServiceAccount(
+			agentDefinitionExternalReferenceCode, true, companyId,
 			_jsonFactory.createJSONObject(
 				ObjectEntryVariablesUtil.getValues(
 					_ddmExpressionFactory, null, parametersUnicodeProperties,
@@ -139,14 +140,14 @@ public class AIHubAgentObjectActionExecutorImpl
 							payloadJSONObject.getLong("objectDefinitionId")),
 						payloadJSONObject,
 						_systemObjectDefinitionManagerRegistry))),
-			agentDefinitionExternalReferenceCode, 10000);
+			10000);
 	}
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		AIHubAgentObjectActionExecutorImpl.class);
 
 	@Reference
-	private AIHubCellClient _aiHubCellClient;
+	private AIHubClient _aiHubClient;
 
 	@Reference
 	private DDMExpressionFactory _ddmExpressionFactory;
@@ -171,5 +172,8 @@ public class AIHubAgentObjectActionExecutorImpl
 	@Reference
 	private SystemObjectDefinitionManagerRegistry
 		_systemObjectDefinitionManagerRegistry;
+
+	@Reference
+	private UserLocalService _userLocalService;
 
 }

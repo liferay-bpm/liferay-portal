@@ -5,7 +5,7 @@
 
 package com.liferay.object.web.internal.object.definitions.display.context;
 
-import com.liferay.ai.hub.cell.client.AIHubCellClient;
+import com.liferay.ai.hub.cell.client.AIHubClient;
 import com.liferay.ai.hub.cell.util.AIHubAgentDefinitionServiceAccountUtil;
 import com.liferay.frontend.data.set.model.FDSActionDropdownItem;
 import com.liferay.frontend.taglib.clay.servlet.taglib.util.DropdownItem;
@@ -44,6 +44,7 @@ import com.liferay.portal.kernel.portlet.url.builder.ResourceURLBuilder;
 import com.liferay.portal.kernel.security.permission.resource.ModelResourcePermission;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
 import com.liferay.portal.kernel.util.StringUtil;
+import com.liferay.portal.kernel.service.UserLocalService;
 import com.liferay.portal.security.script.management.configuration.helper.ScriptManagementConfigurationHelper;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,7 +60,7 @@ public class ObjectDefinitionsActionsDisplayContext
 	extends BaseObjectDefinitionsDisplayContext {
 
 	public ObjectDefinitionsActionsDisplayContext(
-		AIHubCellClient aiHubCellClient, HttpServletRequest httpServletRequest,
+		AIHubClient aiHubClient, HttpServletRequest httpServletRequest,
 		JSONFactory jsonFactory,
 		NotificationTemplateLocalService notificationTemplateLocalService,
 		ObjectActionExecutorRegistry objectActionExecutorRegistry,
@@ -69,14 +70,14 @@ public class ObjectDefinitionsActionsDisplayContext
 			objectDefinitionModelResourcePermission,
 		ObjectFieldLocalService objectFieldLocalService,
 		ObjectFolderLocalService objectFolderLocalService,
-		ScriptManagementConfigurationHelper
-			scriptManagementConfigurationHelper) {
+		ScriptManagementConfigurationHelper scriptManagementConfigurationHelper,
+		UserLocalService userLocalService) {
 
 		super(
 			httpServletRequest, objectDefinitionModelResourcePermission,
 			objectFolderLocalService);
 
-		_aiHubCellClient = aiHubCellClient;
+		_aiHubClient = aiHubClient;
 		_jsonFactory = jsonFactory;
 		_notificationTemplateLocalService = notificationTemplateLocalService;
 		_objectActionExecutorRegistry = objectActionExecutorRegistry;
@@ -85,6 +86,7 @@ public class ObjectDefinitionsActionsDisplayContext
 		_objectFieldLocalService = objectFieldLocalService;
 		_scriptManagementConfigurationHelper =
 			scriptManagementConfigurationHelper;
+		_userLocalService = userLocalService;
 	}
 
 	public JSONArray getAIHubAgentDefinitionsJSONArray() {
@@ -106,7 +108,7 @@ public class ObjectDefinitionsActionsDisplayContext
 
 		try {
 			allAIHubAgentDefinitionsJSONArray =
-				_aiHubCellClient.getAIHubAgentDefinitionsJSONArray(
+				_aiHubClient.getAIHubAgentDefinitionsJSONArray(
 					themeDisplay.getCompanyId(), themeDisplay.getLanguageId());
 		}
 		catch (Exception exception) {
@@ -128,7 +130,8 @@ public class ObjectDefinitionsActionsDisplayContext
 
 			User serviceAccountUser =
 				AIHubAgentDefinitionServiceAccountUtil.fetchServiceAccountUser(
-					externalReferenceCode, themeDisplay.getCompanyId());
+					externalReferenceCode, themeDisplay.getCompanyId(),
+					_userLocalService);
 
 			if (serviceAccountUser == null) {
 				continue;
@@ -402,7 +405,7 @@ public class ObjectDefinitionsActionsDisplayContext
 	private static final Log _log = LogFactoryUtil.getLog(
 		ObjectDefinitionsActionsDisplayContext.class);
 
-	private final AIHubCellClient _aiHubCellClient;
+	private final AIHubClient _aiHubClient;
 	private final JSONFactory _jsonFactory;
 	private final NotificationTemplateLocalService
 		_notificationTemplateLocalService;
@@ -412,5 +415,6 @@ public class ObjectDefinitionsActionsDisplayContext
 	private final ObjectFieldLocalService _objectFieldLocalService;
 	private final ScriptManagementConfigurationHelper
 		_scriptManagementConfigurationHelper;
+	private final UserLocalService _userLocalService;
 
 }

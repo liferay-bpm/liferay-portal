@@ -58,7 +58,8 @@ public class AIHubAgentDefinitionServiceAccountUtilTest {
 
 		Assert.assertNull(
 			AIHubAgentDefinitionServiceAccountUtil.fetchServiceAccountUser(
-				externalReferenceCode1, TestPropsValues.getCompanyId()));
+				externalReferenceCode1, TestPropsValues.getCompanyId(),
+				_userLocalService));
 
 		_userLocalService.updateExternalReferenceCode(
 			UserTestUtil.addUser(),
@@ -66,7 +67,8 @@ public class AIHubAgentDefinitionServiceAccountUtilTest {
 
 		Assert.assertNull(
 			AIHubAgentDefinitionServiceAccountUtil.fetchServiceAccountUser(
-				externalReferenceCode1, TestPropsValues.getCompanyId()));
+				externalReferenceCode1, TestPropsValues.getCompanyId(),
+				_userLocalService));
 
 		String externalReferenceCode2 = RandomTestUtil.randomString();
 
@@ -75,7 +77,8 @@ public class AIHubAgentDefinitionServiceAccountUtilTest {
 		Assert.assertEquals(
 			user2,
 			AIHubAgentDefinitionServiceAccountUtil.fetchServiceAccountUser(
-				externalReferenceCode2, TestPropsValues.getCompanyId()));
+				externalReferenceCode2, TestPropsValues.getCompanyId(),
+				_userLocalService));
 	}
 
 	@Test

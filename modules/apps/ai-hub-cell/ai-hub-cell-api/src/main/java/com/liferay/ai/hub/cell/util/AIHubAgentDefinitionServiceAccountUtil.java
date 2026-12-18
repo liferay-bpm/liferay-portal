@@ -20,11 +20,13 @@ import com.liferay.portal.kernel.service.UserLocalService;
 public class AIHubAgentDefinitionServiceAccountUtil {
 
 	public static User fetchServiceAccountUser(
-		String agentDefinitionExternalReferenceCode, long companyId) {
+		String aiHubAgentDefinitionExternalReferenceCode, long companyId,
+		UserLocalService userLocalService) {
 
 		try {
-			User user = UserLocalServiceUtil.fetchUserByExternalReferenceCode(
-				getExternalReferenceCode(agentDefinitionExternalReferenceCode),
+			User user = userLocalService.fetchUserByExternalReferenceCode(
+				getExternalReferenceCode(
+					aiHubAgentDefinitionExternalReferenceCode),
 				companyId);
 
 			_validateServiceAccountUser(user);
