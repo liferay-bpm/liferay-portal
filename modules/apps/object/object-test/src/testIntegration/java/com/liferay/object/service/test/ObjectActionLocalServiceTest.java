@@ -240,37 +240,6 @@ public class ObjectActionLocalServiceTest {
 
 	@Before
 	public void setUp() throws Exception {
-		AIHubCellClient aiHubCellClient =
-			(AIHubCellClient)ProxyUtil.newProxyInstance(
-				AIHubCellClient.class.getClassLoader(),
-				new Class<?>[] {AIHubCellClient.class},
-				(proxy, method, arguments) -> {
-					if (Objects.equals(
-							method.getName(),
-							"getAIHubAgentDefinitionJSONObject")) {
-
-						return JSONUtil.put(
-							"active", _aiHubAgentDefinitionActive);
-					}
-
-					if (Objects.equals(
-							method.getName(), "isAIHubCellConfigured")) {
-
-						return true;
-					}
-
-					if (Objects.equals(
-							method.getName(),
-							"postAIHubAgentInstanceAsServiceAccount")) {
-
-						_argumentsList.add(arguments);
-
-						return _jsonFactory.createJSONObject();
-					}
-
-					return null;
-				});
-
 		_group = GroupTestUtil.addGroup();
 
 		_accountEntry = CommerceTestUtil.addAccount(
@@ -312,7 +281,36 @@ public class ObjectActionLocalServiceTest {
 			(AIHubCellClient)ReflectionTestUtil.getAndSetFieldValue(
 				_objectActionExecutorRegistry.getObjectActionExecutor(
 					0, ObjectActionExecutorConstants.KEY_AI_HUB_AGENT),
-				"_aiHubCellClient", aiHubCellClient);
+				"_aiHubCellClient",
+				ProxyUtil.newProxyInstance(
+					AIHubCellClient.class.getClassLoader(),
+					new Class<?>[] {AIHubCellClient.class},
+					(proxy, method, arguments) -> {
+						if (Objects.equals(
+								method.getName(),
+								"getAIHubAgentDefinitionJSONObject")) {
+
+							return JSONUtil.put(
+								"active", _aiHubAgentDefinitionActive);
+						}
+
+						if (Objects.equals(
+								method.getName(), "isAIHubCellConfigured")) {
+
+							return true;
+						}
+
+						if (Objects.equals(
+								method.getName(),
+								"postAIHubAgentInstanceAsServiceAccount")) {
+
+							_argumentsList.add(arguments);
+
+							return _jsonFactory.createJSONObject();
+						}
+
+						return null;
+					}));
 		_originalHttp = (Http)_getAndSetFieldValue(
 			Http.class, "_http", ObjectActionExecutorConstants.KEY_WEBHOOK);
 		_originalNoticeableExecutorService =
@@ -5187,9 +5185,6 @@ public class ObjectActionLocalServiceTest {
 		String agentDefinitionExternalReferenceCode =
 			RandomTestUtil.randomString();
 
-		User serviceAccountUser = _addAIHubAgentServiceAccountUser(
-			agentDefinitionExternalReferenceCode);
-
 		ObjectAction objectAction = _addObjectAction(
 			_objectDefinition.getObjectDefinitionId(),
 			ObjectActionExecutorConstants.KEY_AI_HUB_AGENT,
@@ -5241,6 +5236,9 @@ public class ObjectActionLocalServiceTest {
 			ObjectActionConstants.STATUS_FAILED, objectAction.getStatus());
 
 		// Entry added by the agent
+
+		User serviceAccountUser = _addAIHubAgentServiceAccountUser(
+			agentDefinitionExternalReferenceCode);
 
 		_objectEntryLocalService.addObjectEntry(
 			0, serviceAccountUser.getUserId(),
