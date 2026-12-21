@@ -5232,6 +5232,25 @@ public class ObjectEntryLocalServiceImpl
 		);
 	}
 
+	private long _getFileEntryId(
+		Map<String, Serializable> existingValues, String languageId,
+		ObjectField objectField) {
+
+		if (existingValues == null) {
+			return 0;
+		}
+
+		if (objectField.isLocalized()) {
+			return GetterUtil.getLong(
+				_getLocalizedValue(
+					languageId,
+					(Map<String, Object>)existingValues.get(
+						objectField.getI18nObjectFieldName())));
+		}
+
+		return GetterUtil.getLong(existingValues.get(objectField.getName()));
+	}
+
 	private DynamicObjectDefinitionTable _getFromDynamicObjectDefinitionTable(
 		DynamicObjectDefinitionTable dynamicObjectDefinitionTable,
 		DynamicObjectDefinitionTable extensionDynamicObjectDefinitionTable,
@@ -9725,8 +9744,18 @@ public class ObjectEntryLocalServiceImpl
 		else if (objectField.compareBusinessType(
 					ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT)) {
 
+			long fileEntryId = GetterUtil.getLong(value);
+
 			DLFileEntry dlFileEntry = _dlFileEntryLocalService.fetchDLFileEntry(
-				GetterUtil.getLong(value));
+				fileEntryId);
+
+			if ((dlFileEntry == null) && (fileEntryId > 0) &&
+				(objectEntryId != null) &&
+				(fileEntryId == _getFileEntryId(
+					existingValues, valueLanguageId, objectField))) {
+
+				return;
+			}
 
 			if ((dlFileEntry != null) &&
 				(dlFileEntry.getCompanyId() == objectField.getCompanyId())) {
