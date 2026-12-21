@@ -7,7 +7,6 @@ package com.liferay.object.internal.deployer;
 
 import com.liferay.account.service.AccountEntryLocalService;
 import com.liferay.account.service.AccountEntryOrganizationRelLocalService;
-import com.liferay.account.service.AccountEntryUserRelLocalService;
 import com.liferay.asset.kernel.service.AssetEntryLocalService;
 import com.liferay.depot.service.DepotEntryGroupRelLocalService;
 import com.liferay.depot.service.DepotEntryLocalService;
@@ -129,7 +128,6 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 		AccountEntryLocalService accountEntryLocalService,
 		AccountEntryOrganizationRelLocalService
 			accountEntryOrganizationRelLocalService,
-		AccountEntryUserRelLocalService accountEntryUserRelLocalService,
 		AssetEntryLocalService assetEntryLocalService,
 		BundleContext bundleContext,
 		DepotEntryGroupRelLocalService depotEntryGroupRelLocalService,
@@ -168,7 +166,6 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 		_accountEntryLocalService = accountEntryLocalService;
 		_accountEntryOrganizationRelLocalService =
 			accountEntryOrganizationRelLocalService;
-		_accountEntryUserRelLocalService = accountEntryUserRelLocalService;
 		_assetEntryLocalService = assetEntryLocalService;
 		_bundleContext = bundleContext;
 		_depotEntryGroupRelLocalService = depotEntryGroupRelLocalService;
@@ -461,7 +458,6 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 			new ObjectEntryModelResourcePermission(
 				_accountEntryLocalService,
 				_accountEntryOrganizationRelLocalService,
-				_accountEntryUserRelLocalService,
 				_depotEntryGroupRelLocalService, _depotEntryLocalService,
 				_groupLocalService, objectDefinition.getClassName(),
 				_objectActionLocalService, _objectDefinitionLocalService,
@@ -669,8 +665,6 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 	private final AccountEntryLocalService _accountEntryLocalService;
 	private final AccountEntryOrganizationRelLocalService
 		_accountEntryOrganizationRelLocalService;
-	private final AccountEntryUserRelLocalService
-		_accountEntryUserRelLocalService;
 	private final AssetEntryLocalService _assetEntryLocalService;
 	private final BundleContext _bundleContext;
 	private final DepotEntryGroupRelLocalService

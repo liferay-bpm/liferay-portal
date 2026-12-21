@@ -5,9 +5,12 @@
 
 package com.liferay.object.internal.security.permission.util;
 
+import com.liferay.account.constants.AccountConstants;
 import com.liferay.account.model.AccountEntry;
 import com.liferay.account.model.AccountEntryOrganizationRel;
+import com.liferay.account.model.AccountEntryOrganizationRelTable;
 import com.liferay.account.service.AccountEntryOrganizationRelLocalServiceUtil;
+import com.liferay.account.service.AccountEntryUserRelLocalServiceUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.petra.sql.dsl.DynamicObjectDefinitionTable;
 import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
@@ -28,6 +31,8 @@ import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.ResourceLocalServiceUtil;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.util.Arrays;
 
@@ -136,6 +141,48 @@ public class ObjectEntryPermissionUtil {
 					return true;
 				}
 			}
+		}
+
+		return false;
+	}
+
+	public static boolean isUserAccountEntry(
+		AccountEntry accountEntry, long userId) {
+
+		if ((accountEntry.getParentAccountEntryId() !=
+				AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT) ||
+			(accountEntry.getStatus() != WorkflowConstants.STATUS_APPROVED) ||
+			!ArrayUtil.contains(
+				AccountConstants.ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
+				accountEntry.getType())) {
+
+			return false;
+		}
+
+		if ((accountEntry.getUserId() == userId) ||
+			AccountEntryUserRelLocalServiceUtil.hasAccountEntryUserRel(
+				accountEntry.getAccountEntryId(), userId)) {
+
+			return true;
+		}
+
+		int accountEntryOrganizationRelsCount =
+			AccountEntryOrganizationRelLocalServiceUtil.dslQueryCount(
+				DSLQueryFactoryUtil.count(
+				).from(
+					AccountEntryOrganizationRelTable.INSTANCE
+				).where(
+					AccountEntryOrganizationRelTable.INSTANCE.accountEntryId.eq(
+						accountEntry.getAccountEntryId()
+					).and(
+						AccountEntryOrganizationRelTable.INSTANCE.
+							organizationId.in(
+								getUserOrganizationIdsDSLQuery(userId))
+					)
+				));
+
+		if (accountEntryOrganizationRelsCount > 0) {
+			return true;
 		}
 
 		return false;

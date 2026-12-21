@@ -1421,6 +1421,7 @@ public class ObjectEntryServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-123061")
 	public void testGetOrDeleteObjectEntryWithAccountEntryRestricted()
 		throws Exception {
 
