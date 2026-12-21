@@ -50,8 +50,10 @@ import com.liferay.object.constants.ObjectFolderConstants;
 import com.liferay.object.constants.ObjectRelationshipConstants;
 import com.liferay.object.constants.ObjectValidationRuleConstants;
 import com.liferay.object.constants.ObjectValidationRuleSettingConstants;
+import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectEntry;
 import com.liferay.object.model.ObjectFolder;
+import com.liferay.object.relationship.util.ObjectRelationshipUtil;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
@@ -60,6 +62,7 @@ import com.liferay.object.service.ObjectRelationshipLocalService;
 import com.liferay.object.service.persistence.ObjectDefinitionUtil;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
 import com.liferay.object.test.util.TreeTestUtil;
+import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
@@ -108,6 +111,7 @@ import com.liferay.portal.kernel.workflow.WorkflowDefinition;
 import com.liferay.portal.language.LanguageResources;
 import com.liferay.portal.odata.entity.EntityField;
 import com.liferay.portal.test.rule.FeatureFlag;
+import com.liferay.portal.test.rule.FeatureFlags;
 import com.liferay.portal.test.rule.Inject;
 import com.liferay.portal.vulcan.util.LocalizedMapUtil;
 import com.liferay.portal.workflow.constants.WorkflowDefinitionConstants;
@@ -165,10 +169,12 @@ public class ObjectDefinitionResourceTest
 			RandomTestUtil.randomString());
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testGetObjectDefinition() throws Exception {
 		_testGetObjectDefinition();
+		_testGetObjectDefinitionWithPriority();
 		_testGetObjectDefinitionWithRootObjectDefinitionExternalReferenceCodes();
 		_testGetObjectDefinitionWithUnmodifiableSystemObjectDefinition();
 		_testGetObjectDefinitionWithWorkflowDefinitionLink();
@@ -429,6 +435,7 @@ public class ObjectDefinitionResourceTest
 					objectDefinitionsJSONObject.getString("items"))));
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPatchObjectDefinition() throws Exception {
@@ -436,9 +443,12 @@ public class ObjectDefinitionResourceTest
 
 		_testPatchObjectDefinitionWithObjectFields();
 		_testPatchObjectDefinitionWithPermissions();
+		_testPatchObjectDefinitionWithPriority();
 	}
 
-	@FeatureFlag("LPD-108620")
+	@FeatureFlags(
+		featureFlags = {@FeatureFlag("LPD-108620"), @FeatureFlag("LPD-110248")}
+	)
 	@LazyReferencing
 	@Override
 	@Test
@@ -780,11 +790,13 @@ public class ObjectDefinitionResourceTest
 		_testPostObjectDefinitionWithAllowStandaloneObjectEntry();
 		_testPostObjectDefinitionWithAssigneeObjectField();
 		_testPostObjectDefinitionWithPermissions();
+		_testPostObjectDefinitionWithPriority();
 		_testPostObjectDefinitionWithRelationshipObjectField();
 		_testPostObjectDefinitionWithSystemAggregationObjectField();
 		_testPostObjectDefinitionWithWorkflowDefinitionLinks();
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPutObjectDefinition() throws Exception {
@@ -814,7 +826,7 @@ public class ObjectDefinitionResourceTest
 				postObjectDefinition.getId(), 0,
 				ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null, false,
 				LocalizedMapUtil.getLocalizedMap(RandomTestUtil.randomString()),
-				"a" + RandomTestUtil.randomString(), false,
+				"a" + RandomTestUtil.randomString(), 0, false,
 				ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null));
 
 		postObjectDefinition = objectDefinitionResource.getObjectDefinition(
@@ -1657,8 +1669,10 @@ public class ObjectDefinitionResourceTest
 
 		_testPutObjectDefinitionDescription(Collections.emptyMap());
 		_testPutObjectDefinitionDescription(null);
+		_testPutObjectDefinitionWithPriority();
 	}
 
+	@FeatureFlag("LPD-110248")
 	@Override
 	@Test
 	public void testPutObjectDefinitionByExternalReferenceCode()
@@ -2509,6 +2523,33 @@ public class ObjectDefinitionResourceTest
 		return relationshipObjectField;
 	}
 
+	private ObjectField _createTextObjectField(String name) {
+		ObjectField textObjectField = new ObjectField();
+
+		textObjectField.setBusinessType(ObjectField.BusinessType.TEXT);
+		textObjectField.setDBType(ObjectField.DBType.STRING);
+		textObjectField.setLabel(
+			Collections.singletonMap("en_US", RandomTestUtil.randomString()));
+		textObjectField.setName(name);
+
+		return textObjectField;
+	}
+
+	private String[] _getCustomObjectFieldNames(
+		ObjectDefinition objectDefinition) {
+
+		return TransformUtil.transform(
+			objectDefinition.getObjectFields(),
+			objectField -> {
+				if (objectField.getSystem()) {
+					return null;
+				}
+
+				return objectField.getName();
+			},
+			String.class);
+	}
+
 	private ObjectDefinitionSetting[] _getObjectDefinitionSettings(
 		String allowStandaloneObjectEntryValue) {
 
@@ -2834,6 +2875,128 @@ public class ObjectDefinitionResourceTest
 
 		objectDefinitionResource.deleteObjectDefinition(
 			objectDefinition.getId());
+	}
+
+	private void _testGetObjectDefinitionWithPriority() throws Exception {
+		ObjectField objectField1 = _createTextObjectField("charlie");
+
+		int priority = RandomTestUtil.randomInt(100000, 200000);
+
+		objectField1.setPriority(priority + 2000);
+
+		ObjectField objectField2 = _createTextObjectField("able");
+
+		objectField2.setPriority(priority);
+
+		ObjectField objectField3 = _createTextObjectField("baker");
+
+		objectField3.setPriority(priority);
+
+		ObjectDefinition randomObjectDefinition = randomObjectDefinition();
+
+		randomObjectDefinition.setObjectFields(
+			new ObjectField[] {objectField1, objectField2, objectField3});
+
+		ObjectDefinition objectDefinition1 =
+			objectDefinitionResource.postObjectDefinition(
+				randomObjectDefinition);
+
+		ObjectDefinition objectDefinition2 =
+			objectDefinitionResource.postObjectDefinition(
+				randomObjectDefinition());
+
+		com.liferay.object.model.ObjectRelationship
+			serviceBuilderObjectRelationship1 =
+				_objectRelationshipLocalService.addObjectRelationship(
+					null, TestPropsValues.getUserId(),
+					objectDefinition1.getId(), objectDefinition2.getId(), 0,
+					ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null,
+					false,
+					LocalizedMapUtil.getLocalizedMap(
+						RandomTestUtil.randomString()),
+					"a" + RandomTestUtil.randomString(), priority + 3000, false,
+					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+		com.liferay.object.model.ObjectRelationship
+			serviceBuilderObjectRelationship2 =
+				_objectRelationshipLocalService.addObjectRelationship(
+					null, TestPropsValues.getUserId(),
+					objectDefinition1.getId(), objectDefinition2.getId(), 0,
+					ObjectRelationshipConstants.DELETION_TYPE_CASCADE, null,
+					false,
+					LocalizedMapUtil.getLocalizedMap(
+						RandomTestUtil.randomString()),
+					"a" + RandomTestUtil.randomString(), priority + 1000, false,
+					ObjectRelationshipConstants.TYPE_ONE_TO_MANY, null);
+
+		objectDefinition1 = objectDefinitionResource.getObjectDefinition(
+			objectDefinition1.getId());
+
+		Assert.assertArrayEquals(
+			new String[] {"able", "baker", "charlie"},
+			_getCustomObjectFieldNames(objectDefinition1));
+		Assert.assertArrayEquals(
+			new Long[] {
+				serviceBuilderObjectRelationship2.getObjectRelationshipId(),
+				serviceBuilderObjectRelationship1.getObjectRelationshipId()
+			},
+			TransformUtil.transform(
+				objectDefinition1.getObjectRelationships(),
+				ObjectRelationship::getId, Long.class));
+
+		User user = TestPropsValues.getUser();
+
+		ObjectDefinitionResource nestedFieldsObjectDefinitionResource =
+			ObjectDefinitionResource.builder(
+			).authentication(
+				user.getEmailAddress(), PropsValues.DEFAULT_ADMIN_PASSWORD
+			).endpoint(
+				testCompany.getVirtualHostname(),
+				PortalUtil.getPortalServerPort(false), "http"
+			).parameter(
+				"nestedFields", "objectFields,objectRelationships"
+			).build();
+
+		objectDefinition1 =
+			nestedFieldsObjectDefinitionResource.getObjectDefinition(
+				objectDefinition1.getId());
+
+		Assert.assertArrayEquals(
+			new String[] {"able", "baker", "charlie"},
+			_getCustomObjectFieldNames(objectDefinition1));
+		Assert.assertArrayEquals(
+			new Long[] {
+				serviceBuilderObjectRelationship2.getObjectRelationshipId(),
+				serviceBuilderObjectRelationship1.getObjectRelationshipId()
+			},
+			TransformUtil.transform(
+				objectDefinition1.getObjectRelationships(),
+				ObjectRelationship::getId, Long.class));
+
+		try (SafeCloseable safeCloseable =
+				FeatureFlagTestUtil.setFeatureFlagsWithSafeCloseable(
+					false, "LPD-110248")) {
+
+			objectDefinition1 =
+				nestedFieldsObjectDefinitionResource.getObjectDefinition(
+					objectDefinition1.getId());
+
+			Assert.assertArrayEquals(
+				new String[] {"charlie", "able", "baker"},
+				_getCustomObjectFieldNames(objectDefinition1));
+			Assert.assertArrayEquals(
+				new Long[] {
+					serviceBuilderObjectRelationship1.getObjectRelationshipId(),
+					serviceBuilderObjectRelationship2.getObjectRelationshipId()
+				},
+				TransformUtil.transform(
+					objectDefinition1.getObjectRelationships(),
+					ObjectRelationship::getId, Long.class));
+		}
+
+		objectDefinitionResource.deleteObjectDefinition(
+			objectDefinition1.getId());
+		objectDefinitionResource.deleteObjectDefinition(
+			objectDefinition2.getId());
 	}
 
 	private void _testGetObjectDefinitionWithRootObjectDefinitionExternalReferenceCodes()
@@ -3212,6 +3375,95 @@ public class ObjectDefinitionResourceTest
 			ActionKeys.DELETE);
 	}
 
+	private void _testPatchObjectDefinitionWithPriority() throws Exception {
+		ObjectDefinition objectDefinition = randomObjectDefinition();
+
+		objectDefinition.setObjectFields(
+			new ObjectField[] {
+				_createTextObjectField("able"), _createTextObjectField("baker")
+			});
+
+		ObjectDefinition postObjectDefinition =
+			objectDefinitionResource.postObjectDefinition(objectDefinition);
+
+		int maxMetadataPriority =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				postObjectDefinition.getId());
+
+		ObjectField objectField1 = _getObjectField(
+			postObjectDefinition, "able");
+		ObjectField objectField2 = _getObjectField(
+			postObjectDefinition, "baker");
+
+		objectDefinitionResource.patchObjectDefinition(
+			postObjectDefinition.getId(),
+			new ObjectDefinition() {
+				{
+					objectFields = new ObjectField[] {
+						new ObjectField() {
+							{
+								externalReferenceCode =
+									objectField1.getExternalReferenceCode();
+								priority = maxMetadataPriority + 3000;
+							}
+						},
+						new ObjectField() {
+							{
+								externalReferenceCode =
+									objectField2.getExternalReferenceCode();
+								priority = maxMetadataPriority + 2000;
+							}
+						}
+					};
+				}
+			});
+
+		Assert.assertArrayEquals(
+			new String[] {"baker", "able"},
+			_getCustomObjectFieldNames(
+				objectDefinitionResource.getObjectDefinition(
+					postObjectDefinition.getId())));
+
+		objectDefinitionResource.patchObjectDefinition(
+			postObjectDefinition.getId(),
+			new ObjectDefinition() {
+				{
+					objectFields = new ObjectField[] {
+						new ObjectField() {
+							{
+								externalReferenceCode =
+									objectField1.getExternalReferenceCode();
+							}
+						},
+						new ObjectField() {
+							{
+								externalReferenceCode =
+									objectField2.getExternalReferenceCode();
+							}
+						}
+					};
+				}
+			});
+
+		ObjectDefinition getObjectDefinition =
+			objectDefinitionResource.getObjectDefinition(
+				postObjectDefinition.getId());
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 3000),
+			_getObjectField(
+				getObjectDefinition, "able"
+			).getPriority());
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 2000),
+			_getObjectField(
+				getObjectDefinition, "baker"
+			).getPriority());
+
+		objectDefinitionResource.deleteObjectDefinition(
+			postObjectDefinition.getId());
+	}
+
 	private void _testPostObjectDefinitionBatch() throws Exception {
 		String externalReferenceCode1 = RandomTestUtil.randomString();
 		String externalReferenceCode2 = RandomTestUtil.randomString();
@@ -3433,6 +3685,51 @@ public class ObjectDefinitionResourceTest
 			ResourceConstants.SCOPE_COMPANY,
 			String.valueOf(TestPropsValues.getCompanyId()), role1.getRoleId(),
 			ActionKeys.DELETE);
+	}
+
+	private void _testPostObjectDefinitionWithPriority() throws Exception {
+		ObjectField objectField1 = _createTextObjectField("able");
+
+		int priority = RandomTestUtil.randomInt(100000, 200000);
+
+		objectField1.setPriority(priority + 1000);
+
+		ObjectField objectField2 = _createTextObjectField("baker");
+
+		objectField2.setPriority(priority);
+
+		ObjectDefinition objectDefinition = randomObjectDefinition();
+
+		objectDefinition.setObjectFields(
+			new ObjectField[] {objectField1, objectField2});
+
+		ObjectRelationship objectRelationship = _createObjectRelationship(
+			objectDefinition, objectDefinition.getExternalReferenceCode(), null,
+			ObjectRelationship.Type.MANY_TO_MANY);
+
+		objectRelationship.setPriority(priority + 2000);
+
+		objectDefinition.setObjectRelationships(
+			new ObjectRelationship[] {objectRelationship});
+
+		ObjectDefinition postObjectDefinition =
+			objectDefinitionResource.postObjectDefinition(objectDefinition);
+
+		ObjectDefinition getObjectDefinition =
+			objectDefinitionResource.getObjectDefinition(
+				postObjectDefinition.getId());
+
+		Assert.assertArrayEquals(
+			new String[] {"baker", "able"},
+			_getCustomObjectFieldNames(getObjectDefinition));
+
+		objectRelationship = getObjectDefinition.getObjectRelationships()[0];
+
+		Assert.assertEquals(
+			Integer.valueOf(priority + 2000), objectRelationship.getPriority());
+
+		objectDefinitionResource.deleteObjectDefinition(
+			postObjectDefinition.getId());
 	}
 
 	private void _testPostObjectDefinitionWithRelationshipObjectField()
@@ -3944,6 +4241,40 @@ public class ObjectDefinitionResourceTest
 		Assert.assertNotNull(
 			_objectFieldLocalService.getObjectField(
 				putObjectDefinition.getId(), aggregationObjectFieldName));
+
+		ObjectField[] objectFields =
+			randomModifiableSystemObjectDefinition.getObjectFields();
+
+		int maxMetadataPriority =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				putObjectDefinition.getId());
+
+		objectFields[0].setPriority(maxMetadataPriority + 2000);
+
+		objectDefinitionResource.putObjectDefinitionByExternalReferenceCode(
+			randomModifiableSystemObjectDefinition.getExternalReferenceCode(),
+			randomModifiableSystemObjectDefinition);
+
+		com.liferay.object.model.ObjectField serviceBuilderObjectField =
+			_objectFieldLocalService.getObjectField(
+				putObjectDefinition.getId(), aggregationObjectFieldName);
+
+		Assert.assertEquals(
+			maxMetadataPriority + 2000,
+			serviceBuilderObjectField.getPriority());
+
+		objectFields[0].setPriority((Integer)null);
+
+		objectDefinitionResource.putObjectDefinitionByExternalReferenceCode(
+			randomModifiableSystemObjectDefinition.getExternalReferenceCode(),
+			randomModifiableSystemObjectDefinition);
+
+		serviceBuilderObjectField = _objectFieldLocalService.getObjectField(
+			putObjectDefinition.getId(), aggregationObjectFieldName);
+
+		Assert.assertEquals(
+			maxMetadataPriority + 2000,
+			serviceBuilderObjectField.getPriority());
 	}
 
 	private void _testPutObjectDefinitionDescription(
@@ -4324,6 +4655,232 @@ public class ObjectDefinitionResourceTest
 			ResourceConstants.SCOPE_COMPANY,
 			String.valueOf(TestPropsValues.getCompanyId()), role1.getRoleId(),
 			ActionKeys.DELETE);
+	}
+
+	private void _testPutObjectDefinitionWithPriority() throws Exception {
+		ObjectDefinition objectDefinition = randomObjectDefinition();
+
+		objectDefinition.setObjectFields(
+			new ObjectField[] {
+				_createTextObjectField("able"), _createTextObjectField("baker")
+			});
+
+		objectDefinition = objectDefinitionResource.postObjectDefinition(
+			objectDefinition);
+
+		// Metadata object field
+
+		ObjectField objectField1 = _getObjectField(
+			objectDefinition, "createDate");
+
+		Integer objectFieldPriority = objectField1.getPriority();
+
+		objectField1.setPriority(objectFieldPriority + 1000);
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		objectField1 = _getObjectField(objectDefinition, "createDate");
+
+		Assert.assertEquals(objectFieldPriority, objectField1.getPriority());
+
+		// Object fields
+
+		ObjectField objectField2 = _getObjectField(objectDefinition, "able");
+
+		int maxMetadataPriority =
+			ObjectDefinitionTestUtil.getMaxMetadataPriority(
+				objectDefinition.getId());
+
+		objectField2.setPriority(maxMetadataPriority + 3000);
+
+		ObjectField objectField3 = _getObjectField(objectDefinition, "baker");
+
+		objectField3.setPriority(maxMetadataPriority + 2000);
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		Assert.assertArrayEquals(
+			new String[] {"baker", "able"},
+			_getCustomObjectFieldNames(objectDefinition));
+
+		for (ObjectField objectField : objectDefinition.getObjectFields()) {
+			objectField.setPriority((Integer)null);
+		}
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		objectField2 = _getObjectField(objectDefinition, "able");
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 3000),
+			objectField2.getPriority());
+
+		objectField3 = _getObjectField(objectDefinition, "baker");
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 2000),
+			objectField3.getPriority());
+
+		// Object relationships
+
+		ObjectRelationship objectRelationship = _createObjectRelationship(
+			objectDefinition, objectDefinition.getExternalReferenceCode(),
+			objectDefinition.getId(), ObjectRelationship.Type.ONE_TO_MANY);
+
+		objectRelationship.setPriority(maxMetadataPriority + 4000);
+
+		objectDefinition.setObjectRelationships(
+			new ObjectRelationship[] {objectRelationship});
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		objectRelationship = objectDefinition.getObjectRelationships()[0];
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 4000),
+			objectRelationship.getPriority());
+
+		objectRelationship.setPriority(maxMetadataPriority + 5000);
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		objectRelationship = objectDefinition.getObjectRelationships()[0];
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 5000),
+			objectRelationship.getPriority());
+
+		objectRelationship.setPriority((Integer)null);
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		objectDefinition = objectDefinitionResource.getObjectDefinition(
+			objectDefinition.getId());
+
+		objectRelationship = objectDefinition.getObjectRelationships()[0];
+
+		Assert.assertEquals(
+			Integer.valueOf(maxMetadataPriority + 5000),
+			objectRelationship.getPriority());
+
+		// Unmodifiable system object definition
+
+		ObjectField objectField4 = new ObjectField();
+
+		objectField4.setLabel(
+			Collections.singletonMap("en_US", RandomTestUtil.randomString()));
+		objectField4.setPriority(RandomTestUtil.randomInt());
+
+		com.liferay.object.model.ObjectDefinition
+			serviceBuilderObjectDefinition =
+				_objectDefinitionLocalService.fetchObjectDefinitionByClassName(
+					TestPropsValues.getCompanyId(), User.class.getName());
+
+		objectRelationship = _createObjectRelationship(
+			objectDefinition,
+			serviceBuilderObjectDefinition.getExternalReferenceCode(),
+			serviceBuilderObjectDefinition.getObjectDefinitionId(),
+			ObjectRelationship.Type.ONE_TO_MANY);
+
+		objectRelationship.setObjectField(objectField4);
+
+		objectDefinition.setObjectRelationships(
+			ArrayUtil.append(
+				objectDefinition.getObjectRelationships(), objectRelationship));
+
+		int maxPriority = Math.max(
+			ObjectFieldUtil.getMaxPriority(
+				serviceBuilderObjectDefinition.getObjectDefinitionId()),
+			ObjectRelationshipUtil.getMaxPriority(
+				serviceBuilderObjectDefinition.getObjectDefinitionId()));
+
+		objectDefinitionResource.putObjectDefinition(
+			objectDefinition.getId(), objectDefinition);
+
+		com.liferay.object.model.ObjectRelationship
+			serviceBuilderObjectRelationship =
+				_objectRelationshipLocalService.
+					fetchObjectRelationshipByObjectDefinitionId1(
+						objectDefinition.getId(), objectRelationship.getName());
+
+		com.liferay.object.model.ObjectField serviceBuilderObjectField =
+			_objectFieldLocalService.getObjectField(
+				serviceBuilderObjectRelationship.getObjectFieldId2());
+
+		Assert.assertEquals(
+			maxPriority + 1000, serviceBuilderObjectField.getPriority());
+
+		ObjectDefinition unmodifiableSystemObjectDefinition =
+			objectDefinitionResource.getObjectDefinition(
+				serviceBuilderObjectDefinition.getObjectDefinitionId());
+
+		objectRelationship = _createObjectRelationship(
+			unmodifiableSystemObjectDefinition,
+			objectDefinition.getExternalReferenceCode(),
+			objectDefinition.getId(), ObjectRelationship.Type.ONE_TO_MANY);
+
+		objectRelationship.setPriority(RandomTestUtil.randomInt());
+
+		unmodifiableSystemObjectDefinition.setObjectRelationships(
+			ArrayUtil.append(
+				unmodifiableSystemObjectDefinition.getObjectRelationships(),
+				objectRelationship));
+
+		objectDefinitionResource.putObjectDefinition(
+			unmodifiableSystemObjectDefinition.getId(),
+			unmodifiableSystemObjectDefinition);
+
+		serviceBuilderObjectRelationship =
+			_objectRelationshipLocalService.
+				fetchObjectRelationshipByObjectDefinitionId1(
+					unmodifiableSystemObjectDefinition.getId(),
+					objectRelationship.getName());
+
+		int objectRelationshipPriority =
+			serviceBuilderObjectRelationship.getPriority();
+
+		objectRelationship.setPriority(objectRelationshipPriority + 1000);
+
+		objectDefinitionResource.putObjectDefinition(
+			unmodifiableSystemObjectDefinition.getId(),
+			unmodifiableSystemObjectDefinition);
+
+		serviceBuilderObjectRelationship =
+			_objectRelationshipLocalService.
+				fetchObjectRelationshipByObjectDefinitionId1(
+					unmodifiableSystemObjectDefinition.getId(),
+					objectRelationship.getName());
+
+		Assert.assertEquals(
+			objectRelationshipPriority,
+			serviceBuilderObjectRelationship.getPriority());
+
+		_objectRelationshipLocalService.deleteObjectRelationship(
+			serviceBuilderObjectRelationship);
+
+		objectDefinitionResource.deleteObjectDefinition(
+			objectDefinition.getId());
 	}
 
 	private void _testPutObjectDefinitionWithoutObjectViewExternalReferenceCode()
