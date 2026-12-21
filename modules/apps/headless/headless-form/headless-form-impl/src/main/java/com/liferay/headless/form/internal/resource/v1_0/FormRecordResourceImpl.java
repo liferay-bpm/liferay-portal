@@ -15,6 +15,7 @@ import com.liferay.dynamic.data.mapping.model.DDMFormInstanceRecordVersion;
 import com.liferay.dynamic.data.mapping.model.LocalizedValue;
 import com.liferay.dynamic.data.mapping.model.UnlocalizedValue;
 import com.liferay.dynamic.data.mapping.model.Value;
+import com.liferay.dynamic.data.mapping.service.DDMFormInstanceLocalService;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordService;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceRecordVersionService;
 import com.liferay.dynamic.data.mapping.service.DDMFormInstanceService;
@@ -112,7 +113,7 @@ public class FormRecordResourceImpl extends BaseFormRecordResourceImpl {
 		throws Exception {
 
 		DDMFormInstance ddmFormInstance =
-			_ddmFormInstanceService.getFormInstance(formId);
+			_ddmFormInstanceLocalService.getFormInstance(formId);
 
 		DDMFormValues ddmFormValues = DDMFormValuesUtil.createDDMFormValues(
 			ddmFormInstance, formRecord.getFormFieldValues(),
@@ -251,6 +252,9 @@ public class FormRecordResourceImpl extends BaseFormRecordResourceImpl {
 
 	private static final Log _log = LogFactoryUtil.getLog(
 		FormRecordResourceImpl.class);
+
+	@Reference
+	private DDMFormInstanceLocalService _ddmFormInstanceLocalService;
 
 	@Reference
 	private DDMFormInstanceRecordService _ddmFormInstanceRecordService;
