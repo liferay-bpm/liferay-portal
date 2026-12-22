@@ -8,6 +8,7 @@ package com.liferay.headless.form.resource.v1_0.test;
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
 import com.liferay.document.library.kernel.model.DLFolderConstants;
 import com.liferay.document.library.kernel.service.DLAppLocalServiceUtil;
+import com.liferay.dynamic.data.mapping.constants.DDMActionKeys;
 import com.liferay.dynamic.data.mapping.model.DDMForm;
 import com.liferay.dynamic.data.mapping.model.DDMFormField;
 import com.liferay.dynamic.data.mapping.model.DDMFormInstance;
@@ -20,14 +21,23 @@ import com.liferay.dynamic.data.mapping.storage.DDMFormValues;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormInstanceTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMFormTestUtil;
 import com.liferay.dynamic.data.mapping.test.util.DDMStructureTestUtil;
+import com.liferay.headless.form.client.dto.v1_0.Creator;
 import com.liferay.headless.form.client.dto.v1_0.FormDocument;
 import com.liferay.headless.form.client.dto.v1_0.FormFieldValue;
 import com.liferay.headless.form.client.dto.v1_0.FormRecord;
+import com.liferay.headless.form.client.pagination.Pagination;
+import com.liferay.headless.form.client.problem.Problem;
 import com.liferay.headless.form.client.resource.v1_0.FormRecordResource;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Role;
 import com.liferay.portal.kernel.model.User;
+import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.repository.model.FileEntry;
 import com.liferay.portal.kernel.service.GroupLocalService;
+import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
+import com.liferay.portal.kernel.service.RoleLocalService;
+import com.liferay.portal.kernel.test.AssertUtils;
 import com.liferay.portal.kernel.test.rule.DataGuard;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
@@ -70,6 +80,7 @@ public class FormRecordResourceTest extends BaseFormRecordResourceTestCase {
 	public void testPostFormFormRecord() throws Exception {
 		super.testPostFormFormRecord();
 
+		_testPostFormFormRecordWithAddFormInstanceRecordPermission();
 		_testPostFormFormRecordWithNondefaultLocale();
 	}
 
@@ -170,6 +181,57 @@ public class FormRecordResourceTest extends BaseFormRecordResourceTestCase {
 	private FormRecord _addFormRecord(FormRecord formRecord) throws Exception {
 		return formRecordResource.postFormFormRecord(
 			_ddmFormInstance.getFormInstanceId(), formRecord);
+	}
+
+	private void _testPostFormFormRecordWithAddFormInstanceRecordPermission()
+		throws Exception {
+
+		User user = UserTestUtil.addUser(testGroup.getGroupId());
+
+		FormRecordResource formRecordResource = FormRecordResource.builder(
+		).authentication(
+			user.getEmailAddress(), "test"
+		).endpoint(
+			testCompany.getVirtualHostname(),
+			PortalUtil.getPortalServerPort(false), "http"
+		).locale(
+			LocaleUtil.getDefault()
+		).build();
+
+		AssertUtils.assertFailure(
+			Problem.ProblemException.class, null,
+			() -> formRecordResource.postFormFormRecord(
+				_ddmFormInstance.getFormInstanceId(), randomFormRecord()));
+
+		Role role = _roleLocalService.getRole(
+			testCompany.getCompanyId(), RoleConstants.SITE_MEMBER);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			testCompany.getCompanyId(), DDMFormInstance.class.getName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(_ddmFormInstance.getFormInstanceId()),
+			role.getRoleId(),
+			new String[] {DDMActionKeys.ADD_FORM_INSTANCE_RECORD});
+
+		AssertUtils.assertFailure(
+			Problem.ProblemException.class, null,
+			() -> formRecordResource.getFormFormRecordsPage(
+				_ddmFormInstance.getFormInstanceId(), Pagination.of(1, 10)));
+
+		FormRecord formRecord = _addFormRecord(randomFormRecord());
+
+		AssertUtils.assertFailure(
+			Problem.ProblemException.class, null,
+			() -> formRecordResource.getFormRecord(formRecord.getId()));
+
+		FormRecord randomFormRecord = randomFormRecord();
+
+		FormRecord postFormRecord = formRecordResource.postFormFormRecord(
+			_ddmFormInstance.getFormInstanceId(), randomFormRecord);
+
+		Creator creator = postFormRecord.getCreator();
+
+		Assert.assertEquals(Long.valueOf(user.getUserId()), creator.getId());
 	}
 
 	private void _testPostFormFormRecordWithNondefaultLocale()
@@ -299,5 +361,11 @@ public class FormRecordResourceTest extends BaseFormRecordResourceTestCase {
 
 	@Inject(type = GroupLocalService.class)
 	private GroupLocalService _groupLocalService;
+
+	@Inject(type = ResourcePermissionLocalService.class)
+	private ResourcePermissionLocalService _resourcePermissionLocalService;
+
+	@Inject(type = RoleLocalService.class)
+	private RoleLocalService _roleLocalService;
 
 }
