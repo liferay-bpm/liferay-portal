@@ -125,8 +125,6 @@ export default function useAssistantCategorization({
 				const payload: CategorizeEventPayload = {
 					agent,
 					cmsGroupId,
-					content,
-					count: action.count,
 					scopeId:
 						agent === AUTO_CATEGORIZE_AGENT
 							? data.scopeId

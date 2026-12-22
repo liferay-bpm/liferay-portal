@@ -11,6 +11,7 @@ import {
 } from '../../../src/main/resources/META-INF/resources/js/AIAssistantChat/api';
 import useAIChat from '../../../src/main/resources/META-INF/resources/js/AIAssistantChat/useAIChat';
 import {postCategorizationAgentInstance} from '../../../src/main/resources/META-INF/resources/js/Categorization/api';
+import {CATEGORIZE_EVENT} from '../../../src/main/resources/META-INF/resources/js/Categorization/events';
 
 jest.mock(
 	'../../../src/main/resources/META-INF/resources/js/AIAssistantChat/api',
@@ -218,6 +219,37 @@ describe('useAIChat', () => {
 		expect(result.current.isGenerating).toBe(true);
 		expect(result.current.messages).toEqual([]);
 	});
+
+	it.each([
+		['without targets', {}],
+		['with empty targets', {targets: []}],
+	])(
+		'ignores a categorize event %s',
+		async (_description, targetsPayload) => {
+			const onOpenRequested = jest.fn();
+
+			const {result} = renderHook(() =>
+				useAIChat({instructionDefinitionScope: '', onOpenRequested})
+			);
+
+			await act(async () => {});
+
+			const handleCategorize = getLiferayHandler(CATEGORIZE_EVENT);
+
+			act(() => {
+				handleCategorize({
+					agent: 'L_GENERATE_TAGS',
+					cmsGroupId: 20124,
+					content: 'Japan',
+					scopeId: 555,
+					...targetsPayload,
+				});
+			});
+
+			expect(onOpenRequested).not.toHaveBeenCalled();
+			expect(result.current.messages).toEqual([]);
+		}
+	);
 
 	function createFakeEventSource() {
 		const listeners: Record<string, (event: {data: string}) => void> = {};

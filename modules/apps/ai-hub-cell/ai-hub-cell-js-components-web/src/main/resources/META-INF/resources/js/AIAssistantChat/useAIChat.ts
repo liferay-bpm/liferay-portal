@@ -688,6 +688,10 @@ export default function useAIChat({
 
 	useEffect(() => {
 		const handleCategorize = (payload: CategorizeEventPayload) => {
+			if (!payload.targets?.length) {
+				return;
+			}
+
 			onOpenRequestedRef.current?.();
 
 			setMessages((previousMessages) => {
