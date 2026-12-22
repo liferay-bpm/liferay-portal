@@ -21,6 +21,7 @@ import {
 	RequestCategorizePayload,
 	TAG_CONTENT_AGENT,
 	startCategorizeContent,
+	startTagContent,
 } from '../../main_view/info_panel/components/categorizationAgentEvents';
 import ObjectEntryService from '../../main_view/info_panel/services/ObjectEntryService';
 import getEditedContent from '../utils/getEditedContent';
@@ -82,6 +83,9 @@ export default function useAssistantCategorization({
 				data.taxonomyCategoryBriefs ??
 				[]
 			).map((brief) => brief.taxonomyCategoryId);
+			const appliedTagNames = [
+				...(fields?.assetTagNames.value ?? data.keywords ?? []),
+			];
 			const classNameId =
 				data.systemProperties?.objectDefinitionBrief?.classNameId ?? -1;
 			const content = editedContent || data.contentRawText || '';
@@ -95,6 +99,19 @@ export default function useAssistantCategorization({
 						count: action.count,
 						id: data.id,
 						spaceId: data.scopeId,
+					});
+
+					return;
+				}
+
+				if (action.agent === 'tag' && !action.targets?.length) {
+					startTagContent({
+						appliedTagNames,
+						classNameId,
+						content,
+						count: action.count,
+						id: data.id,
+						spaceId: data.scopeId || assetLibraryId || cmsGroupId,
 					});
 
 					return;
@@ -123,9 +140,7 @@ export default function useAssistantCategorization({
 					payload.currentCategoryIds = appliedCategoryIds;
 				}
 				else {
-					payload.currentTagNames = [
-						...(fields?.assetTagNames.value ?? data.keywords ?? []),
-					];
+					payload.currentTagNames = appliedTagNames;
 				}
 
 				Liferay.fire(CATEGORIZE_EVENT, payload);
