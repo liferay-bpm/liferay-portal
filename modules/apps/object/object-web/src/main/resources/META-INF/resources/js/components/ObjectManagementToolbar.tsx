@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later OR LicenseRef-Liferay-DXP-EULA-2.0.0-2023-06
  */
 
+import ClayButton from '@clayui/button';
+import ClayIcon from '@clayui/icon';
 import {API, ManagementToolbar} from '@liferay/object-js-components-web';
-import React from 'react';
+import React, {useCallback, useState} from 'react';
+
+import {ModalEditObjectDefinitionPriorities} from './ObjectDefinitionPriorities/ModalEditObjectDefinitionPriorities';
 
 interface ObjectManagementToolbarProps {
 	allowStandaloneObjectEntry: boolean;
@@ -47,55 +51,99 @@ export default function ObjectManagementToolbar({
 			? Liferay.Language.get('root-object')
 			: Liferay.Language.get('standard');
 
+	const [
+		showModalEditObjectDefinitionPriorities,
+		setShowModalEditObjectDefinitionPriorities,
+	] = useState(false);
+
+	const closeModalEditObjectDefinitionPriorities = useCallback(
+		() => setShowModalEditObjectDefinitionPriorities(false),
+		[]
+	);
+
+	const showEditObjectDefinitionPrioritiesButton =
+		Liferay.FeatureFlags['LPD-110248'] &&
+		hasUpdateObjectDefinitionPermission &&
+		(screenNavigationCategoryKey === 'fields' ||
+			screenNavigationCategoryKey === 'relationships');
+
 	return (
-		<ManagementToolbar
-			backURL={backURL}
-			badgeClassName={system ? 'label-info' : 'label-warning'}
-			badgeLabel={
-				system
-					? Liferay.Language.get('system')
-					: Liferay.Language.get('custom')
-			}
-			className="border-bottom"
-			enableBoxShadow={false}
-			entityId={objectDefinitionId}
-			hasPublishPermission={hasPublishObjectPermission}
-			hasUpdatePermission={hasUpdateObjectDefinitionPermission}
-			helpMessage={Liferay.Language.get(
-				'unique-key-for-referencing-the-object-definition'
+		<>
+			<ManagementToolbar
+				backURL={backURL}
+				badgeClassName={system ? 'label-info' : 'label-warning'}
+				badgeLabel={
+					system
+						? Liferay.Language.get('system')
+						: Liferay.Language.get('custom')
+				}
+				className="border-bottom"
+				enableBoxShadow={false}
+				entityId={objectDefinitionId}
+				hasPublishPermission={hasPublishObjectPermission}
+				hasUpdatePermission={hasUpdateObjectDefinitionPermission}
+				helpMessage={Liferay.Language.get(
+					'unique-key-for-referencing-the-object-definition'
+				)}
+				inheritanceClassName={
+					isRootDescendantNode || isRootNode
+						? 'label-inverse-info'
+						: 'label-inverse-secondary'
+				}
+				inheritanceIconSymbol={
+					isRootDescendantNode
+						? allowStandaloneObjectEntry
+							? 'unlock'
+							: 'lock'
+						: undefined
+				}
+				inheritanceLabel={inheritanceLabel}
+				inheritanceTitle={
+					isRootDescendantNode
+						? allowStandaloneObjectEntry
+							? Liferay.Language.get(
+									'flexible-inheritance-tooltip'
+								)
+							: Liferay.Language.get('strict-inheritance-tooltip')
+						: undefined
+				}
+				isApproved={isApproved}
+				isRootDescendantNode={isRootDescendantNode}
+				label={label}
+				loading={loading}
+				objectDefinitionExternalReferenceCode={
+					objectDefinitionExternalReferenceCode
+				}
+				objectDefinitionExternalReferenceCodeSaveURL={`/o/object-admin/v1.0/object-definitions/${objectDefinitionId}`}
+				onGetEntity={() =>
+					API.getObjectDefinitionById(objectDefinitionId)
+				}
+				onSubmit={onSubmit}
+				portletNamespace={portletNamespace}
+				screenNavigationCategoryKey={screenNavigationCategoryKey}
+			>
+				{showEditObjectDefinitionPrioritiesButton && (
+					<ClayButton
+						displayType="secondary"
+						onClick={() =>
+							setShowModalEditObjectDefinitionPriorities(true)
+						}
+					>
+						<span className="inline-item inline-item-before">
+							<ClayIcon symbol="order-list-up" />
+						</span>
+
+						{Liferay.Language.get('arrange-order')}
+					</ClayButton>
+				)}
+			</ManagementToolbar>
+
+			{showModalEditObjectDefinitionPriorities && (
+				<ModalEditObjectDefinitionPriorities
+					objectDefinitionId={objectDefinitionId}
+					onClose={closeModalEditObjectDefinitionPriorities}
+				/>
 			)}
-			inheritanceClassName={
-				isRootDescendantNode || isRootNode
-					? 'label-inverse-info'
-					: 'label-inverse-secondary'
-			}
-			inheritanceIconSymbol={
-				isRootDescendantNode
-					? allowStandaloneObjectEntry
-						? 'unlock'
-						: 'lock'
-					: undefined
-			}
-			inheritanceLabel={inheritanceLabel}
-			inheritanceTitle={
-				isRootDescendantNode
-					? allowStandaloneObjectEntry
-						? Liferay.Language.get('flexible-inheritance-tooltip')
-						: Liferay.Language.get('strict-inheritance-tooltip')
-					: undefined
-			}
-			isApproved={isApproved}
-			isRootDescendantNode={isRootDescendantNode}
-			label={label}
-			loading={loading}
-			objectDefinitionExternalReferenceCode={
-				objectDefinitionExternalReferenceCode
-			}
-			objectDefinitionExternalReferenceCodeSaveURL={`/o/object-admin/v1.0/object-definitions/${objectDefinitionId}`}
-			onGetEntity={() => API.getObjectDefinitionById(objectDefinitionId)}
-			onSubmit={onSubmit}
-			portletNamespace={portletNamespace}
-			screenNavigationCategoryKey={screenNavigationCategoryKey}
-		/>
+		</>
 	);
 }
