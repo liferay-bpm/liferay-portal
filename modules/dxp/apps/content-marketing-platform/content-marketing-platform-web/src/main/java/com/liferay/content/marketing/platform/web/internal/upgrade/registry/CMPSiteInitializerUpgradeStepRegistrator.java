@@ -11,7 +11,10 @@ import com.liferay.content.marketing.platform.web.internal.upgrade.v2_1_2.CMPFra
 import com.liferay.content.marketing.platform.web.internal.upgrade.v2_2_0.CMPTaskDisplayPageTemplateUpgradeProcess;
 import com.liferay.content.marketing.platform.web.internal.upgrade.v2_3_0.CMPPlanningAndTasksPagesUpgradeProcess;
 import com.liferay.content.marketing.platform.web.internal.upgrade.v2_3_1.CMPNotificationTemplatePathFriendlyURLPublicUpgradeProcess;
+import com.liferay.content.marketing.platform.web.internal.upgrade.v2_3_2.CMPTabsFragmentEntryUpgradeProcess;
+import com.liferay.content.marketing.platform.web.internal.upgrade.v2_3_3.CMPTabsLayoutPageTemplateStructureUpgradeProcess;
 import com.liferay.fragment.service.FragmentEntryLinkLocalService;
+import com.liferay.fragment.service.FragmentEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateEntryLocalService;
 import com.liferay.layout.page.template.service.LayoutPageTemplateStructureLocalService;
 import com.liferay.notification.service.NotificationTemplateLocalService;
@@ -93,6 +96,22 @@ public class CMPSiteInitializerUpgradeStepRegistrator
 			"2.3.0", "2.3.1",
 			new CMPNotificationTemplatePathFriendlyURLPublicUpgradeProcess(
 				_companyLocalService, _notificationTemplateLocalService));
+
+		registry.register(
+			"2.3.1", "2.3.2",
+			new CMPTabsFragmentEntryUpgradeProcess(
+				_companyLocalService, _fragmentEntryLocalService,
+				_groupLocalService));
+
+		registry.register(
+			"2.3.2", "2.3.3",
+			new CMPTabsLayoutPageTemplateStructureUpgradeProcess(
+				_classNameLocalService, _companyLocalService,
+				_fragmentEntryLinkLocalService, _groupLocalService,
+				_layoutLocalService, _layoutPageTemplateEntryLocalService,
+				_layoutPageTemplateStructureLocalService,
+				_objectDefinitionLocalService,
+				_segmentsExperienceLocalService));
 	}
 
 	@Reference
@@ -103,6 +122,9 @@ public class CMPSiteInitializerUpgradeStepRegistrator
 
 	@Reference
 	private FragmentEntryLinkLocalService _fragmentEntryLinkLocalService;
+
+	@Reference
+	private FragmentEntryLocalService _fragmentEntryLocalService;
 
 	@Reference
 	private GroupLocalService _groupLocalService;
