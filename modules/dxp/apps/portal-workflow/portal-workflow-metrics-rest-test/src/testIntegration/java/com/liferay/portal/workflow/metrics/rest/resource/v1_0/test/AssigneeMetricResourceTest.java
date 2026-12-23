@@ -19,6 +19,7 @@ import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.test.util.UserTestUtil;
 import com.liferay.portal.kernel.theme.ThemeDisplay;
+import com.liferay.portal.kernel.util.LocaleUtil;
 import com.liferay.portal.kernel.util.Portal;
 import com.liferay.portal.kernel.util.Time;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
@@ -470,6 +471,69 @@ public class AssigneeMetricResourceTest
 					}
 				}),
 			(List<AssigneeMetric>)page.getItems());
+
+		User user = UserTestUtil.addUser(
+			RandomTestUtil.randomString(), LocaleUtil.getDefault(), "Mariã",
+			"コン", new long[] {TestPropsValues.getGroupId()});
+
+		_addNodeMetric(
+			new Assignee() {
+				{
+					id = user.getUserId();
+				}
+			},
+			() -> _workflowMetricsRESTTestHelper.addInstance(
+				testGroup.getCompanyId(), true, _process.getId()),
+			_process.getId(), "COMPLETED",
+			new NodeMetric() {
+				{
+					durationAvg = 1000L;
+					instanceCount = 1L;
+					node = new Node() {
+						{
+							id = RandomTestUtil.nextLong();
+							label = RandomTestUtil.randomString();
+							name = RandomTestUtil.randomString();
+						}
+					};
+					onTimeInstanceCount = 1L;
+					overdueInstanceCount = 0L;
+				}
+			});
+
+		page = assigneeMetricResource.postProcessAssigneeMetricsPage(
+			_process.getId(), Pagination.of(1, 10), "durationTaskAvg:asc",
+			new AssigneeMetricBulkSelection() {
+				{
+					completed = true;
+					dateEnd = RandomTestUtil.nextDate();
+					dateStart = new Date(
+						System.currentTimeMillis() - (2 * Time.MINUTE));
+					keywords = "コン";
+				}
+			});
+
+		Assert.assertEquals(1, page.getTotalCount());
+
+		AssigneeMetric assigneeMetric4 = page.fetchFirstItem();
+
+		Assignee assignee4 = assigneeMetric4.getAssignee();
+
+		Assert.assertEquals(Long.valueOf(user.getUserId()), assignee4.getId());
+
+		page = assigneeMetricResource.postProcessAssigneeMetricsPage(
+			_process.getId(), Pagination.of(1, 10), "durationTaskAvg:asc",
+			new AssigneeMetricBulkSelection() {
+				{
+					completed = true;
+					dateEnd = RandomTestUtil.nextDate();
+					dateStart = new Date(
+						System.currentTimeMillis() - (2 * Time.MINUTE));
+					keywords = "ç";
+				}
+			});
+
+		Assert.assertEquals(0, page.getTotalCount());
 	}
 
 	@Rule
