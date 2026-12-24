@@ -10,6 +10,7 @@ import {
 import {Locator, Page, expect, mergeTests} from '@playwright/test';
 import path from 'path';
 
+import {accountSettingsPagesTest} from '../../../fixtures/accountSettingsPagesTest';
 import {dataApiHelpersTest} from '../../../fixtures/dataApiHelpersTest';
 import {featureFlagsTest} from '../../../fixtures/featureFlagsTest';
 import {fragmentsPagesTest} from '../../../fixtures/fragmentPagesTest';
@@ -36,6 +37,7 @@ import {categorizationPagesTest} from './fixtures/categorizationPagesTest';
 import {cmsPagesTest} from './fixtures/cmsPagesTest';
 
 const test = mergeTests(
+	accountSettingsPagesTest,
 	categorizationPagesTest,
 	cmsPagesTest,
 	dataApiHelpersTest,
@@ -1318,6 +1320,60 @@ test(
 );
 
 test.describe('Schedule Publication', () => {
+	test.describe('with a time zone other than UTC', () => {
+		test.afterEach(async ({accountSettingsPage}) => {
+			await accountSettingsPage.goToDisplaySettings();
+
+			await accountSettingsPage.setTimeZone('UTC');
+		});
+
+		test.beforeEach(async ({accountSettingsPage}) => {
+			await accountSettingsPage.goToDisplaySettings();
+
+			await accountSettingsPage.setTimeZone('America/Sao_Paulo');
+		});
+
+		test(
+			'Publishing a content again does not schedule it',
+			{tag: '@LPD-122519'},
+			async ({contentsPage, page}) => {
+
+				// Publish a content
+
+				await contentsPage.goto();
+
+				await contentsPage.createContent('Basic Web Content');
+
+				const title = getRandomString();
+
+				await page
+					.getByPlaceholder('New Basic Web Content')
+					.fill(title);
+
+				await contentsPage.saveContent();
+
+				const status = page
+					.locator('tr', {hasText: title})
+					.or(page.locator('.card-row', {hasText: title}))
+					.locator('.cell-embedded-status');
+
+				await expect(status).toHaveText(/approved/i);
+
+				// Publish the content again without changing it
+
+				await contentsPage.editContent(title);
+
+				await contentsPage.saveContent();
+
+				await expect(status).toHaveText(/approved/i);
+
+				// Delete content
+
+				await contentsPage.deleteContent(title);
+			}
+		);
+	});
+
 	test(
 		'Allow scheduling a publication',
 		{tag: '@LPD-68099'},

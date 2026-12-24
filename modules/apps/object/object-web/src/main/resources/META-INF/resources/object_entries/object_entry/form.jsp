@@ -127,7 +127,9 @@ if (ParamUtil.getBoolean(request, "showHeader", true)) {
 </liferay-frontend:edit-form>
 
 <c:if test="<%= !objectEntryDisplayContext.isReadOnly() %>">
-	<aui:script sandbox="<%= true %>">
+	<aui:script type="module">
+		import {convertToUTC} from '<%= FrontendESMUtil.buildURL(themeDisplay, "object-web") %>';
+
 		const hasObjectLayout =
 			<%= objectEntryDisplayContext.getObjectLayoutTab() != null %>;
 
@@ -152,33 +154,12 @@ if (ParamUtil.getBoolean(request, "showHeader", true)) {
 			'reviewDate',
 		];
 
-		function convertDateToUTC(value) {
-			if (!value) {
-				return null;
-			}
-
-			const date = new Date(value);
-
-			return (
-				String(date.getFullYear()) +
-				'-' +
-				String(date.getMonth() + 1).padStart(2, '0') +
-				'-' +
-				String(date.getDate()).padStart(2, '0') +
-				'T' +
-				String(date.getHours()).padStart(2, '0') +
-				':' +
-				String(date.getMinutes()).padStart(2, '0') +
-				'Z'
-			);
-		}
-
 		function <portlet:namespace />getValues(fields) {
 			return fields.reduce((obj, field) => {
 				if (scheduleObjectFieldNames.includes(field.fieldName)) {
 					if (field.value) {
 						return Object.assign(obj, {
-							[field.fieldName]: convertDateToUTC(field.value),
+							[field.fieldName]: convertToUTC(field.value),
 						});
 					}
 
@@ -224,17 +205,7 @@ if (ParamUtil.getBoolean(request, "showHeader", true)) {
 				return false;
 			}
 
-			const inputDateTime = new Date(date.replace(/Z$/, ''));
-
-			const languageId = Liferay.ThemeDisplay.getBCP47LanguageId();
-
-			const timeZone = Liferay.ThemeDisplay.getTimeZone();
-
-			const timeZoneDateTime = new Date(
-				new Date().toLocaleString(languageId, {timeZone})
-			);
-
-			return timeZoneDateTime >= inputDateTime;
+			return new Date() >= new Date(date);
 		}
 
 		Liferay.provide(window, '<portlet:namespace />submitObjectEntry', () => {
