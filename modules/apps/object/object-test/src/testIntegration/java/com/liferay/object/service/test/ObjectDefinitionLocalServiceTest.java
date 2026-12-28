@@ -6676,6 +6676,16 @@ public class ObjectDefinitionLocalServiceTest {
 		Assert.assertEquals(300, _getPanelAppOrder(objectDefinition));
 		Assert.assertEquals(
 			"category.object", _getPortletDisplayCategory(objectDefinition));
+
+		// Panel app has no order when the object definition does not set one
+
+		objectDefinition.setPanelAppOrder(null);
+
+		objectDefinition = _updateCustomObjectDefinition(
+			objectDefinition.getClassName(), objectDefinition);
+
+		Assert.assertTrue(_isPanelAppRegistered(objectDefinition));
+		Assert.assertNull(_getPanelAppOrder(objectDefinition));
 	}
 
 	private ObjectDefinition _updateCustomObjectDefinition(
