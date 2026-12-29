@@ -673,6 +673,8 @@ public class ObjectEntryKeywordQueryContributor
 
 		searchContext.setAttribute(
 			_OBJECT_ENTRY_CONTRIBUTED_OBJECT_DEFINITION_IDS, new long[0]);
+		searchContext.setAttribute(
+			"objectEntryConfiguredInnerHitsNames", new HashSet<String>());
 
 		if (!_isClausesShared(searchContext)) {
 			return;
