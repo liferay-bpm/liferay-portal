@@ -91,12 +91,12 @@ public class ObjectEntryKeywordQueryContributor
 	}
 
 	public ObjectEntryKeywordQueryContributor(
-		SearchableAssetClassNamesProvider searchableAssetClassNamesProvider,
 		SearchLocalizationHelper searchLocalizationHelper,
+		SearchableAssetClassNamesProvider searchableAssetClassNamesProvider,
 		ServiceTrackerMap<String, KeywordQueryContributor> serviceTrackerMap) {
 
-		_searchableAssetClassNamesProvider = searchableAssetClassNamesProvider;
 		_searchLocalizationHelper = searchLocalizationHelper;
+		_searchableAssetClassNamesProvider = searchableAssetClassNamesProvider;
 		_serviceTrackerMap = serviceTrackerMap;
 
 		_objectDefinition = null;
@@ -125,8 +125,13 @@ public class ObjectEntryKeywordQueryContributor
 		}
 
 		if (_objectDefinition == null) {
-			_contributeObjectDefinitions(
-				booleanQuery, keywords, quoted, searchContext);
+			try {
+				_contributeObjectDefinitions(
+					booleanQuery, keywords, quoted, searchContext);
+			}
+			catch (ParseException parseException) {
+				throw new SystemException(parseException);
+			}
 
 			return;
 		}
@@ -668,8 +673,9 @@ public class ObjectEntryKeywordQueryContributor
 	}
 
 	private void _contributeObjectDefinitions(
-		BooleanQuery booleanQuery, String keywords, boolean quoted,
-		SearchContext searchContext) {
+			BooleanQuery booleanQuery, String keywords, boolean quoted,
+			SearchContext searchContext)
+		throws ParseException {
 
 		searchContext.setAttribute(
 			_OBJECT_ENTRY_CONTRIBUTED_OBJECT_DEFINITION_IDS, new long[0]);
@@ -709,14 +715,9 @@ public class ObjectEntryKeywordQueryContributor
 				objectEntriesBooleanQuery, tokens);
 		}
 
-		try {
-			_contributeObjectFields(
-				objectEntriesBooleanQuery, keywords, objectDefinitions,
-				searchContext, tokens);
-		}
-		catch (ParseException parseException) {
-			throw new SystemException(parseException);
-		}
+		_contributeObjectFields(
+			objectEntriesBooleanQuery, keywords, objectDefinitions,
+			searchContext, tokens);
 
 		_addObjectEntriesQuery(
 			booleanQuery, objectDefinitions, objectEntriesBooleanQuery,
@@ -788,19 +789,11 @@ public class ObjectEntryKeywordQueryContributor
 			for (ObjectField objectField :
 					objectFieldBag.getNestedIndexedObjectFields()) {
 
-				String objectFieldGroupKey = _getObjectFieldGroupKey(
-					objectField);
-
-				if (objectField.isLocalized()) {
-					objectFieldGroupKey = StringBundler.concat(
-						objectFieldGroupKey, StringPool.POUND, defaultLocale);
-				}
-
 				objectFieldNames.add(objectField.getName());
 
 				ObjectFieldsGroup objectFieldsGroup =
 					objectFieldsGroupsMap.computeIfAbsent(
-						objectFieldGroupKey,
+						_getObjectFieldsGroupKey(defaultLocale, objectField),
 						key -> new ObjectFieldsGroup(
 							defaultLocale, objectField));
 
@@ -868,7 +861,7 @@ public class ObjectEntryKeywordQueryContributor
 
 			List<ObjectField> textObjectFields =
 				textObjectFieldsMap.computeIfAbsent(
-					_getObjectFieldGroupKey(objectField),
+					_getTextObjectFieldGroupKey(objectField),
 					key -> new ArrayList<>());
 
 			textObjectFields.add(objectField);
@@ -989,12 +982,28 @@ public class ObjectEntryKeywordQueryContributor
 			});
 	}
 
-	private String _getObjectFieldGroupKey(ObjectField objectField) {
-		return StringBundler.concat(
-			objectField.getBusinessType(), StringPool.POUND,
-			objectField.getDBType(), StringPool.POUND, objectField.isIndexed(),
-			StringPool.POUND, objectField.isIndexedAsKeyword(),
-			StringPool.POUND, objectField.isLocalized());
+	private String _getObjectFieldsGroupKey(
+		Locale defaultLocale, ObjectField objectField) {
+
+		if (objectField.isIndexedAsKeyword()) {
+			return "keyword";
+		}
+
+		if (objectField.compareBusinessType(
+				ObjectFieldConstants.BUSINESS_TYPE_ASSIGNEE)) {
+
+			return ObjectFieldConstants.BUSINESS_TYPE_ASSIGNEE;
+		}
+
+		if (!_isTextField(objectField)) {
+			return objectField.getDBType();
+		}
+
+		if (objectField.isLocalized()) {
+			return "localizedText#" + defaultLocale;
+		}
+
+		return "text";
 	}
 
 	private int[] _getStartAndEnd(String keywords) {
@@ -1021,6 +1030,14 @@ public class ObjectEntryKeywordQueryContributor
 		return new int[] {
 			rangeStart, keywords.indexOf(CharPool.CLOSE_BRACKET, rangeStart + 1)
 		};
+	}
+
+	private String _getTextObjectFieldGroupKey(ObjectField objectField) {
+		return StringBundler.concat(
+			objectField.getBusinessType(), StringPool.POUND,
+			objectField.getDBType(), StringPool.POUND, objectField.isIndexed(),
+			StringPool.POUND, objectField.isIndexedAsKeyword(),
+			StringPool.POUND, objectField.isLocalized());
 	}
 
 	private String _getToken(
@@ -1063,18 +1080,20 @@ public class ObjectEntryKeywordQueryContributor
 	}
 
 	private boolean _hasSearchRequest(SearchContext searchContext) {
-		Boolean searchRequestSearch = (Boolean)searchContext.getAttribute(
-			_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE);
+		Boolean objectEntrySearchRequestAvailable =
+			(Boolean)searchContext.getAttribute(
+				_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE);
 
-		if (searchRequestSearch == null) {
-			searchRequestSearch =
+		if (objectEntrySearchRequestAvailable == null) {
+			objectEntrySearchRequestAvailable =
 				searchContext.getAttribute("search.request") != null;
 
 			searchContext.setAttribute(
-				_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE, searchRequestSearch);
+				_OBJECT_ENTRY_SEARCH_REQUEST_AVAILABLE,
+				objectEntrySearchRequestAvailable);
 		}
 
-		return searchRequestSearch;
+		return objectEntrySearchRequestAvailable;
 	}
 
 	private boolean _isClausesShared(SearchContext searchContext) {

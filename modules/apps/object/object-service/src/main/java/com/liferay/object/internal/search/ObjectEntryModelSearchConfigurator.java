@@ -98,8 +98,8 @@ public class ObjectEntryModelSearchConfigurator
 			bundleContext.registerService(
 				KeywordQueryContributor.class,
 				new ObjectEntryKeywordQueryContributor(
-					_searchableAssetClassNamesProvider,
 					_searchLocalizationHelper,
+					_searchableAssetClassNamesProvider,
 					_keywordQueryContributorsServiceTrackerMap),
 				MapUtil.singletonDictionary(
 					"component.name",

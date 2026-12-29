@@ -299,7 +299,7 @@ public class ObjectEntryKeywordQueryContributorTest {
 		);
 
 		return new ObjectEntryKeywordQueryContributor(
-			searchableAssetClassNamesProvider, _mockSearchLocalizationHelper(),
+			_mockSearchLocalizationHelper(), searchableAssetClassNamesProvider,
 			serviceTrackerMap);
 	}
 
