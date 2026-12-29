@@ -139,6 +139,7 @@ public class ObjectEntryKeywordQueryContributorTest {
 		_testContributeWithEntryClassPKKeywords();
 		_testContributeWithFileExtension();
 		_testContributeWithIncludeAttachments();
+		_testContributeWithInnerHits();
 		_testContributeWithLocalizedObjectEntryTitle();
 		_testContributeWithLocalizedObjectFields();
 		_testContributeWithLuceneSyntax();
@@ -889,6 +890,32 @@ public class ObjectEntryKeywordQueryContributorTest {
 		Assert.assertEquals(
 			Collections.emptyList(),
 			_getNestedValues(Field.ENTRY_CLASS_NAME, modelBooleanQuery));
+	}
+
+	private void _testContributeWithInnerHits() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(objectDefinition.getObjectFieldBag());
+
+		KeywordQueryContributorHelper keywordQueryContributorHelper =
+			_mockKeywordQueryContributorHelper();
+		String keywords = RandomTestUtil.randomString();
+
+		List<String> innerHitsNames = _getInnerHitsNames(
+			_getFilteredQueries(
+				_contribute(
+					keywordQueryContributorHelper, keywords,
+					objectDefinition)));
+
+		Assert.assertFalse(innerHitsNames.isEmpty());
+
+		Assert.assertEquals(
+			innerHitsNames,
+			_getInnerHitsNames(
+				_getFilteredQueries(
+					_contribute(
+						keywordQueryContributorHelper, keywords,
+						objectDefinition))));
 	}
 
 	private void _testContributeWithLocalizedObjectEntryTitle()
