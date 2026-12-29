@@ -148,6 +148,7 @@ public class ObjectEntryKeywordQueryContributorTest {
 		_testContributeWithNestedIndexedObjectField();
 		_testContributeWithNonlocalizedField();
 		_testContributeWithObjectEntryTitle();
+		_testContributeWithObjectFieldsGroups();
 		_testContributeWithQuotedKeywords();
 		_testContributeWithSameObjectFieldNames();
 		_testContributeWithSearchByObjectView();
@@ -1353,6 +1354,54 @@ public class ObjectEntryKeywordQueryContributorTest {
 				keywordQueryContributorHelper, "alpha beta", objectDefinition));
 	}
 
+	private void _testContributeWithObjectFieldsGroups() throws Exception {
+		ObjectDefinition objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(
+			objectDefinition.getObjectFieldBag(),
+			_mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_LONG_TEXT,
+				ObjectFieldConstants.DB_TYPE_CLOB,
+				RandomTestUtil.randomString()),
+			_mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+				ObjectFieldConstants.DB_TYPE_STRING,
+				RandomTestUtil.randomString()));
+
+		Assert.assertEquals(
+			1,
+			_countNestedQueries(
+				_getFilteredQueries(
+					_contribute(
+						_mockKeywordQueryContributorHelper(),
+						RandomTestUtil.randomString(), objectDefinition))));
+
+		objectDefinition = _mockObjectDefinition();
+
+		_mockObjectFields(
+			objectDefinition.getObjectFieldBag(),
+			_mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_ASSIGNEE,
+				ObjectFieldConstants.DB_TYPE_LONG,
+				RandomTestUtil.randomString()),
+			_mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_INTEGER,
+				ObjectFieldConstants.DB_TYPE_INTEGER,
+				RandomTestUtil.randomString()),
+			_mockObjectField(
+				ObjectFieldConstants.BUSINESS_TYPE_LONG_INTEGER,
+				ObjectFieldConstants.DB_TYPE_LONG,
+				RandomTestUtil.randomString()));
+
+		Assert.assertEquals(
+			3,
+			_countNestedQueries(
+				_getFilteredQueries(
+					_contribute(
+						_mockKeywordQueryContributorHelper(), "123",
+						objectDefinition))));
+	}
+
 	private void _testContributeWithQuotedKeywords() throws Exception {
 		ObjectDefinition objectDefinition = _mockObjectDefinition();
 
@@ -1519,7 +1568,8 @@ public class ObjectEntryKeywordQueryContributorTest {
 			objectDefinition.getObjectFieldBag(), alphaObjectField,
 			_mockObjectField(
 				ObjectFieldConstants.BUSINESS_TYPE_TEXT,
-				ObjectFieldConstants.DB_TYPE_STRING, "beta"));
+				ObjectFieldConstants.DB_TYPE_STRING,
+				RandomTestUtil.randomString()));
 
 		String keywords = RandomTestUtil.randomString();
 
