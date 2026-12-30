@@ -805,6 +805,10 @@ public class ObjectDefinitionLocalServiceImpl
 			_objectDefinitionDeployer,
 			_objectDefinitionDeployerServiceRegistrationsMap, objectDefinition);
 
+		if (_serviceTrackerMap == null) {
+			return;
+		}
+
 		for (ObjectDefinitionDeployer objectDefinitionDeployer :
 				_serviceTrackerMap.keySet()) {
 
@@ -1147,13 +1151,15 @@ public class ObjectDefinitionLocalServiceImpl
 				_objectDefinitionDeployerServiceRegistrationsMap,
 				objectDefinition);
 
-			for (ObjectDefinitionDeployer objectDefinitionDeployer :
-					_serviceTrackerMap.keySet()) {
+			if (_serviceTrackerMap != null) {
+				for (ObjectDefinitionDeployer objectDefinitionDeployer :
+						_serviceTrackerMap.keySet()) {
 
-				_undeploy(
-					objectDefinitionDeployer,
-					_serviceTrackerMap.getService(objectDefinitionDeployer),
-					objectDefinition);
+					_undeploy(
+						objectDefinitionDeployer,
+						_serviceTrackerMap.getService(objectDefinitionDeployer),
+						objectDefinition);
+				}
 			}
 
 			_unregister(objectDefinition, _inactiveServiceRegistrationsMap);

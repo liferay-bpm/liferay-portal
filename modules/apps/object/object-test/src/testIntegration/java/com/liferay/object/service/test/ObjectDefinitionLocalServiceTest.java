@@ -179,6 +179,7 @@ import com.liferay.portal.kernel.service.ResourceActionLocalService;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalService;
 import com.liferay.portal.kernel.service.RoleLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
+import com.liferay.portal.kernel.service.ServiceWrapper;
 import com.liferay.portal.kernel.service.SystemEventLocalService;
 import com.liferay.portal.kernel.service.WorkflowDefinitionLinkLocalService;
 import com.liferay.portal.kernel.test.AssertUtils;
@@ -209,6 +210,7 @@ import com.liferay.portal.kernel.workflow.WorkflowConstants;
 import com.liferay.portal.kernel.workflow.WorkflowDefinition;
 import com.liferay.portal.language.override.model.PLOEntry;
 import com.liferay.portal.language.override.service.PLOEntryLocalService;
+import com.liferay.portal.spring.aop.AopInvocationHandler;
 import com.liferay.portal.test.log.LogCapture;
 import com.liferay.portal.test.log.LogEntry;
 import com.liferay.portal.test.log.LoggerTestUtil;
@@ -4081,6 +4083,41 @@ public class ObjectDefinitionLocalServiceTest {
 				).build());
 
 		_assertAttachmentObjectFieldPLOEntries(attachmentObjectField);
+
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
+	}
+
+	@Test
+	public void testPublishCustomObjectDefinitionWithoutServiceTrackerMap()
+		throws Exception {
+
+		AopInvocationHandler aopInvocationHandler =
+			ProxyUtil.fetchInvocationHandler(
+				_objectDefinitionLocalService, AopInvocationHandler.class);
+
+		Object objectDefinitionLocalServiceImpl =
+			aopInvocationHandler.getTarget();
+
+		while (objectDefinitionLocalServiceImpl instanceof ServiceWrapper) {
+			ServiceWrapper<?> serviceWrapper =
+				(ServiceWrapper<?>)objectDefinitionLocalServiceImpl;
+
+			objectDefinitionLocalServiceImpl =
+				serviceWrapper.getWrappedService();
+		}
+
+		ObjectDefinition objectDefinition = null;
+
+		try (AutoCloseable autoCloseable =
+				ReflectionTestUtil.setFieldValueWithAutoCloseable(
+					objectDefinitionLocalServiceImpl, "_serviceTrackerMap",
+					null)) {
+
+			objectDefinition = _publishCustomObjectDefinition();
+		}
+
+		Assert.assertTrue(objectDefinition.isApproved());
+		Assert.assertTrue(_hasTable(objectDefinition.getDBTableName()));
 
 		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
 	}
