@@ -3505,8 +3505,6 @@ public class DefaultObjectEntryManagerImplTest
 			ChronoUnit.MINUTES
 		);
 
-		Timestamp timestamp = Timestamp.valueOf(localDateTime);
-
 		User user = UserTestUtil.addOmniadminUser();
 
 		user.setTimeZoneId("America/Sao_Paulo");
@@ -3532,29 +3530,15 @@ public class DefaultObjectEntryManagerImplTest
 			},
 			ObjectDefinitionConstants.SCOPE_COMPANY);
 
-		assertEquals(
-			objectEntry2,
-			new ObjectEntry() {
-				{
-					setDisplayDate(timestamp);
-					setExpirationDate(timestamp);
-					setReviewDate(timestamp);
-				}
-			});
-
-		Assert.assertNotEquals(
-			objectEntry2,
-			new ObjectEntry() {
-				{
-					setDisplayDate(zonedTimestamp);
-					setExpirationDate(zonedTimestamp);
-					setReviewDate(zonedTimestamp);
-				}
-			});
+		Assert.assertEquals(zonedTimestamp, objectEntry2.getDisplayDate());
+		Assert.assertEquals(zonedTimestamp, objectEntry2.getExpirationDate());
+		Assert.assertEquals(zonedTimestamp, objectEntry2.getReviewDate());
 
 		_userLocalService.deleteUser(user);
 
 		// User UTC Timezone
+
+		Timestamp timestamp = Timestamp.valueOf(localDateTime);
 
 		ObjectEntry objectEntry1 = _defaultObjectEntryManager.addObjectEntry(
 			_simpleDTOConverterContext, objectDefinition,

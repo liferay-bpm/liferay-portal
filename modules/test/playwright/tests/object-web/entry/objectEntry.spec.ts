@@ -1489,7 +1489,7 @@ cmsTest.describe('Manage object entries schedule properties', () => {
 				'reviewDate',
 			]) {
 				expect(objectEntryRequestPayload[fieldName]).toMatch(
-					/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?Z$/
+					/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?Z$/
 				);
 			}
 
@@ -1637,6 +1637,77 @@ cmsTest.describe('Manage object entries schedule properties', () => {
 			).not.toBeVisible();
 		}
 	);
+
+	cmsTest.describe('with a time zone other than UTC', () => {
+		cmsTest.use({timezoneId: 'UTC'});
+
+		cmsTest.beforeEach(async ({accountSettingsPage}) => {
+			await accountSettingsPage.goToDisplaySettings();
+
+			await accountSettingsPage.setTimeZone('America/Sao_Paulo');
+		});
+
+		cmsTest(
+			'can publish an object entry with an expirationDate and a reviewDate typed in the time zone of the user',
+			{tag: '@LPD-122519'},
+			async ({apiHelpers, page, viewObjectEntriesPage}) => {
+				await viewObjectEntriesPage.goto(_objectDefinition.className);
+
+				await viewObjectEntriesPage.clickAddObjectEntry(
+					_objectDefinition.label['en_US']
+				);
+
+				// Type the expiration and review dates
+
+				const nextYear = new Date().getFullYear() + 1;
+
+				const typedDate = `10/31/${nextYear} 01:00 PM`;
+
+				await viewObjectEntriesPage.neverExpire.uncheck();
+
+				await viewObjectEntriesPage.expirationDateInput.fill(typedDate);
+
+				await page.keyboard.press('Escape');
+
+				await viewObjectEntriesPage.neverReview.uncheck();
+
+				await viewObjectEntriesPage.reviewDateInput.fill(typedDate);
+
+				await page.keyboard.press('Escape');
+
+				// Publish twice and check that the dates do not move
+
+				for (let i = 0; i < 2; i++) {
+					await viewObjectEntriesPage.choosePublicationOption(
+						'publish'
+					);
+
+					await waitForAlert(page);
+
+					await expect(
+						viewObjectEntriesPage.expirationDateInput
+					).toHaveValue(typedDate);
+					await expect(
+						viewObjectEntriesPage.reviewDateInput
+					).toHaveValue(typedDate);
+
+					const {items} =
+						await apiHelpers.objectEntry.getObjectDefinitionObjectEntries(
+							'c/' + _objectDefinition.name.toLowerCase() + 's'
+						);
+
+					for (const date of [
+						items[0].expirationDate,
+						items[0].reviewDate,
+					]) {
+						expect(new Date(date).toISOString()).toBe(
+							`${nextYear}-10-31T16:00:00.000Z`
+						);
+					}
+				}
+			}
+		);
+	});
 });
 
 test.describe('can use bulk on object entries', () => {
