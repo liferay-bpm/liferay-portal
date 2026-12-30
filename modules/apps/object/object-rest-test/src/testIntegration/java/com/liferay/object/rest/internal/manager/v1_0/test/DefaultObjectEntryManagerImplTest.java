@@ -6627,12 +6627,13 @@ public class DefaultObjectEntryManagerImplTest
 
 		// Check the account entry IDs limit
 
-		AccountEntry accountEntry3 = _addAccountEntry();
-
 		Organization organization3 = OrganizationTestUtil.addOrganization();
 
 		_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
 		_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
+
+		AccountEntry accountEntry3 = _addAccountEntry();
+
 		_addAccountEntryOrganizationRel(accountEntry3, organization3);
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
