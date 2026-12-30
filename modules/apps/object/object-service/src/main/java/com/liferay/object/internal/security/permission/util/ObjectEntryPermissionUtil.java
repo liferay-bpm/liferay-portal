@@ -5,21 +5,34 @@
 
 package com.liferay.object.internal.security.permission.util;
 
+import com.liferay.account.constants.AccountConstants;
 import com.liferay.account.model.AccountEntry;
 import com.liferay.account.model.AccountEntryOrganizationRel;
+import com.liferay.account.model.AccountEntryOrganizationRelTable;
 import com.liferay.account.service.AccountEntryOrganizationRelLocalServiceUtil;
+import com.liferay.account.service.AccountEntryUserRelLocalServiceUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.petra.sql.dsl.DynamicObjectDefinitionTable;
+import com.liferay.petra.sql.dsl.DSLFunctionFactoryUtil;
+import com.liferay.petra.sql.dsl.DSLQueryFactoryUtil;
+import com.liferay.petra.sql.dsl.Table;
 import com.liferay.petra.sql.dsl.expression.Predicate;
+import com.liferay.petra.sql.dsl.query.DSLQuery;
+import com.liferay.petra.sql.dsl.spi.expression.Scalar;
+import com.liferay.petra.string.StringPool;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.Organization;
+import com.liferay.portal.kernel.model.OrganizationTable;
 import com.liferay.portal.kernel.model.ResourceConstants;
+import com.liferay.portal.kernel.model.Users_OrgsTable;
 import com.liferay.portal.kernel.security.permission.InlineSQLHelper;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionThreadLocal;
 import com.liferay.portal.kernel.service.ResourceLocalServiceUtil;
 import com.liferay.portal.kernel.service.ResourcePermissionLocalServiceUtil;
+import com.liferay.portal.kernel.util.ArrayUtil;
+import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
 import java.util.Arrays;
 
@@ -51,6 +64,42 @@ public class ObjectEntryPermissionUtil {
 		return inlineSQLHelper.getPermissionWherePredicate(
 			objectDefinition.getClassName(),
 			dynamicObjectDefinitionTable.getPrimaryKeyColumn(), groupId);
+	}
+
+	public static DSLQuery getUserOrganizationIdsDSLQuery(long userId) {
+		Table<OrganizationTable> tempOrganizationTable =
+			DSLQueryFactoryUtil.select(
+				OrganizationTable.INSTANCE.companyId,
+				OrganizationTable.INSTANCE.treePath
+			).from(
+				OrganizationTable.INSTANCE
+			).innerJoinON(
+				Users_OrgsTable.INSTANCE,
+				Users_OrgsTable.INSTANCE.organizationId.eq(
+					OrganizationTable.INSTANCE.organizationId)
+			).where(
+				Users_OrgsTable.INSTANCE.userId.eq(userId)
+			).as(
+				"tempOrganizationTable", OrganizationTable.INSTANCE
+			);
+
+		return DSLQueryFactoryUtil.select(
+			OrganizationTable.INSTANCE.organizationId
+		).from(
+			OrganizationTable.INSTANCE
+		).innerJoinON(
+			tempOrganizationTable,
+			OrganizationTable.INSTANCE.companyId.eq(
+				tempOrganizationTable.getColumn("companyId", Long.class)
+			).and(
+				OrganizationTable.INSTANCE.treePath.like(
+					DSLFunctionFactoryUtil.concat(
+						DSLFunctionFactoryUtil.castText(
+							tempOrganizationTable.getColumn(
+								"treePath", String.class)),
+						new Scalar<>(StringPool.PERCENT)))
+			)
+		);
 	}
 
 	public static boolean hasAccountEntryPermission(
@@ -92,6 +141,48 @@ public class ObjectEntryPermissionUtil {
 					return true;
 				}
 			}
+		}
+
+		return false;
+	}
+
+	public static boolean isUserAccountEntry(
+		AccountEntry accountEntry, long userId) {
+
+		if ((accountEntry.getParentAccountEntryId() !=
+				AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT) ||
+			(accountEntry.getStatus() != WorkflowConstants.STATUS_APPROVED) ||
+			!ArrayUtil.contains(
+				AccountConstants.ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
+				accountEntry.getType())) {
+
+			return false;
+		}
+
+		if ((accountEntry.getUserId() == userId) ||
+			AccountEntryUserRelLocalServiceUtil.hasAccountEntryUserRel(
+				accountEntry.getAccountEntryId(), userId)) {
+
+			return true;
+		}
+
+		int accountEntryOrganizationRelsCount =
+			AccountEntryOrganizationRelLocalServiceUtil.dslQueryCount(
+				DSLQueryFactoryUtil.count(
+				).from(
+					AccountEntryOrganizationRelTable.INSTANCE
+				).where(
+					AccountEntryOrganizationRelTable.INSTANCE.accountEntryId.eq(
+						accountEntry.getAccountEntryId()
+					).and(
+						AccountEntryOrganizationRelTable.INSTANCE.
+							organizationId.in(
+								getUserOrganizationIdsDSLQuery(userId))
+					)
+				));
+
+		if (accountEntryOrganizationRelsCount > 0) {
+			return true;
 		}
 
 		return false;

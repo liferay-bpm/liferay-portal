@@ -5,7 +5,6 @@
 
 package com.liferay.object.service.impl;
 
-import com.liferay.account.constants.AccountConstants;
 import com.liferay.account.model.AccountEntry;
 import com.liferay.account.service.AccountEntryLocalService;
 import com.liferay.document.library.kernel.service.DLAppService;
@@ -36,7 +35,6 @@ import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
 import com.liferay.portal.aop.AopService;
 import com.liferay.portal.configuration.module.configuration.ConfigurationProvider;
-import com.liferay.portal.kernel.dao.orm.QueryUtil;
 import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONFactory;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -69,9 +67,7 @@ import com.liferay.portal.kernel.transaction.Propagation;
 import com.liferay.portal.kernel.transaction.TransactionConfig;
 import com.liferay.portal.kernel.transaction.TransactionInvokerUtil;
 import com.liferay.portal.kernel.transaction.Transactional;
-import com.liferay.portal.kernel.util.ArrayUtil;
 import com.liferay.portal.kernel.util.GetterUtil;
-import com.liferay.portal.kernel.util.ListUtil;
 import com.liferay.portal.kernel.util.MapUtil;
 import com.liferay.portal.kernel.workflow.WorkflowConstants;
 
@@ -774,16 +770,13 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 				rootObjectEntry.getValues(), objectField.getName());
 		}
 
-		long[] accountEntryIds = ListUtil.toLongArray(
-			_accountEntryLocalService.getUserAccountEntries(
-				getUserId(), AccountConstants.PARENT_ACCOUNT_ENTRY_ID_DEFAULT,
-				null,
-				AccountConstants.ACCOUNT_ENTRY_TYPES_DEFAULT_ALLOWED_TYPES,
-				WorkflowConstants.STATUS_APPROVED, QueryUtil.ALL_POS,
-				QueryUtil.ALL_POS),
-			AccountEntry::getAccountEntryId);
+		AccountEntry accountEntry = _accountEntryLocalService.fetchAccountEntry(
+			accountEntryId);
 
-		if (!ArrayUtil.contains(accountEntryIds, accountEntryId)) {
+		if ((accountEntry == null) ||
+			!ObjectEntryPermissionUtil.isUserAccountEntry(
+				accountEntry, getUserId())) {
+
 			throw new ObjectDefinitionAccountEntryRestrictedException(
 				StringBundler.concat(
 					"User ", getUserId(),
@@ -791,8 +784,7 @@ public class ObjectEntryServiceImpl extends ObjectEntryServiceBaseImpl {
 		}
 
 		if (ObjectEntryPermissionUtil.hasAccountEntryPermission(
-				_accountEntryLocalService.getAccountEntry(accountEntryId),
-				ObjectActionKeys.ADD_OBJECT_ENTRY,
+				accountEntry, ObjectActionKeys.ADD_OBJECT_ENTRY,
 				objectDefinition.getResourceName(), permissionChecker)) {
 
 			return;

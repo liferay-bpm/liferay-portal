@@ -98,6 +98,7 @@ import com.liferay.object.internal.filter.parser.DateRangeObjectFilterParser;
 import com.liferay.object.internal.filter.parser.EqualityOperatorsObjectFilterParser;
 import com.liferay.object.internal.filter.parser.InclusionOperatorsObjectFilterParser;
 import com.liferay.object.internal.filter.parser.ObjectFilterParser;
+import com.liferay.object.internal.security.permission.util.ObjectEntryPermissionUtil;
 import com.liferay.object.internal.sort.SortDSLQueryVisitor;
 import com.liferay.object.internal.sort.util.ObjectEntryFieldSortUtil;
 import com.liferay.object.model.ObjectDefinition;
@@ -170,7 +171,7 @@ import com.liferay.petra.sql.dsl.query.FromStep;
 import com.liferay.petra.sql.dsl.query.GroupByStep;
 import com.liferay.petra.sql.dsl.query.JoinStep;
 import com.liferay.petra.sql.dsl.query.LimitStep;
-import com.liferay.petra.sql.dsl.spi.expression.Scalar;
+import com.liferay.petra.sql.dsl.spi.ast.DefaultASTNodeListener;
 import com.liferay.petra.sql.dsl.spi.query.QueryExpression;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
@@ -210,12 +211,10 @@ import com.liferay.portal.kernel.model.Company;
 import com.liferay.portal.kernel.model.Group;
 import com.liferay.portal.kernel.model.GroupConstants;
 import com.liferay.portal.kernel.model.ModelWrapper;
-import com.liferay.portal.kernel.model.OrganizationTable;
 import com.liferay.portal.kernel.model.ResourceConstants;
 import com.liferay.portal.kernel.model.SystemEventConstants;
 import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.model.UserNotificationDeliveryConstants;
-import com.liferay.portal.kernel.model.Users_OrgsTable;
 import com.liferay.portal.kernel.model.WorkflowInstanceLink;
 import com.liferay.portal.kernel.model.role.RoleConstants;
 import com.liferay.portal.kernel.module.service.Snapshot;
@@ -1237,7 +1236,7 @@ public class ObjectEntryLocalServiceImpl
 			table.getColumn(objectField.getDBColumnName())
 		);
 
-		for (Object[] values : (List<Object[]>)dslQuery(dslQuery)) {
+		for (Object[] values : (List<Object[]>)_dslQuery(dslQuery)) {
 			aggregationCounts.put(
 				GetterUtil.getObject(values[0]), GetterUtil.getLong(values[1]));
 		}
@@ -1392,7 +1391,7 @@ public class ObjectEntryLocalServiceImpl
 			_log.debug("Get many to many related object entries: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQuery(dslQuery);
+		return _dslQuery(dslQuery);
 	}
 
 	@Override
@@ -1412,7 +1411,7 @@ public class ObjectEntryLocalServiceImpl
 				"Get many to many related object entries count: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQueryCount(dslQuery);
+		return _dslQueryCount(dslQuery);
 	}
 
 	@Override
@@ -1591,7 +1590,7 @@ public class ObjectEntryLocalServiceImpl
 
 		Map<Object, Long> aggregationCounts = new HashMap<>();
 
-		for (Object[] values : (List<Object[]>)dslQuery(dslQuery)) {
+		for (Object[] values : (List<Object[]>)_dslQuery(dslQuery)) {
 			aggregationCounts.put(
 				GetterUtil.getObject(values[0]), GetterUtil.getLong(values[1]));
 		}
@@ -1695,8 +1694,7 @@ public class ObjectEntryLocalServiceImpl
 		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
 
 		return TransformUtil.transform(
-			objectEntryPersistence.dslQuery(
-				_applyOrderBy(dslQuery, objectDefinition, sorts)),
+			_dslQuery(_applyOrderBy(dslQuery, objectDefinition, sorts)),
 			value -> (Long)_getResult(
 				value, objectFieldBag,
 				dynamicObjectDefinitionTable.getPrimaryKeyColumn()));
@@ -1725,7 +1723,7 @@ public class ObjectEntryLocalServiceImpl
 			_objectRelationshipPersistence.findByPrimaryKey(
 				objectRelationshipId);
 
-		return objectEntryPersistence.dslQuery(
+		return _dslQuery(
 			_applyOrderBy(
 				dslQuery,
 				_objectDefinitionPersistence.findByPrimaryKey(
@@ -1749,7 +1747,7 @@ public class ObjectEntryLocalServiceImpl
 			_log.debug("Get related object entries count: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQueryCount(dslQuery);
+		return _dslQueryCount(dslQuery);
 	}
 
 	@Override
@@ -2084,7 +2082,7 @@ public class ObjectEntryLocalServiceImpl
 			Predicate predicate)
 		throws PortalException {
 
-		return objectEntryPersistence.dslQueryCount(
+		return _dslQueryCount(
 			_getObjectEntriesGroupByStep(
 				companyId,
 				DSLQueryFactoryUtil.countDistinct(
@@ -2107,7 +2105,7 @@ public class ObjectEntryLocalServiceImpl
 		if (_isObjectEntryTableRequired(
 				objectDefinition, Collections.emptySet(), predicate)) {
 
-			return objectEntryPersistence.dslQueryCount(
+			return _dslQueryCount(
 				_getObjectEntriesLimitStep(
 					false, DSLQueryFactoryUtil.count(), groupIds,
 					objectDefinition, Collections.emptySet(), predicate,
@@ -2127,7 +2125,7 @@ public class ObjectEntryLocalServiceImpl
 					_getUnlistedPredicate(objectDefinition, preferApproved),
 					Collections.emptySet(), predicate)));
 
-		return objectEntryPersistence.dslQueryCount(
+		return _dslQueryCount(
 			_getObjectEntriesLimitStep(
 				false, fromDynamicObjectDefinitionTable,
 				DSLQueryFactoryUtil.select(
@@ -2928,6 +2926,35 @@ public class ObjectEntryLocalServiceImpl
 
 	@Reference
 	protected ConfigurationProvider configurationProvider;
+
+	private Predicate _addAccountEntryIdsOrGetPredicate(
+		Set<Long> accountEntryIds, Column<?, Long> column, JoinStep joinStep,
+		Predicate predicate) {
+
+		int remainingAccountEntryIdsCount =
+			_getMaxAccountEntryIdsCount() - accountEntryIds.size();
+
+		List<Long> curAccountEntryIds = dslQuery(
+			joinStep.where(
+				predicate
+			).limit(
+				0, remainingAccountEntryIdsCount + 1
+			));
+
+		if (curAccountEntryIds.size() <= remainingAccountEntryIdsCount) {
+			accountEntryIds.addAll(curAccountEntryIds);
+
+			return null;
+		}
+
+		return column.in(
+			joinStep.where(
+				AccountEntryTable.INSTANCE.accountEntryId.eq(
+					column
+				).and(
+					predicate
+				)));
+	}
 
 	private void _addDLFileEntries(
 			Map<ObjectField, Set<DLFileEntry>> dlFileEntriesMap, long groupId,
@@ -4419,6 +4446,16 @@ public class ObjectEntryLocalServiceImpl
 		}
 	}
 
+	private <T> T _dslQuery(DSLQuery dslQuery) {
+		return objectEntryPersistence.dslQuery(
+			dslQuery, _isFinderCacheEnabled(dslQuery));
+	}
+
+	private int _dslQueryCount(DSLQuery dslQuery) {
+		return objectEntryPersistence.dslQueryCount(
+			dslQuery, _isFinderCacheEnabled(dslQuery));
+	}
+
 	private void _executeObjectActions(
 		long companyId, String objectActionTriggerKey,
 		ObjectDefinition objectDefinition, ObjectEntry objectEntry,
@@ -4701,7 +4738,8 @@ public class ObjectEntryLocalServiceImpl
 			});
 	}
 
-	private DSLQuery _getAccountEntriesDSLQuery(long companyId, long userId)
+	private Predicate _getAccountEntriesPredicate(
+			Column<?, Long> column, long companyId, long userId)
 		throws PortalException {
 
 		JoinStep joinStep = DSLQueryFactoryUtil.select(
@@ -4713,77 +4751,60 @@ public class ObjectEntryLocalServiceImpl
 		if (_roleLocalService.hasUserRole(
 				userId, companyId, RoleConstants.ADMINISTRATOR, true)) {
 
-			return joinStep.where(
-				AccountEntryTable.INSTANCE.companyId.eq(
-					companyId
-				).and(
-					AccountEntryTable.INSTANCE.status.eq(
-						WorkflowConstants.STATUS_APPROVED)
-				));
+			return column.in(
+				joinStep.where(
+					AccountEntryTable.INSTANCE.companyId.eq(
+						companyId
+					).and(
+						AccountEntryTable.INSTANCE.status.eq(
+							WorkflowConstants.STATUS_APPROVED)
+					)));
 		}
 
-		Table<OrganizationTable> tempOrganizationTable =
-			DSLQueryFactoryUtil.select(
-				OrganizationTable.INSTANCE.companyId,
-				OrganizationTable.INSTANCE.treePath
-			).from(
-				OrganizationTable.INSTANCE
-			).innerJoinON(
-				Users_OrgsTable.INSTANCE,
-				Users_OrgsTable.INSTANCE.organizationId.eq(
-					OrganizationTable.INSTANCE.organizationId)
-			).where(
-				Users_OrgsTable.INSTANCE.userId.eq(userId)
-			).as(
-				"tempOrganizationTable", OrganizationTable.INSTANCE
-			);
+		Set<Long> accountEntryIds = new HashSet<>();
 
-		return joinStep.innerJoinON(
-			AccountEntryOrganizationRelTable.INSTANCE,
-			AccountEntryOrganizationRelTable.INSTANCE.accountEntryId.eq(
-				AccountEntryTable.INSTANCE.accountEntryId)
-		).where(
+		Predicate predicate = _addAccountEntryIdsOrGetPredicate(
+			accountEntryIds, column,
+			joinStep.innerJoinON(
+				AccountEntryOrganizationRelTable.INSTANCE,
+				AccountEntryOrganizationRelTable.INSTANCE.accountEntryId.eq(
+					AccountEntryTable.INSTANCE.accountEntryId)),
 			AccountEntryOrganizationRelTable.INSTANCE.organizationId.in(
-				DSLQueryFactoryUtil.selectDistinct(
-					OrganizationTable.INSTANCE.organizationId
-				).from(
-					OrganizationTable.INSTANCE
-				).innerJoinON(
-					tempOrganizationTable,
-					OrganizationTable.INSTANCE.companyId.eq(
-						tempOrganizationTable.getColumn("companyId", Long.class)
-					).and(
-						OrganizationTable.INSTANCE.treePath.like(
-							DSLFunctionFactoryUtil.concat(
-								DSLFunctionFactoryUtil.castText(
-									tempOrganizationTable.getColumn(
-										"treePath", String.class)),
-								new Scalar<>(StringPool.PERCENT)))
-					)
-				)
+				ObjectEntryPermissionUtil.getUserOrganizationIdsDSLQuery(userId)
 			).and(
 				_getAccountEntryWherePredicate()
-			)
-		).union(
-			joinStep.where(
+			));
+
+		predicate = Predicate.or(
+			predicate,
+			_addAccountEntryIdsOrGetPredicate(
+				accountEntryIds, column, joinStep,
 				AccountEntryTable.INSTANCE.userId.eq(
 					userId
 				).and(
 					_getAccountEntryWherePredicate()
-				))
-		).union(
-			joinStep.innerJoinON(
-				AccountEntryUserRelTable.INSTANCE,
-				AccountEntryUserRelTable.INSTANCE.accountEntryId.eq(
-					AccountEntryTable.INSTANCE.accountEntryId)
-			).where(
+				)));
+
+		predicate = Predicate.or(
+			predicate,
+			_addAccountEntryIdsOrGetPredicate(
+				accountEntryIds, column,
+				joinStep.innerJoinON(
+					AccountEntryUserRelTable.INSTANCE,
+					AccountEntryUserRelTable.INSTANCE.accountEntryId.eq(
+						AccountEntryTable.INSTANCE.accountEntryId)),
 				AccountEntryUserRelTable.INSTANCE.accountUserId.eq(
 					userId
 				).and(
 					_getAccountEntryWherePredicate()
-				)
-			)
-		);
+				)));
+
+		if (accountEntryIds.isEmpty()) {
+			return predicate;
+		}
+
+		return Predicate.or(
+			predicate, column.in(accountEntryIds.toArray(new Long[0])));
 	}
 
 	private Predicate _getAccountEntryWherePredicate() {
@@ -5671,6 +5692,14 @@ public class ObjectEntryLocalServiceImpl
 		);
 	}
 
+	private int _getMaxAccountEntryIdsCount() {
+		return Math.min(
+			10000,
+			Math.min(
+				DBManagerUtil.getDBInMaxParameters(),
+				DBManagerUtil.getDBMaxParameters() / 4));
+	}
+
 	private GroupByStep _getObjectEntriesGroupByStep(
 			long companyId, FromStep fromStep, Long[] groupIds,
 			Long[] objectDefinitionIds, Predicate predicate)
@@ -5964,8 +5993,7 @@ public class ObjectEntryLocalServiceImpl
 
 	private Predicate _getPermissionWherePredicate(
 			DynamicObjectDefinitionTable dynamicObjectDefinitionTable,
-			long groupId, Column<?, Long> primaryKeyColumn,
-			long rootObjectDefinitionId)
+			long groupId, long rootObjectDefinitionId)
 		throws PortalException {
 
 		ObjectDefinition objectDefinition =
@@ -5981,6 +6009,9 @@ public class ObjectEntryLocalServiceImpl
 			return null;
 		}
 
+		Column<?, Long> primaryKeyColumn =
+			ObjectEntryTable.INSTANCE.headObjectEntryId;
+
 		if (rootObjectDefinitionId != 0L) {
 			objectDefinition = _objectDefinitionPersistence.findByPrimaryKey(
 				rootObjectDefinitionId);
@@ -5988,45 +6019,10 @@ public class ObjectEntryLocalServiceImpl
 			primaryKeyColumn = ObjectEntryTable.INSTANCE.rootObjectEntryId;
 		}
 
-		Predicate individualScopePredicate =
-			_inlineSQLHelper.getPermissionWherePredicate(
-				objectDefinition.getClassName(), primaryKeyColumn, groupId);
-
-		if (individualScopePredicate == null) {
-			return null;
-		}
-
-		if (!objectDefinition.isAccountEntryRestricted()) {
-			return individualScopePredicate;
-		}
-
-		ObjectField objectField = _objectFieldPersistence.findByPrimaryKey(
-			objectDefinition.getAccountEntryRestrictedObjectFieldId());
-
-		Table<?> table = _objectFieldLocalService.getTable(
-			objectDefinition.getObjectDefinitionId(), objectField.getName());
-
-		Column<?, Long> column = (Column<?, Long>)table.getColumn(
-			objectField.getDBColumnName());
-
-		return individualScopePredicate.or(
-			column.in(
-				_getAccountEntriesDSLQuery(
-					objectDefinition.getCompanyId(),
-					permissionChecker.getUserId())
-			).withParentheses()
-		).withParentheses();
-	}
-
-	private Predicate _getPermissionWherePredicate(
-			DynamicObjectDefinitionTable dynamicObjectDefinitionTable,
-			long groupId, long rootObjectDefinitionId)
-		throws PortalException {
-
 		return _getPermissionWherePredicate(
-			dynamicObjectDefinitionTable, groupId,
-			ObjectEntryTable.INSTANCE.headObjectEntryId,
-			rootObjectDefinitionId);
+			_inlineSQLHelper.getPermissionWherePredicate(
+				objectDefinition.getClassName(), primaryKeyColumn, groupId),
+			objectDefinition, permissionChecker.getUserId());
 	}
 
 	private Predicate _getPermissionWherePredicate(
@@ -6034,22 +6030,35 @@ public class ObjectEntryLocalServiceImpl
 			Long[] groupIds, Column<?, Long> primaryKeyColumn)
 		throws PortalException {
 
-		Predicate permissionWherePredicate = null;
+		PermissionChecker permissionChecker =
+			PermissionThreadLocal.getPermissionChecker();
 
-		for (Long groupId : groupIds) {
-			if (permissionWherePredicate == null) {
-				permissionWherePredicate = _getPermissionWherePredicate(
-					dynamicObjectDefinitionTable, groupId, primaryKeyColumn, 0);
-			}
-			else {
-				permissionWherePredicate = permissionWherePredicate.or(
-					_getPermissionWherePredicate(
-						dynamicObjectDefinitionTable, groupId, primaryKeyColumn,
-						0));
-			}
+		if (permissionChecker == null) {
+			return null;
 		}
 
-		return permissionWherePredicate;
+		ObjectDefinition objectDefinition =
+			dynamicObjectDefinitionTable.getObjectDefinition();
+
+		Predicate individualScopePredicate = null;
+
+		for (Long groupId : groupIds) {
+			if (!_inlineSQLHelper.isEnabled(
+					objectDefinition.getCompanyId(), groupId)) {
+
+				continue;
+			}
+
+			individualScopePredicate = Predicate.or(
+				individualScopePredicate,
+				_inlineSQLHelper.getPermissionWherePredicate(
+					objectDefinition.getClassName(), primaryKeyColumn,
+					groupId));
+		}
+
+		return _getPermissionWherePredicate(
+			individualScopePredicate, objectDefinition,
+			permissionChecker.getUserId());
 	}
 
 	private Predicate _getPermissionWherePredicate(
@@ -6103,6 +6112,35 @@ public class ObjectEntryLocalServiceImpl
 		}
 
 		return Predicate.withParentheses(permissionWherePredicate);
+	}
+
+	private Predicate _getPermissionWherePredicate(
+			Predicate individualScopePredicate,
+			ObjectDefinition objectDefinition, long userId)
+		throws PortalException {
+
+		if (individualScopePredicate == null) {
+			return null;
+		}
+
+		if (!objectDefinition.isAccountEntryRestricted()) {
+			return individualScopePredicate.withParentheses();
+		}
+
+		ObjectField objectField = _objectFieldPersistence.findByPrimaryKey(
+			objectDefinition.getAccountEntryRestrictedObjectFieldId());
+
+		Table<?> table = _objectFieldLocalService.getTable(
+			objectDefinition.getObjectDefinitionId(), objectField.getName());
+
+		Column<?, Long> column = (Column<?, Long>)table.getColumn(
+			objectField.getDBColumnName());
+
+		return individualScopePredicate.or(
+			Predicate.withParentheses(
+				_getAccountEntriesPredicate(
+					column, objectDefinition.getCompanyId(), userId))
+		).withParentheses();
 	}
 
 	private Column<?, Long> _getPrimaryKeyColumn(
@@ -7339,6 +7377,24 @@ public class ObjectEntryLocalServiceImpl
 		}
 
 		return false;
+	}
+
+	private boolean _isFinderCacheEnabled(DSLQuery dslQuery) {
+		DefaultASTNodeListener defaultASTNodeListener =
+			new DefaultASTNodeListener();
+
+		dslQuery.toSQL(
+			string -> {
+			},
+			defaultASTNodeListener);
+
+		List<Object> scalarValues = defaultASTNodeListener.getScalarValues();
+
+		if (scalarValues.size() > 1000) {
+			return false;
+		}
+
+		return true;
 	}
 
 	private boolean _isObjectEntryTableRequired(

@@ -644,4 +644,4 @@ public interface ObjectEntryLocalService
 		throws PortalException;
 
 }
-// LIFERAY-SERVICE-BUILDER-HASH:-610519906
+// LIFERAY-SERVICE-BUILDER-HASH:1543948694
