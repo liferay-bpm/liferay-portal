@@ -1521,12 +1521,12 @@ public class ObjectEntryServiceTest {
 
 		_assertGetObjectEntryFailure(objectEntry3);
 
+		AccountEntry accountEntry3 = _addAccountEntry(
+			TestPropsValues.getUserId());
+
 		Organization suborganization = OrganizationTestUtil.addOrganization(
 			organization.getOrganizationId(), RandomTestUtil.randomString(),
 			false);
-
-		AccountEntry accountEntry3 = _addAccountEntry(
-			TestPropsValues.getUserId());
 
 		_accountEntryOrganizationRelLocalService.addAccountEntryOrganizationRel(
 			accountEntry3.getAccountEntryId(),
