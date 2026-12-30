@@ -79,6 +79,7 @@ import com.liferay.object.exception.NoSuchObjectDefinitionException;
 import com.liferay.object.exception.NoSuchObjectEntryException;
 import com.liferay.object.exception.ObjectEntryGroupIdException;
 import com.liferay.object.exception.ObjectEntryStatusException;
+import com.liferay.object.exception.ObjectEntryValidationException;
 import com.liferay.object.exception.ObjectEntryValuesException;
 import com.liferay.object.exception.ObjectFieldReadOnlyException;
 import com.liferay.object.exception.ObjectValidationRuleEngineException;
@@ -8922,6 +8923,7 @@ public class ObjectEntryLocalServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-123186")
 	public void testPartialUpdateObjectEntryWithAttachmentObjectField()
 		throws Exception {
 
@@ -8956,6 +8958,9 @@ public class ObjectEntryLocalServiceTest {
 				"No FileEntry exists with the key {fileEntryId=",
 				persistedFileEntryId, "}"),
 			() -> _dlAppLocalService.getFileEntry(persistedFileEntryId));
+
+		_testPartialUpdateObjectEntryWithAttachmentObjectFieldAndDeletedDLFileEntry();
+		_testPartialUpdateObjectEntryWithLocalizedAttachmentObjectFieldAndDeletedDLFileEntry();
 	}
 
 	@FeatureFlag("LPD-72278")
@@ -10063,6 +10068,7 @@ public class ObjectEntryLocalServiceTest {
 	}
 
 	@Test
+	@TestInfo("LPD-123186")
 	public void testUpdateObjectEntryWithAttachmentObjectField()
 		throws Exception {
 
@@ -10116,6 +10122,8 @@ public class ObjectEntryLocalServiceTest {
 			cmsBasicDocumentFileEntryId,
 			cmsBasicDocumentDLFileEntry.getClassName(),
 			cmsBasicDocumentDLFileEntry.getClassPK());
+
+		_testUpdateObjectEntryWithAttachmentObjectFieldAndDeletedDLFileEntry();
 	}
 
 	@Test
@@ -11594,6 +11602,51 @@ public class ObjectEntryLocalServiceTest {
 
 		_objectRelationshipLocalService.deleteObjectRelationship(
 			objectRelationship);
+	}
+
+	@Test
+	@TestInfo("LPD-123186")
+	public void testValidate() throws Exception {
+		DLFileEntry dlFileEntry = _addDLFileEntry();
+		ObjectField objectField = _addAttachmentObjectField(
+			ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA);
+
+		_dlAppLocalService.deleteFileEntry(dlFileEntry.getFileEntryId());
+
+		ObjectEntry objectEntry = _objectEntryLocalService.createObjectEntry(0);
+
+		objectEntry.setObjectDefinitionId(
+			_objectDefinition.getObjectDefinitionId());
+		objectEntry.setValues(
+			HashMapBuilder.<String, Serializable>put(
+				objectField.getName(), dlFileEntry.getFileEntryId()
+			).build());
+
+		try {
+			_objectEntryLocalService.validate(
+				0, objectEntry, Collections.emptyList(),
+				ServiceContextTestUtil.getServiceContext(),
+				TestPropsValues.getUserId());
+
+			Assert.fail();
+		}
+		catch (ObjectEntryValidationException objectEntryValidationException) {
+			List<ObjectEntryValidationException.ValidationError>
+				validationErrors =
+					objectEntryValidationException.getValidationErrors();
+
+			ObjectEntryValidationException.ValidationError validationError =
+				validationErrors.get(0);
+
+			Assert.assertEquals(
+				String.format(
+					"The value is invalid for object field \"%s\"",
+					objectField.getName()),
+				validationError.getErrorMessage());
+
+			Assert.assertEquals(
+				validationErrors.toString(), 1, validationErrors.size());
+		}
 	}
 
 	@Rule
@@ -14481,6 +14534,137 @@ public class ObjectEntryLocalServiceTest {
 			assetEntry.getCategoryIds());
 	}
 
+	private void _testPartialUpdateObjectEntryWithAttachmentObjectFieldAndDeletedDLFileEntry()
+		throws Exception {
+
+		DLFileEntry dlFileEntry1 = _addDLFileEntry();
+		ObjectField objectField = _addAttachmentObjectField(
+			ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA);
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			dlFileEntry1.getFileEntryId(), objectField.getName());
+
+		_dlAppLocalService.deleteFileEntry(dlFileEntry1.getFileEntryId());
+
+		String firstName = RandomTestUtil.randomString();
+
+		_objectEntryLocalService.partialUpdateObjectEntry(
+			TestPropsValues.getUserId(), objectEntry.getObjectEntryId(),
+			objectEntry.getObjectEntryFolderId(),
+			HashMapBuilder.<String, Serializable>put(
+				objectField.getName(), dlFileEntry1.getFileEntryId()
+			).put(
+				"firstName", firstName
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		Map<String, Serializable> values = _objectEntryLocalService.getValues(
+			objectEntry.getObjectEntryId());
+
+		Assert.assertEquals(firstName, values.get("firstName"));
+		Assert.assertEquals(
+			dlFileEntry1.getFileEntryId(),
+			MapUtil.getLong(values, objectField.getName()));
+
+		DLFileEntry dlFileEntry2 = _addDLFileEntry();
+
+		_dlAppLocalService.deleteFileEntry(dlFileEntry2.getFileEntryId());
+
+		AssertUtils.assertFailure(
+			ObjectEntryValuesException.InvalidValue.class,
+			String.format(
+				"The value is invalid for object field \"%s\"",
+				objectField.getName()),
+			() -> _objectEntryLocalService.partialUpdateObjectEntry(
+				TestPropsValues.getUserId(), objectEntry.getObjectEntryId(),
+				objectEntry.getObjectEntryFolderId(),
+				HashMapBuilder.<String, Serializable>put(
+					objectField.getName(), dlFileEntry2.getFileEntryId()
+				).build(),
+				ServiceContextTestUtil.getServiceContext()));
+	}
+
+	private void _testPartialUpdateObjectEntryWithLocalizedAttachmentObjectFieldAndDeletedDLFileEntry()
+		throws Exception {
+
+		DLFileEntry dlFileEntry1 = _addDLFileEntry();
+		DLFileEntry dlFileEntry2 = _addDLFileEntry();
+		ObjectField objectField = _addCustomObjectField(
+			new AttachmentObjectFieldBuilder(
+			).labelMap(
+				RandomTestUtil.randomLocaleStringMap()
+			).localized(
+				true
+			).name(
+				"a" + RandomTestUtil.randomString()
+			).objectDefinitionId(
+				_objectDefinition.getObjectDefinitionId()
+			).objectFieldSettings(
+				Arrays.asList(
+					new ObjectFieldSettingBuilder(
+					).name(
+						ObjectFieldSettingConstants.
+							NAME_ACCEPTED_FILE_EXTENSIONS
+					).value(
+						"txt"
+					).build(),
+					new ObjectFieldSettingBuilder(
+					).name(
+						ObjectFieldSettingConstants.NAME_FILE_SOURCE
+					).value(
+						ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA
+					).build(),
+					new ObjectFieldSettingBuilder(
+					).name(
+						ObjectFieldSettingConstants.NAME_MAX_FILE_SIZE
+					).value(
+						"100"
+					).build())
+			).build());
+
+		Map<String, Serializable> localizedAttachmentValues =
+			HashMapBuilder.<String, Serializable>put(
+				"en_US", dlFileEntry1.getFileEntryId()
+			).put(
+				"pt_BR", dlFileEntry2.getFileEntryId()
+			).build();
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			HashMapBuilder.<String, Serializable>put(
+				objectField.getI18nObjectFieldName(),
+				(Serializable)localizedAttachmentValues
+			).put(
+				"emailAddressRequired",
+				RandomTestUtil.randomString() + "@liferay.com"
+			).put(
+				"listTypeEntryKeyRequired", "listTypeEntryKey1"
+			).build());
+
+		_dlAppLocalService.deleteFileEntry(dlFileEntry2.getFileEntryId());
+
+		_objectEntryLocalService.partialUpdateObjectEntry(
+			TestPropsValues.getUserId(), objectEntry.getObjectEntryId(),
+			objectEntry.getObjectEntryFolderId(),
+			HashMapBuilder.<String, Serializable>put(
+				objectField.getI18nObjectFieldName(),
+				(Serializable)localizedAttachmentValues
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		Map<String, Serializable> values = _objectEntryLocalService.getValues(
+			objectEntry.getObjectEntryId());
+
+		Map<String, Object> localizedValues = (Map<String, Object>)values.get(
+			objectField.getI18nObjectFieldName());
+
+		Assert.assertEquals(
+			dlFileEntry1.getFileEntryId(),
+			GetterUtil.getLong(localizedValues.get("en_US")));
+		Assert.assertEquals(
+			dlFileEntry2.getFileEntryId(),
+			GetterUtil.getLong(localizedValues.get("pt_BR")));
+	}
+
 	private void _testPartialUpdateObjectEntryWithLocalizedLocationObjectField()
 		throws Exception {
 
@@ -15382,6 +15566,39 @@ public class ObjectEntryLocalServiceTest {
 
 		_objectEntryLocalService.deleteObjectEntry(
 			objectEntry.getObjectEntryId());
+	}
+
+	private void _testUpdateObjectEntryWithAttachmentObjectFieldAndDeletedDLFileEntry()
+		throws Exception {
+
+		DLFileEntry dlFileEntry = _addDLFileEntry();
+		ObjectField objectField = _addAttachmentObjectField(
+			ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA);
+
+		ObjectEntry objectEntry = _addObjectEntry(
+			dlFileEntry.getFileEntryId(), objectField.getName());
+
+		_dlAppLocalService.deleteFileEntry(dlFileEntry.getFileEntryId());
+
+		String firstName = RandomTestUtil.randomString();
+
+		_objectEntryLocalService.updateObjectEntry(
+			TestPropsValues.getUserId(), objectEntry.getObjectEntryId(),
+			objectEntry.getObjectEntryFolderId(),
+			HashMapBuilder.putAll(
+				_objectEntryLocalService.getValues(objectEntry)
+			).put(
+				"firstName", firstName
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		Map<String, Serializable> values = _objectEntryLocalService.getValues(
+			objectEntry.getObjectEntryId());
+
+		Assert.assertEquals(firstName, values.get("firstName"));
+		Assert.assertEquals(
+			dlFileEntry.getFileEntryId(),
+			MapUtil.getLong(values, objectField.getName()));
 	}
 
 	private void _testUpdateObjectEntryWithDraftObjectEntry() throws Exception {
