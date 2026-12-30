@@ -171,6 +171,7 @@ import com.liferay.petra.sql.dsl.query.FromStep;
 import com.liferay.petra.sql.dsl.query.GroupByStep;
 import com.liferay.petra.sql.dsl.query.JoinStep;
 import com.liferay.petra.sql.dsl.query.LimitStep;
+import com.liferay.petra.sql.dsl.spi.ast.DefaultASTNodeListener;
 import com.liferay.petra.sql.dsl.spi.query.QueryExpression;
 import com.liferay.petra.string.CharPool;
 import com.liferay.petra.string.StringBundler;
@@ -1235,7 +1236,7 @@ public class ObjectEntryLocalServiceImpl
 			table.getColumn(objectField.getDBColumnName())
 		);
 
-		for (Object[] values : (List<Object[]>)dslQuery(dslQuery)) {
+		for (Object[] values : (List<Object[]>)_dslQuery(dslQuery)) {
 			aggregationCounts.put(
 				GetterUtil.getObject(values[0]), GetterUtil.getLong(values[1]));
 		}
@@ -1390,7 +1391,7 @@ public class ObjectEntryLocalServiceImpl
 			_log.debug("Get many to many related object entries: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQuery(dslQuery);
+		return _dslQuery(dslQuery);
 	}
 
 	@Override
@@ -1410,7 +1411,7 @@ public class ObjectEntryLocalServiceImpl
 				"Get many to many related object entries count: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQueryCount(dslQuery);
+		return _dslQueryCount(dslQuery);
 	}
 
 	@Override
@@ -1589,7 +1590,7 @@ public class ObjectEntryLocalServiceImpl
 
 		Map<Object, Long> aggregationCounts = new HashMap<>();
 
-		for (Object[] values : (List<Object[]>)dslQuery(dslQuery)) {
+		for (Object[] values : (List<Object[]>)_dslQuery(dslQuery)) {
 			aggregationCounts.put(
 				GetterUtil.getObject(values[0]), GetterUtil.getLong(values[1]));
 		}
@@ -1693,8 +1694,7 @@ public class ObjectEntryLocalServiceImpl
 		ObjectFieldBag objectFieldBag = objectDefinition.getObjectFieldBag();
 
 		return TransformUtil.transform(
-			objectEntryPersistence.dslQuery(
-				_applyOrderBy(dslQuery, objectDefinition, sorts)),
+			_dslQuery(_applyOrderBy(dslQuery, objectDefinition, sorts)),
 			value -> (Long)_getResult(
 				value, objectFieldBag,
 				dynamicObjectDefinitionTable.getPrimaryKeyColumn()));
@@ -1723,7 +1723,7 @@ public class ObjectEntryLocalServiceImpl
 			_objectRelationshipPersistence.findByPrimaryKey(
 				objectRelationshipId);
 
-		return objectEntryPersistence.dslQuery(
+		return _dslQuery(
 			_applyOrderBy(
 				dslQuery,
 				_objectDefinitionPersistence.findByPrimaryKey(
@@ -1747,7 +1747,7 @@ public class ObjectEntryLocalServiceImpl
 			_log.debug("Get related object entries count: " + dslQuery);
 		}
 
-		return objectEntryPersistence.dslQueryCount(dslQuery);
+		return _dslQueryCount(dslQuery);
 	}
 
 	@Override
@@ -2082,7 +2082,7 @@ public class ObjectEntryLocalServiceImpl
 			Predicate predicate)
 		throws PortalException {
 
-		return objectEntryPersistence.dslQueryCount(
+		return _dslQueryCount(
 			_getObjectEntriesGroupByStep(
 				companyId,
 				DSLQueryFactoryUtil.countDistinct(
@@ -2105,7 +2105,7 @@ public class ObjectEntryLocalServiceImpl
 		if (_isObjectEntryTableRequired(
 				objectDefinition, Collections.emptySet(), predicate)) {
 
-			return objectEntryPersistence.dslQueryCount(
+			return _dslQueryCount(
 				_getObjectEntriesLimitStep(
 					false, DSLQueryFactoryUtil.count(), groupIds,
 					objectDefinition, Collections.emptySet(), predicate,
@@ -2125,7 +2125,7 @@ public class ObjectEntryLocalServiceImpl
 					_getUnlistedPredicate(objectDefinition, preferApproved),
 					Collections.emptySet(), predicate)));
 
-		return objectEntryPersistence.dslQueryCount(
+		return _dslQueryCount(
 			_getObjectEntriesLimitStep(
 				false, fromDynamicObjectDefinitionTable,
 				DSLQueryFactoryUtil.select(
@@ -4444,6 +4444,16 @@ public class ObjectEntryLocalServiceImpl
 					dlFileEntry.getFileEntryId());
 			}
 		}
+	}
+
+	private <T> T _dslQuery(DSLQuery dslQuery) {
+		return objectEntryPersistence.dslQuery(
+			dslQuery, _isFinderCacheEnabled(dslQuery));
+	}
+
+	private int _dslQueryCount(DSLQuery dslQuery) {
+		return objectEntryPersistence.dslQueryCount(
+			dslQuery, _isFinderCacheEnabled(dslQuery));
 	}
 
 	private void _executeObjectActions(
@@ -7367,6 +7377,24 @@ public class ObjectEntryLocalServiceImpl
 		}
 
 		return false;
+	}
+
+	private boolean _isFinderCacheEnabled(DSLQuery dslQuery) {
+		DefaultASTNodeListener defaultASTNodeListener =
+			new DefaultASTNodeListener();
+
+		dslQuery.toSQL(
+			string -> {
+			},
+			defaultASTNodeListener);
+
+		List<Object> scalarValues = defaultASTNodeListener.getScalarValues();
+
+		if (scalarValues.size() > 1000) {
+			return false;
+		}
+
+		return true;
 	}
 
 	private boolean _isObjectEntryTableRequired(
