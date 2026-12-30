@@ -7157,6 +7157,7 @@ public class DefaultObjectEntryManagerImplTest
 	}
 
 	@Test
+	@TestInfo("LPD-123061")
 	public void testGetObjectEntriesWithScopeDepot() throws Exception {
 		ObjectDefinition objectDefinition = _addObjectDefinition(
 			Collections.singletonList(
@@ -7225,6 +7226,39 @@ public class DefaultObjectEntryManagerImplTest
 
 				_getObjectEntries(objectDefinition, invalidGroup.getGroupKey());
 			});
+
+		_depotEntryGroupRelLocalService.addDepotEntryGroupRel(
+			depotEntry2.getDepotEntryId(), group.getGroupId());
+
+		Role role = RoleTestUtil.addRole(RoleConstants.TYPE_REGULAR);
+
+		_resourcePermissionLocalService.setResourcePermissions(
+			companyId, objectDefinition.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntry1.getId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+		_resourcePermissionLocalService.setResourcePermissions(
+			companyId, objectDefinition.getClassName(),
+			ResourceConstants.SCOPE_INDIVIDUAL,
+			String.valueOf(objectEntry2.getId()), role.getRoleId(),
+			new String[] {ActionKeys.VIEW});
+
+		_user = _addUser();
+
+		_userLocalService.addRoleUser(role.getRoleId(), _user);
+
+		Map<String, Object> properties = objectEntry1.getProperties();
+
+		Page<ObjectEntry> page = _defaultObjectEntryManager.getObjectEntries(
+			companyId, objectDefinition, group.getGroupKey(), null,
+			_createDTOConverterContext(),
+			buildEqualsExpressionFilterString(
+				"textObjectFieldName", properties.get("textObjectFieldName")),
+			null, null, null);
+
+		Assert.assertEquals(
+			page.toString(), Collections.singletonList(objectEntry1.getId()),
+			TransformUtil.transform(page.getItems(), ObjectEntry::getId));
 	}
 
 	@Test

@@ -6114,7 +6114,7 @@ public class ObjectEntryLocalServiceImpl
 		}
 
 		if (!objectDefinition.isAccountEntryRestricted()) {
-			return individualScopePredicate;
+			return individualScopePredicate.withParentheses();
 		}
 
 		ObjectField objectField = _objectFieldPersistence.findByPrimaryKey(
