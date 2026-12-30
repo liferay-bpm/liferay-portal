@@ -143,6 +143,8 @@ import com.liferay.petra.function.transform.TransformUtil;
 import com.liferay.petra.lang.SafeCloseable;
 import com.liferay.petra.string.StringBundler;
 import com.liferay.petra.string.StringPool;
+import com.liferay.portal.kernel.dao.db.DBManager;
+import com.liferay.portal.kernel.dao.db.DBManagerUtil;
 import com.liferay.portal.kernel.exception.NoSuchRoleException;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
@@ -6498,6 +6500,7 @@ public class DefaultObjectEntryManagerImplTest
 	}
 
 	@Test
+	@TestInfo("LPD-123061")
 	public void testGetObjectEntriesWithAccountEntryRestricted1()
 		throws Exception {
 
@@ -6622,15 +6625,15 @@ public class DefaultObjectEntryManagerImplTest
 
 		_assertObjectEntriesSize1(0);
 
+		// Check the account entry IDs limit
+
 		AccountEntry accountEntry3 = _addAccountEntry();
 
 		Organization organization3 = OrganizationTestUtil.addOrganization();
 
+		_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
+		_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
 		_addAccountEntryOrganizationRel(accountEntry3, organization3);
-
-		for (int i = 0; i < 300; i++) {
-			_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
-		}
 
 		try (ContextUserReplace contextUserReplace = new ContextUserReplace(
 				adminUser)) {
@@ -6638,10 +6641,33 @@ public class DefaultObjectEntryManagerImplTest
 			_addObjectEntry(accountEntry3);
 		}
 
-		_organizationLocalService.addUserOrganization(
-			_user.getUserId(), organization3.getOrganizationId());
+		DBManager dbManager = ReflectionTestUtil.getFieldValue(
+			DBManagerUtil.class, "_dbManager");
 
-		_assertObjectEntriesSize1(1);
+		int originalDatabaseInMaxParameters =
+			ReflectionTestUtil.getAndSetFieldValue(
+				dbManager, "_databaseInMaxParameters", 3);
+
+		try {
+			_organizationLocalService.addUserOrganization(
+				_user.getUserId(), organization3.getOrganizationId());
+
+			_assertObjectEntriesSize1(1);
+
+			_accountEntryUserRelLocalService.addAccountEntryUserRel(
+				accountEntry1.getAccountEntryId(), _user.getUserId());
+
+			_assertObjectEntriesSize1(2);
+
+			_addAccountEntryOrganizationRel(_addAccountEntry(), organization3);
+
+			_assertObjectEntriesSize1(2);
+		}
+		finally {
+			ReflectionTestUtil.setFieldValue(
+				dbManager, "_databaseInMaxParameters",
+				originalDatabaseInMaxParameters);
+		}
 	}
 
 	@Test

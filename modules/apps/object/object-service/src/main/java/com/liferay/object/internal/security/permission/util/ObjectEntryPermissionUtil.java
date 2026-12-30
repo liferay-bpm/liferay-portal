@@ -83,7 +83,7 @@ public class ObjectEntryPermissionUtil {
 				"tempOrganizationTable", OrganizationTable.INSTANCE
 			);
 
-		return DSLQueryFactoryUtil.selectDistinct(
+		return DSLQueryFactoryUtil.select(
 			OrganizationTable.INSTANCE.organizationId
 		).from(
 			OrganizationTable.INSTANCE
