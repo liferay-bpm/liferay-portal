@@ -19,6 +19,7 @@ import com.liferay.portal.kernel.model.User;
 import com.liferay.portal.kernel.security.permission.PermissionChecker;
 import com.liferay.portal.kernel.security.permission.PermissionCheckerFactoryUtil;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
+import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
 import com.liferay.portal.kernel.util.HashMapDictionaryBuilder;
 import com.liferay.portal.kernel.util.PortletKeys;
@@ -79,8 +80,13 @@ public class PanelAppRegistryTest {
 
 	@Test
 	public void testGetServiceReferenceComparator() {
+
+		// Panel apps with the same order
+
 		ServiceRegistration<PanelApp> serviceRegistration1 = null;
 		ServiceRegistration<PanelApp> serviceRegistration2 = null;
+		ServiceRegistration<PanelApp> serviceRegistration3 = null;
+		ServiceRegistration<PanelApp> serviceRegistration4 = null;
 
 		try (LogCapture logCapture = LoggerTestUtil.configureLog4JLogger(
 				"com.liferay.application.list.PanelAppRegistry",
@@ -116,6 +122,21 @@ public class PanelAppRegistryTest {
 				logEntry.getMessage());
 
 			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
+
+			// Panel apps without an order
+
+			properties = HashMapDictionaryBuilder.put(
+				"panel.category.key", RandomTestUtil.randomString()
+			).build();
+
+			serviceRegistration3 = bundleContext.registerService(
+				PanelApp.class, new TestPanelApp1(), properties);
+			serviceRegistration4 = bundleContext.registerService(
+				PanelApp.class, new TestPanelApp2(), properties);
+
+			logEntries = logCapture.getLogEntries();
+
+			Assert.assertEquals(logEntries.toString(), 1, logEntries.size());
 		}
 		finally {
 			if (serviceRegistration1 != null) {
@@ -124,6 +145,14 @@ public class PanelAppRegistryTest {
 
 			if (serviceRegistration2 != null) {
 				serviceRegistration2.unregister();
+			}
+
+			if (serviceRegistration3 != null) {
+				serviceRegistration3.unregister();
+			}
+
+			if (serviceRegistration4 != null) {
+				serviceRegistration4.unregister();
 			}
 		}
 	}

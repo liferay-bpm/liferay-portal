@@ -52,12 +52,15 @@ public class PanelEntryServiceReferenceComparator<T extends PanelEntry>
 		String key1 = panelEntry1.getKey();
 		String key2 = panelEntry2.getKey();
 
+		Object propertyValue = serviceReference1.getProperty(_propertyKey);
+
 		String message = StringBundler.concat(
-			"\" have the same order ",
-			serviceReference1.getProperty(_propertyKey), " and category key \"",
+			"\" have the same order ", propertyValue, " and category key \"",
 			serviceReference1.getProperty("panel.category.key"), "\"");
 
-		if ((panelEntry1 instanceof PanelApp) && _log.isInfoEnabled()) {
+		if ((panelEntry1 instanceof PanelApp) && (propertyValue != null) &&
+			_log.isInfoEnabled()) {
+
 			_log.info(
 				StringBundler.concat(
 					"The panel apps \"", key1, "\" and \"", key2, message));

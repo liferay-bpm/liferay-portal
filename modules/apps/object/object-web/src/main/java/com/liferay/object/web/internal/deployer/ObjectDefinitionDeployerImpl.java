@@ -713,8 +713,16 @@ public class ObjectDefinitionDeployerImpl implements ObjectDefinitionDeployer {
 							objectDefinition.getPortletId())),
 					HashMapDictionaryBuilder.<String, Object>put(
 						"panel.app.order",
-						GetterUtil.getInteger(
-							objectDefinition.getPanelAppOrder())
+						() -> {
+							if (Validator.isNull(
+									objectDefinition.getPanelAppOrder())) {
+
+								return null;
+							}
+
+							return GetterUtil.getInteger(
+								objectDefinition.getPanelAppOrder());
+						}
 					).put(
 						"panel.category.key", panelCategoryKey
 					).build()));
