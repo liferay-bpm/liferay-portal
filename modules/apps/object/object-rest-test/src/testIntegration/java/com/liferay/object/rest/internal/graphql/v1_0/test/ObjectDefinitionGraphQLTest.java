@@ -6,6 +6,12 @@
 package com.liferay.object.rest.internal.graphql.v1_0.test;
 
 import com.liferay.arquillian.extension.junit.bridge.junit.Arquillian;
+import com.liferay.asset.kernel.model.AssetCategory;
+import com.liferay.asset.kernel.model.AssetVocabulary;
+import com.liferay.asset.kernel.service.AssetCategoryLocalService;
+import com.liferay.asset.kernel.service.AssetVocabularyLocalService;
+import com.liferay.document.library.kernel.model.DLFolderConstants;
+import com.liferay.document.library.kernel.service.DLAppLocalService;
 import com.liferay.list.type.model.ListTypeDefinition;
 import com.liferay.list.type.service.ListTypeDefinitionLocalServiceUtil;
 import com.liferay.list.type.service.ListTypeEntryLocalServiceUtil;
@@ -25,12 +31,15 @@ import com.liferay.object.field.setting.builder.ObjectFieldSettingBuilder;
 import com.liferay.object.field.util.ObjectFieldUtil;
 import com.liferay.object.model.ObjectDefinition;
 import com.liferay.object.model.ObjectEntry;
+import com.liferay.object.model.ObjectEntryVersion;
 import com.liferay.object.model.ObjectRelationship;
 import com.liferay.object.relationship.util.ObjectRelationshipUtil;
+import com.liferay.object.rest.internal.resource.v1_0.test.ObjectEntryResourceAttachmentTest;
 import com.liferay.object.rest.test.util.ObjectEntryTestUtil;
 import com.liferay.object.service.ObjectDefinitionLocalService;
 import com.liferay.object.service.ObjectEntryLocalService;
 import com.liferay.object.service.ObjectEntryLocalServiceUtil;
+import com.liferay.object.service.ObjectEntryVersionLocalService;
 import com.liferay.object.service.ObjectFieldLocalService;
 import com.liferay.object.service.ObjectRelationshipLocalServiceUtil;
 import com.liferay.object.test.util.ObjectDefinitionTestUtil;
@@ -39,6 +48,9 @@ import com.liferay.portal.kernel.exception.PortalException;
 import com.liferay.portal.kernel.json.JSONFactoryUtil;
 import com.liferay.portal.kernel.json.JSONObject;
 import com.liferay.portal.kernel.json.JSONUtil;
+import com.liferay.portal.kernel.model.Company;
+import com.liferay.portal.kernel.repository.model.FileEntry;
+import com.liferay.portal.kernel.service.CompanyLocalService;
 import com.liferay.portal.kernel.service.ServiceContext;
 import com.liferay.portal.kernel.test.TestInfo;
 import com.liferay.portal.kernel.test.rule.AggregateTestRule;
@@ -47,6 +59,8 @@ import com.liferay.portal.kernel.test.util.HTTPTestUtil;
 import com.liferay.portal.kernel.test.util.RandomTestUtil;
 import com.liferay.portal.kernel.test.util.ServiceContextTestUtil;
 import com.liferay.portal.kernel.test.util.TestPropsValues;
+import com.liferay.portal.kernel.util.ContentTypes;
+import com.liferay.portal.kernel.util.FileUtil;
 import com.liferay.portal.kernel.util.HashMapBuilder;
 import com.liferay.portal.kernel.util.Http;
 import com.liferay.portal.kernel.util.LocaleUtil;
@@ -521,43 +535,13 @@ public class ObjectDefinitionGraphQLTest {
 	}
 
 	@Test
-	@TestInfo("LPD-65949")
+	@TestInfo({"LPD-65949", "LPD-113637"})
 	public void testGetListObjectEntryWithAttachmentField() throws Exception {
-		ObjectDefinition objectDefinition =
-			ObjectDefinitionTestUtil.publishObjectDefinition(
-				Arrays.asList(
-					ObjectFieldUtil.createObjectField(
-						ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT,
-						ObjectFieldConstants.DB_TYPE_LONG, true, false, null,
-						"x" + RandomTestUtil.randomString(),
-						"x" + RandomTestUtil.randomString(),
-						Arrays.asList(
-							new ObjectFieldSettingBuilder(
-							).name(
-								ObjectFieldSettingConstants.
-									NAME_ACCEPTED_FILE_EXTENSIONS
-							).value(
-								"jpg, txt"
-							).build(),
-							new ObjectFieldSettingBuilder(
-							).name(
-								ObjectFieldSettingConstants.NAME_FILE_SOURCE
-							).value(
-								ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA
-							).build(),
-							new ObjectFieldSettingBuilder(
-							).name(
-								ObjectFieldSettingConstants.NAME_MAX_FILE_SIZE
-							).value(
-								String.valueOf(1)
-							).build()),
-						false),
-					ObjectFieldUtil.createObjectField(
-						ObjectFieldConstants.BUSINESS_TYPE_TEXT,
-						ObjectFieldConstants.DB_TYPE_STRING, true, true, null,
-						RandomTestUtil.randomString(), _OBJECT_FIELD_NAME_TEXT,
-						false)),
-				false);
+
+		// No object entries
+
+		ObjectDefinition objectDefinition = _publishObjectDefinition(
+			false, ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA);
 
 		String pluralName = TextFormatter.formatPlural(
 			StringUtil.lowerCaseFirstLetter(objectDefinition.getShortName()));
@@ -580,6 +564,156 @@ public class ObjectDefinitionGraphQLTest {
 				"JSONObject/data", "JSONObject/c", "JSONObject/" + pluralName,
 				"JSONArray/items"),
 			JSONCompareMode.LENIENT);
+
+		// One object entry
+
+		FileEntry fileEntry = _dlAppLocalService.addFileEntry(
+			null, TestPropsValues.getUserId(), TestPropsValues.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString() + ".jpg", ContentTypes.IMAGE_JPEG,
+			FileUtil.getBytes(
+				ObjectEntryResourceAttachmentTest.class,
+				"dependencies/image.jpg"),
+			null, null, null, ServiceContextTestUtil.getServiceContext());
+
+		ObjectEntry objectEntry = _objectEntryLocalService.addObjectEntry(
+			0, TestPropsValues.getUserId(),
+			objectDefinition.getObjectDefinitionId(),
+			ObjectEntryFolderConstants.PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
+			null,
+			HashMapBuilder.<String, Serializable>put(
+				_OBJECT_FIELD_NAME_ATTACHMENT, fileEntry.getFileEntryId()
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		JSONObject jsonObject = JSONUtil.getValueAsJSONObject(
+			HTTPTestUtil.invokeToJSONObject(
+				null,
+				StringBundler.concat(
+					objectDefinition.getRESTContextPath(), "/",
+					objectEntry.getObjectEntryId(), "?nestedFields=",
+					_OBJECT_FIELD_NAME_ATTACHMENT, ".previewURL,",
+					_OBJECT_FIELD_NAME_ATTACHMENT, ".thumbnailURL"),
+				Http.Method.GET),
+			"JSONObject/" + _OBJECT_FIELD_NAME_ATTACHMENT);
+
+		jsonObject = JSONUtil.put(
+			_OBJECT_FIELD_NAME_ATTACHMENT,
+			JSONUtil.put(
+				"link", jsonObject.getJSONObject("link")
+			).put(
+				"previewURL", jsonObject.getString("previewURL")
+			).put(
+				"thumbnailURL", jsonObject.getString("thumbnailURL")
+			));
+
+		GraphQLField graphQLField = new GraphQLField(
+			_OBJECT_FIELD_NAME_ATTACHMENT, new GraphQLField("fileURL"),
+			new GraphQLField(
+				"link", new GraphQLField("href"), new GraphQLField("label")),
+			new GraphQLField("previewURL"), new GraphQLField("thumbnailURL"));
+
+		JSONAssert.assertEquals(
+			JSONUtil.putAll(
+				jsonObject
+			).toString(),
+			JSONUtil.getValueAsString(
+				_invoke(
+					new GraphQLField(
+						"query",
+						new GraphQLField(
+							"c",
+							new GraphQLField(
+								pluralName,
+								new GraphQLField("items", graphQLField))))),
+				"JSONObject/data", "JSONObject/c", "JSONObject/" + pluralName,
+				"JSONArray/items"),
+			JSONCompareMode.LENIENT);
+
+		String key = StringUtil.lowerCaseFirstLetter(
+			objectDefinition.getShortName());
+
+		JSONAssert.assertEquals(
+			jsonObject.toString(),
+			JSONUtil.getValueAsString(
+				_invoke(
+					new GraphQLField(
+						"query",
+						new GraphQLField(
+							"c",
+							new GraphQLField(
+								key,
+								HashMapBuilder.<String, Object>put(
+									_getPKObjectFieldName(objectDefinition),
+									objectEntry.getObjectEntryId()
+								).build(),
+								graphQLField)))),
+				"JSONObject/data", "JSONObject/c", "JSONObject/" + key),
+			JSONCompareMode.LENIENT);
+
+		_objectEntryLocalService.deleteObjectEntry(objectEntry);
+		_dlAppLocalService.deleteFileEntry(fileEntry.getFileEntryId());
+
+		// One object entry with file URL
+
+		objectDefinition = _publishObjectDefinition(
+			false,
+			ObjectFieldSettingConstants.VALUE_USER_COMPUTER_TO_DOCS_AND_MEDIA);
+
+		fileEntry = _dlAppLocalService.addFileEntry(
+			null, TestPropsValues.getUserId(), TestPropsValues.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString() + ".txt", ContentTypes.TEXT_PLAIN,
+			RandomTestUtil.randomBytes(), null, null, null,
+			ServiceContextTestUtil.getServiceContext());
+
+		objectEntry = _objectEntryLocalService.addObjectEntry(
+			0, TestPropsValues.getUserId(),
+			objectDefinition.getObjectDefinitionId(),
+			ObjectEntryFolderConstants.PARENT_OBJECT_ENTRY_FOLDER_ID_DEFAULT,
+			null,
+			HashMapBuilder.<String, Serializable>put(
+				_OBJECT_FIELD_NAME_ATTACHMENT, fileEntry.getFileEntryId()
+			).build(),
+			ServiceContextTestUtil.getServiceContext());
+
+		jsonObject = JSONUtil.getValueAsJSONObject(
+			HTTPTestUtil.invokeToJSONObject(
+				null,
+				StringBundler.concat(
+					objectDefinition.getRESTContextPath(), "/",
+					objectEntry.getObjectEntryId()),
+				Http.Method.GET),
+			"JSONObject/" + _OBJECT_FIELD_NAME_ATTACHMENT);
+
+		key = StringUtil.lowerCaseFirstLetter(objectDefinition.getShortName());
+
+		JSONAssert.assertEquals(
+			JSONUtil.put(
+				_OBJECT_FIELD_NAME_ATTACHMENT,
+				JSONUtil.put("fileURL", jsonObject.getString("fileURL"))
+			).toString(),
+			JSONUtil.getValueAsString(
+				_invoke(
+					new GraphQLField(
+						"query",
+						new GraphQLField(
+							"c",
+							new GraphQLField(
+								key,
+								HashMapBuilder.<String, Object>put(
+									_getPKObjectFieldName(objectDefinition),
+									objectEntry.getObjectEntryId()
+								).build(),
+								new GraphQLField(
+									_OBJECT_FIELD_NAME_ATTACHMENT,
+									new GraphQLField("fileURL")))))),
+				"JSONObject/data", "JSONObject/c", "JSONObject/" + key),
+			JSONCompareMode.LENIENT);
+
+		_objectEntryLocalService.deleteObjectEntry(objectEntry);
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
+		_dlAppLocalService.deleteFileEntry(fileEntry.getFileEntryId());
 	}
 
 	@Test
@@ -1025,7 +1159,11 @@ public class ObjectDefinitionGraphQLTest {
 	}
 
 	@Test
+	@TestInfo("LPD-113637")
 	public void testUpdateObjectEntry() throws Exception {
+
+		// Draft disabled
+
 		String value = RandomTestUtil.randomString();
 
 		String primaryKeyName = _getPKObjectFieldName(_parentObjectDefinition);
@@ -1134,6 +1272,8 @@ public class ObjectDefinitionGraphQLTest {
 				"JSONArray/errors", "Object/0"),
 			JSONCompareMode.LENIENT);
 
+		// Draft enabled
+
 		primaryKeyName = _getPKObjectFieldName(_draftAllowedObjectDefinition);
 
 		jsonObject = JSONUtil.getValueAsJSONObject(
@@ -1235,6 +1375,203 @@ public class ObjectDefinitionGraphQLTest {
 								new GraphQLField(primaryKeyName))))),
 				"JSONArray/errors", "Object/0"),
 			JSONCompareMode.LENIENT);
+
+		// Keywords and taxonomy categories
+
+		Company company = _companyLocalService.getCompany(
+			TestPropsValues.getCompanyId());
+
+		_assetVocabulary = _assetVocabularyLocalService.addVocabulary(
+			TestPropsValues.getUserId(), company.getGroupId(),
+			RandomTestUtil.randomString(), new ServiceContext());
+
+		AssetCategory assetCategory = _assetCategoryLocalService.addCategory(
+			TestPropsValues.getUserId(), company.getGroupId(),
+			RandomTestUtil.randomString(), _assetVocabulary.getVocabularyId(),
+			new ServiceContext());
+
+		GraphQLField graphQLField = new GraphQLField(
+			"taxonomyCategoryBriefs", new GraphQLField("taxonomyCategoryId"),
+			new GraphQLField("taxonomyCategoryName"));
+		String keyword = StringUtil.toLowerCase(RandomTestUtil.randomString());
+
+		primaryKeyName = _getPKObjectFieldName(_childObjectDefinition);
+
+		jsonObject = JSONUtil.getValueAsJSONObject(
+			_invoke(
+				new GraphQLField(
+					"mutation",
+					new GraphQLField(
+						"c",
+						new GraphQLField(
+							"create" + _childObjectDefinitionName,
+							HashMapBuilder.<String, Object>put(
+								_childObjectDefinitionName,
+								StringBundler.concat(
+									"{keywords: [\"", keyword,
+									"\"], taxonomyCategoryIds: [",
+									assetCategory.getCategoryId(), "]}")
+							).build(),
+							new GraphQLField("keywords"),
+							new GraphQLField(primaryKeyName), graphQLField)))),
+			"JSONObject/data", "JSONObject/c",
+			"JSONObject/create" + _childObjectDefinitionName);
+
+		JSONAssert.assertEquals(
+			JSONUtil.put(
+				"keywords", JSONUtil.putAll(keyword)
+			).put(
+				"taxonomyCategoryBriefs",
+				JSONUtil.putAll(
+					JSONUtil.put(
+						"taxonomyCategoryId", assetCategory.getCategoryId()
+					).put(
+						"taxonomyCategoryName", assetCategory.getName()
+					))
+			).toString(),
+			jsonObject.toString(), JSONCompareMode.STRICT_ORDER);
+
+		objectEntryId = jsonObject.getLong(primaryKeyName);
+
+		assetCategory = _assetCategoryLocalService.addCategory(
+			TestPropsValues.getUserId(), company.getGroupId(),
+			RandomTestUtil.randomString(), _assetVocabulary.getVocabularyId(),
+			new ServiceContext());
+		keyword = StringUtil.toLowerCase(RandomTestUtil.randomString());
+
+		JSONAssert.assertEquals(
+			JSONUtil.put(
+				"keywords", JSONUtil.putAll(keyword)
+			).put(
+				"taxonomyCategoryBriefs",
+				JSONUtil.putAll(
+					JSONUtil.put(
+						"taxonomyCategoryId", assetCategory.getCategoryId()
+					).put(
+						"taxonomyCategoryName", assetCategory.getName()
+					))
+			).toString(),
+			JSONUtil.getValueAsString(
+				_invoke(
+					new GraphQLField(
+						"mutation",
+						new GraphQLField(
+							"c",
+							new GraphQLField(
+								"update" + _childObjectDefinitionName,
+								HashMapBuilder.<String, Object>put(
+									_childObjectDefinitionName,
+									StringBundler.concat(
+										"{keywords: [\"", keyword,
+										"\"], taxonomyCategoryIds: [",
+										assetCategory.getCategoryId(), "]}")
+								).put(
+									primaryKeyName,
+									String.valueOf(objectEntryId)
+								).build(),
+								new GraphQLField("keywords"), graphQLField)))),
+				"JSONObject/data", "JSONObject/c",
+				"JSONObject/update" + _childObjectDefinitionName),
+			JSONCompareMode.STRICT);
+
+		// Versioning with attachment
+
+		FileEntry fileEntry = _dlAppLocalService.addFileEntry(
+			null, TestPropsValues.getUserId(), TestPropsValues.getGroupId(),
+			DLFolderConstants.DEFAULT_PARENT_FOLDER_ID,
+			RandomTestUtil.randomString() + ".txt", ContentTypes.TEXT_PLAIN,
+			RandomTestUtil.randomBytes(), null, null, null,
+			ServiceContextTestUtil.getServiceContext());
+
+		value = StringBundler.concat(
+			"{", _OBJECT_FIELD_NAME_ATTACHMENT, ": {id: ",
+			fileEntry.getFileEntryId(), "}}");
+
+		ObjectDefinition objectDefinition = _publishObjectDefinition(
+			true, ObjectFieldSettingConstants.VALUE_DOCS_AND_MEDIA);
+
+		graphQLField = new GraphQLField(
+			_OBJECT_FIELD_NAME_ATTACHMENT, new GraphQLField("previewURL"));
+		primaryKeyName = _getPKObjectFieldName(objectDefinition);
+
+		jsonObject = JSONUtil.getValueAsJSONObject(
+			_invoke(
+				new GraphQLField(
+					"mutation",
+					new GraphQLField(
+						"c",
+						new GraphQLField(
+							"create" + objectDefinition.getShortName(),
+							HashMapBuilder.<String, Object>put(
+								objectDefinition.getShortName(), value
+							).build(),
+							graphQLField, new GraphQLField(primaryKeyName))))),
+			"JSONObject/data", "JSONObject/c",
+			"JSONObject/create" + objectDefinition.getShortName());
+
+		objectEntryId = jsonObject.getLong(primaryKeyName);
+
+		String json = JSONUtil.put(
+			_OBJECT_FIELD_NAME_ATTACHMENT,
+			JSONUtil.put(
+				"previewURL",
+				JSONUtil.getValueAsString(
+					HTTPTestUtil.invokeToJSONObject(
+						null,
+						StringBundler.concat(
+							objectDefinition.getRESTContextPath(), "/",
+							objectEntryId, "?nestedFields=",
+							_OBJECT_FIELD_NAME_ATTACHMENT, ".previewURL"),
+						Http.Method.GET),
+					"JSONObject/" + _OBJECT_FIELD_NAME_ATTACHMENT,
+					"Object/previewURL"))
+		).toString();
+
+		JSONAssert.assertEquals(
+			json, jsonObject.toString(), JSONCompareMode.LENIENT);
+
+		Map<String, Object> parameterMap = HashMapBuilder.<String, Object>put(
+			objectDefinition.getShortName(), value
+		).put(
+			primaryKeyName, String.valueOf(objectEntryId)
+		).build();
+
+		jsonObject = JSONUtil.getValueAsJSONObject(
+			_invoke(
+				new GraphQLField(
+					"mutation",
+					new GraphQLField(
+						"c",
+						new GraphQLField(
+							"first: update" + objectDefinition.getShortName(),
+							parameterMap, graphQLField),
+						new GraphQLField(
+							"second: update" + objectDefinition.getShortName(),
+							parameterMap, graphQLField)))),
+			"JSONObject/data", "JSONObject/c");
+
+		JSONAssert.assertEquals(
+			json, String.valueOf(jsonObject.getJSONObject("first")),
+			JSONCompareMode.STRICT);
+		JSONAssert.assertEquals(
+			json, String.valueOf(jsonObject.getJSONObject("second")),
+			JSONCompareMode.STRICT);
+
+		List<ObjectEntryVersion> objectEntryVersions =
+			_objectEntryVersionLocalService.getObjectEntryVersions(
+				objectEntryId);
+
+		Assert.assertEquals(
+			objectEntryVersions.toString(), 3, objectEntryVersions.size());
+
+		for (ObjectEntryVersion objectEntryVersion : objectEntryVersions) {
+			String content = objectEntryVersion.getContent();
+
+			Assert.assertFalse(content.contains("previewURL"));
+		}
+
+		_objectDefinitionLocalService.deleteObjectDefinition(objectDefinition);
+		_dlAppLocalService.deleteFileEntry(fileEntry.getFileEntryId());
 	}
 
 	private void _addListTypeEntry(
@@ -1309,6 +1646,47 @@ public class ObjectDefinitionGraphQLTest {
 			Http.Method.POST);
 	}
 
+	private ObjectDefinition _publishObjectDefinition(
+			boolean enableObjectEntryVersioning, String fileSource)
+		throws Exception {
+
+		return ObjectDefinitionTestUtil.publishObjectDefinition(
+			false, false, enableObjectEntryVersioning,
+			Arrays.asList(
+				ObjectFieldUtil.createObjectField(
+					ObjectFieldConstants.BUSINESS_TYPE_ATTACHMENT,
+					ObjectFieldConstants.DB_TYPE_LONG, true, false, null,
+					"x" + RandomTestUtil.randomString(),
+					_OBJECT_FIELD_NAME_ATTACHMENT,
+					Arrays.asList(
+						new ObjectFieldSettingBuilder(
+						).name(
+							ObjectFieldSettingConstants.
+								NAME_ACCEPTED_FILE_EXTENSIONS
+						).value(
+							"jpg, txt"
+						).build(),
+						new ObjectFieldSettingBuilder(
+						).name(
+							ObjectFieldSettingConstants.NAME_FILE_SOURCE
+						).value(
+							fileSource
+						).build(),
+						new ObjectFieldSettingBuilder(
+						).name(
+							ObjectFieldSettingConstants.NAME_MAX_FILE_SIZE
+						).value(
+							String.valueOf(1)
+						).build()),
+					false),
+				ObjectFieldUtil.createObjectField(
+					ObjectFieldConstants.BUSINESS_TYPE_TEXT,
+					ObjectFieldConstants.DB_TYPE_STRING, true, true, null,
+					RandomTestUtil.randomString(), _OBJECT_FIELD_NAME_TEXT,
+					false)),
+			ObjectDefinitionConstants.SCOPE_COMPANY);
+	}
+
 	private void _testGetObjectEntryRelatedParentObjectEntry(String type)
 		throws Exception {
 
@@ -1368,6 +1746,9 @@ public class ObjectDefinitionGraphQLTest {
 
 	private static final String _OBJECT_FIELD_NAME = StringUtil.randomId();
 
+	private static final String _OBJECT_FIELD_NAME_ATTACHMENT =
+		"x" + RandomTestUtil.randomString();
+
 	private static final String _OBJECT_FIELD_NAME_LONG_TEXT =
 		"x" + RandomTestUtil.randomString();
 
@@ -1382,10 +1763,25 @@ public class ObjectDefinitionGraphQLTest {
 	@Inject
 	private static ObjectFieldResource _objectFieldResource;
 
+	@Inject
+	private AssetCategoryLocalService _assetCategoryLocalService;
+
+	@DeleteAfterTestRun
+	private AssetVocabulary _assetVocabulary;
+
+	@Inject
+	private AssetVocabularyLocalService _assetVocabularyLocalService;
+
 	@DeleteAfterTestRun
 	private ObjectDefinition _childObjectDefinition;
 
 	private String _childObjectDefinitionName;
+
+	@Inject
+	private CompanyLocalService _companyLocalService;
+
+	@Inject
+	private DLAppLocalService _dlAppLocalService;
 
 	@DeleteAfterTestRun
 	private ObjectDefinition _draftAllowedObjectDefinition;
@@ -1397,6 +1793,9 @@ public class ObjectDefinitionGraphQLTest {
 
 	@Inject
 	private ObjectEntryLocalService _objectEntryLocalService;
+
+	@Inject
+	private ObjectEntryVersionLocalService _objectEntryVersionLocalService;
 
 	@Inject
 	private ObjectFieldLocalService _objectFieldLocalService;
