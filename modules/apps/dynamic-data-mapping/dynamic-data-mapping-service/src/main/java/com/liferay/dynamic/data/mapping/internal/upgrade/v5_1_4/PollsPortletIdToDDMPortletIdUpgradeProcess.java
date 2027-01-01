@@ -27,6 +27,10 @@ public class PollsPortletIdToDDMPortletIdUpgradeProcess
 				"' OR portletId = '", _PORTLET_ID_POLLS_DISPLAY, "'"));
 		runSQL(
 			StringBundler.concat(
+				"delete from ResourceAction where name = '", _PORTLET_ID_POLLS,
+				"' OR name = '", _PORTLET_ID_POLLS_DISPLAY, "'"));
+		runSQL(
+			StringBundler.concat(
 				"delete from ResourcePermission where name = '",
 				_PORTLET_ID_POLLS, "' OR name = '", _PORTLET_ID_POLLS_DISPLAY,
 				"'"));
